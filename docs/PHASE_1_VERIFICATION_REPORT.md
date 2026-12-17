@@ -6,7 +6,7 @@
 
 - 승인된 초기 구현 커밋 `08e34411d29b12ed25d640410d0dbb084ca09e42`를 `bangcepslabs/HomePilot`에 push했고, 로컬 및 원격 브랜치 SHA가 일치함을 확인했습니다.
 - 첫 CI 실행: [GitHub Actions run 49985278519](https://github.com/bangcepslabs/HomePilot/actions/runs/49985278519). pytest, Ruff, runtime `pip-audit`, 두 Compose 구성 검사, Docker runtime build는 통과했고 Trivy 단계는 High/Critical 발견 때문에 실패했습니다.
-- CI 로그에서 검사기는 Trivy `v0.70.0`이었습니다. 후속 run [49992023339](https://github.com/bangcepslabs/HomePilot/actions/runs/49992023339)은 pytest, Ruff, runtime/dev pip-audit, Compose 및 이미지 빌드까지 통과했습니다. Trivy 취약점 판정 전에 DB 148.77 MiB 다운로드가 5분 기본 timeout을 넘겨 `context deadline exceeded`로 실패했으므로 이 실행은 취약점 결과를 내지 못했습니다. 예외 없이 Trivy `v0.77.0`과 timeout 15분 설정으로 재실행을 요청합니다.
+- CI 로그에서 최초 검사기는 Trivy `v0.70.0`이었습니다. 후속 run [49992023339](https://github.com/bangcepslabs/HomePilot/actions/runs/49992023339)은 pytest, Ruff, runtime/dev pip-audit, Compose, 이미지 빌드까지 통과했습니다. Trivy DB 148.77 MiB 다운로드가 5분 timeout을 넘어 이 실행은 취약점 판정을 내지 못했습니다. 지원되는 timeout 입력을 15분으로 늘린 뒤 run [49993262273](https://github.com/bangcepslabs/HomePilot/actions/runs/49993262273)에서 Trivy `v0.77.0` 판정이 완료됐고 OS High 49건, Critical 0건으로 실패했습니다. 테스트, lint, 두 pip-audit, Compose와 이미지 빌드는 모두 통과했습니다. 취약점 예외는 추가하지 않았습니다.
 
 ## 2. Trivy 이미지 및 의존성 결과
 
