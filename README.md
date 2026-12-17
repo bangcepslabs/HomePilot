@@ -4,7 +4,7 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 0에서는 프로젝트 기반 문서와 설계를 정리합니다. API, 대시보드, 캐릭터 애니메이션과 실제 서버 연동은 아직 구현하지 않았습니다. 운영 정보와 비밀 값은 저장소에 넣지 않습니다.
+Phase 1에서 FastAPI 기반 읽기 전용 호스트 관제 API, 관리자 세션, SQLite 이력 및 Compose 실행 환경을 구현하고 있습니다. React 대시보드, 캐릭터 애니메이션, Docker 서비스 제어와 실제 Ubuntu 운영 배포는 이번 단계에 포함하지 않습니다. 운영 정보와 비밀 값은 저장소에 넣지 않습니다.
 
 ## 운영 원칙
 
@@ -26,12 +26,26 @@ Phase 0에서는 프로젝트 기반 문서와 설계를 정리합니다. API, �
 - [배포 계획](docs/DEPLOYMENT_PLAN.md)
 - [서비스 연동](docs/SERVICE_INTEGRATION.md)
 - [Phase 0 보고서](docs/PHASE_0_REPORT.md)
+- [API 참조](docs/API_REFERENCE.md)
+- [호스트 모니터링](docs/HOST_MONITORING.md)
+- [데이터베이스](docs/DATABASE.md)
+- [Phase 1 보고서](docs/PHASE_1_REPORT.md)
 - [개발자 지침](AGENTS.md)
 
 ## 후보 기술
 
-초기 후보는 Python/FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, React/TypeScript/Vite, SQLite, Docker Compose입니다. 세부 선택 근거와 검증 필요 사항은 [아키텍처 문서](docs/ARCHITECTURE.md)를 참고하세요. 버전 및 운영 전제는 Phase 1에서 Ubuntu 대상 확인 후 고정합니다.
+Backend는 Python 3.13.16, FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, SQLite를 사용합니다. Python 패키지는 잠금 파일로 고정하고, Docker 베이스 이미지는 버전과 digest를 고정했습니다. Frontend는 후속 단계 후보입니다. 선택 근거는 [아키텍처 문서](docs/ARCHITECTURE.md)를 참고하세요.
 
 ## 로컬 실행
 
-아직 실행 가능한 애플리케이션이 없습니다. 개발 환경 요구사항과 Ubuntu 확인 명령은 [개발 환경 조사](docs/DEVELOPMENT_ENVIRONMENT.md), 배포 설계는 [배포 계획](docs/DEPLOYMENT_PLAN.md)에 정리했습니다.
+Windows + Docker 개발 환경에서는 저장소 루트에서 실행합니다.
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
+docker compose run --rm app python -m homepilot.cli bootstrap-admin --username admin
+```
+
+관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. API는 `http://127.0.0.1:8093`에서 확인합니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
+
+운영 설정을 적용할 때는 TLS를 제공하는 로컬 reverse proxy가 준비된 뒤 `compose.production.yaml` overlay를 사용합니다. Ubuntu의 포트 가용성, host agent 연동 및 재부팅 동작은 아직 검증되지 않았습니다.

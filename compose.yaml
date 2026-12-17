@@ -1,0 +1,81 @@
+name: homepilot-phase1
+
+services:
+  app:
+    image: homepilot:phase1
+    build:
+      context: .
+      target: runtime
+    environment:
+      HOMEPILOT_ENVIRONMENT: development
+      # The application listens on the container interface; the published host port stays loopback-only.
+      HOMEPILOT_BIND_HOST: 0.0.0.0
+      HOMEPILOT_CONTAINERIZED: "true"
+      HOMEPILOT_PORT: 8000
+      HOMEPILOT_DATABASE_URL: sqlite:////data/homepilot.db
+      HOMEPILOT_COLLECTION_MODE: CONTAINER
+      HOMEPILOT_COLLECTION_INTERVAL_SECONDS: ${HOMEPILOT_COLLECTION_INTERVAL_SECONDS:-5}
+      HOMEPILOT_HISTORY_INTERVAL_SECONDS: ${HOMEPILOT_HISTORY_INTERVAL_SECONDS:-60}
+      HOMEPILOT_HISTORY_RETENTION_DAYS: ${HOMEPILOT_HISTORY_RETENTION_DAYS:-7}
+      HOMEPILOT_SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${HOMEPILOT_PORT:-8093}:8000"
+    volumes:
+      - data:/data
+    networks:
+      - private
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1.0
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).read()"
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  tests:
+    image: homepilot-test:phase1
+    build:
+      context: .
+      target: test
+    profiles: [test]
+    environment:
+      HOMEPILOT_ENVIRONMENT: test
+      HOMEPILOT_BIND_HOST: 127.0.0.1
+      HOMEPILOT_COLLECTION_MODE: MOCK
+      HOMEPILOT_SESSION_COOKIE_SECURE: "false"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1.0
+    mem_limit: 512m
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  data: {}

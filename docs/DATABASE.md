@@ -1,0 +1,28 @@
+# 데이터베이스
+
+## 테이블
+
+| 테이블 | 역할 | 주요 인덱스/제약 |
+| --- | --- | --- |
+| `hosts` | host ID, 첫/최근 관측시각, 이름/OS/kernel/CPU/core/memory/boot time, collection mode/scope | host ID PK |
+| `host_metrics` | 시각별 CPU/per-core, memory, swap, disk, network 누적값, uptime, 온도, mode/scope/status/quality/미지원 사유 | `(host_id, measured_at)`, `measured_at`, host FK |
+| `admins` | 관리자 이름, Argon2id password hash, 활성 여부, 생성시각 | username unique |
+| `auth_sessions` | token SHA-256, admin ID, 생성/만료시각 | 만료시각, 관리자 FK |
+| `login_throttles` | 계정별 실패 횟수와 잠금 종료 시각 | username PK |
+| `alembic_version` | 스키마 migration 상태 | Alembic 관리 |
+
+모든 내부 datetime은 UTC로 정규화해 저장합니다. SQLite timezone column은 저장 시 UTC naive로 기록되고 조회 시 UTC aware로 복원됩니다. API 화면용 `Asia/Seoul` 변환은 표현 계층에서 수행합니다.
+
+## 동시성, 잠금, 보관
+
+초기 single-process/single-Uvicorn-worker에서 SQLAlchemy sync engine과 SQLite WAL을 사용합니다. `busy_timeout=30s`, foreign key 활성화를 설정하고 수집은 짧은 insert transaction으로 분리합니다. WAL은 reader와 writer의 동시 접근을 개선하지만 SQLite를 다중 writer DB로 바꾸지는 않습니다. 추가 worker/다중 host가 필요해지면 부하를 측정해 PostgreSQL을 평가합니다.
+
+현재 화면은 RAM cache에서 읽고 API는 SQLite를 조회합니다. 이력 insert 작업이 진행 중이어도 WAL reader 조회를 지원합니다. 보관 만료 row는 기본 7일 기준으로 시간당 삭제합니다. SQLite는 삭제 후 파일 공간을 자동으로 반환하지 않을 수 있으므로 system status에서 DB 및 WAL 파일 byte 크기를 보고합니다. 운영자 관리 VACUUM/백업 정책은 배포 전 정해야 합니다.
+
+## 크기 추정
+
+60초마다 1개 행, 7일이면 host당 약 `7 × 24 × 60 = 10,080`개 행입니다. JSON 코어 배열, quality payload, SQLite index/페이지와 WAL을 포함한 실제 용량은 CPU core 수와 데이터 값에 따라 달라지므로 설치 후 측정해야 합니다. Phase 1의 API는 현재 DB/WAL 크기를 byte로 제공합니다. 부하 시험 결과와 정확한 성장률은 Phase 1 보고서에 기록합니다.
+
+## 영속 경로와 마이그레이션
+
+Docker Compose named volume은 전용 project volume으로 `/data`에 연결하고 DB는 `/data/homepilot.db`에 둡니다. 운영 컨테이너는 읽기 전용 root filesystem이고 다른 프로젝트의 볼륨을 공유하지 않습니다. 앱 시작 시 Alembic `upgrade head`를 적용합니다. 데이터 삭제/다운그레이드가 자동 수행되지는 않습니다. DB/볼륨 백업과 복구 시험은 Ubuntu 배포 전에 정해야 합니다.

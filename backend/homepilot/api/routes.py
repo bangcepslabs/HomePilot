@@ -1,0 +1,418 @@
+import logging
+import time
+from collections import defaultdict
+from datetime import UTC, datetime, timedelta
+from statistics import fmean
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from homepilot import __version__
+from homepilot.api.schemas import (
+    AdminResponse,
+    CollectorState,
+    CurrentMetricsResponse,
+    HealthResponse,
+    HistoryPoint,
+    HistoryResponse,
+    HostInfoResponse,
+    LoginRequest,
+    SystemStatusResponse,
+)
+from homepilot.collectors.base import MetricSnapshot
+from homepilot.core.auth import (
+    clear_login_failures,
+    create_session,
+    get_session,
+    record_login_failure,
+    require_admin,
+    revoke_session,
+    verify_password,
+)
+from homepilot.db.database import sqlite_file_sizes
+from homepilot.db.models import Admin, AuthSession, Host, HostMetric, LoginThrottle, utc_now
+
+logger = logging.getLogger(__name__)
+public_router = APIRouter()
+api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_admin)])
+
+
+def _local_time(request: Request, value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    try:
+        zone = ZoneInfo(request.app.state.settings.display_timezone)
+    except ZoneInfoNotFoundError:
+        zone = UTC
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(zone)
+
+
+def _require_same_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    host = request.headers.get("host")
+    parsed = urlsplit(origin or "")
+    if (
+        not origin
+        or not host
+        or parsed.scheme not in {"http", "https"}
+        or parsed.netloc.casefold() != host.casefold()
+    ):
+        raise HTTPException(status_code=403, detail="Request origin is not allowed")
+
+
+@public_router.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
+@public_router.get("/ready", response_model=HealthResponse)
+def ready(request: Request) -> HealthResponse:
+    app = request.app
+    ready_state = (
+        app.state.database_ready
+        and app.state.collector_task is not None
+        and not app.state.collector_task.done()
+    )
+    if not ready_state:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Not ready")
+    return HealthResponse(status="ready")
+
+
+@public_router.post("/api/v1/auth/login", response_model=AdminResponse)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> AdminResponse:
+    _require_same_origin(request)
+    username = payload.username.strip()[:128]
+    now = utc_now()
+    throttle = session.get(LoginThrottle, username.casefold())
+    if throttle is not None and throttle.locked_until is not None and throttle.locked_until > now:
+        retry_after = str(max(1, int((throttle.locked_until - now).total_seconds())))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Login temporarily unavailable",
+            headers={"Retry-After": retry_after},
+        )
+    admin = session.scalar(select(Admin).where(Admin.username == username, Admin.enabled.is_(True)))
+    if admin is None or not verify_password(admin.password_hash, payload.password):
+        wait_seconds = record_login_failure(request, session, username)
+        if wait_seconds:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Login temporarily unavailable",
+                headers={"Retry-After": str(wait_seconds)},
+            )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    clear_login_failures(session, username)
+    token = create_session(session, admin, request.app.state.settings.session_ttl_hours)
+    settings = request.app.state.settings
+    response.set_cookie(
+        settings.session_cookie_name,
+        token,
+        max_age=settings.session_ttl_hours * 3600,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="strict",
+        path="/",
+    )
+    return AdminResponse(username=admin.username)
+
+
+@public_router.get("/api/v1/auth/me", response_model=AdminResponse)
+def whoami(admin: Admin = Depends(require_admin)) -> AdminResponse:
+    return AdminResponse(username=admin.username)
+
+
+@public_router.post("/api/v1/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request, response: Response, session: Session = Depends(get_session)
+) -> Response:
+    _require_same_origin(request)
+    settings = request.app.state.settings
+    revoke_session(session, request.cookies.get(settings.session_cookie_name))
+    response.delete_cookie(
+        settings.session_cookie_name,
+        path="/",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite="strict",
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
+
+
+@api_router.get("/system/status", response_model=SystemStatusResponse)
+def system_status(request: Request) -> SystemStatusResponse:
+    app = request.app
+    latest: MetricSnapshot | None = app.state.latest_snapshot
+    if not app.state.settings.metrics_enabled:
+        collector_state = CollectorState.DISABLED
+    elif app.state.settings.collection_mode.value == "HOST_AGENT":
+        collector_state = CollectorState.NOT_CONFIGURED
+    elif latest is None:
+        collector_state = CollectorState.WARMING_UP
+    elif app.state.consecutive_failures:
+        collector_state = CollectorState.DEGRADED
+    else:
+        collector_state = CollectorState.RUNNING
+    started = app.state.started_at
+    database_size, database_wal_size = sqlite_file_sizes(app.state.settings.database_url)
+    return SystemStatusResponse(
+        version=app.state.settings.version or __version__,
+        environment=app.state.settings.environment.value,
+        started_at_utc=started,
+        started_at_local=_local_time(request, started),
+        uptime_seconds=max(0.0, time.monotonic() - app.state.started_monotonic),
+        collector_state=collector_state,
+        collection_mode=app.state.settings.collection_mode.value,
+        last_success_at_utc=latest.measured_at if latest else None,
+        consecutive_failures=app.state.consecutive_failures,
+        database_size_bytes=database_size,
+        database_wal_size_bytes=database_wal_size,
+    )
+
+
+@api_router.get("/host/info", response_model=HostInfoResponse)
+def host_info(request: Request) -> HostInfoResponse:
+    latest: MetricSnapshot | None = request.app.state.latest_snapshot
+    if latest is None:
+        raise HTTPException(status_code=503, detail="Host observation is not available")
+    return HostInfoResponse(
+        host_id=latest.host_id,
+        host_name=latest.host_name,
+        host_name_reason=latest.host_name_reason,
+        operating_system=latest.os_name,
+        kernel_version=latest.kernel_version,
+        cpu_model=latest.cpu_model,
+        logical_cores=latest.logical_cores,
+        physical_cores=latest.physical_cores,
+        memory_total_bytes=latest.memory_total_bytes,
+        boot_time_utc=latest.boot_time,
+        collection_mode=latest.collection_mode.value,
+        observed_scope=latest.host_scope,
+        quality=latest.quality.value,
+        unsupported=latest.unsupported,
+    )
+
+
+@api_router.get("/host/metrics/current", response_model=CurrentMetricsResponse)
+def current_metrics(request: Request) -> CurrentMetricsResponse:
+    app = request.app
+    snapshot: MetricSnapshot | None = app.state.latest_snapshot
+    now = utc_now()
+    freshness = "UNKNOWN"
+    if snapshot is not None:
+        age_seconds = (now - snapshot.measured_at).total_seconds()
+        freshness = (
+            "FRESH"
+            if age_seconds <= app.state.settings.collection_interval_seconds * 2
+            else "STALE"
+        )
+    empty = {
+        "host_id": app.state.settings.host_id,
+        "measured_at_utc": None,
+        "measured_at_local": None,
+        "freshness": freshness,
+        "collection_mode": app.state.settings.collection_mode.value,
+        "observed_scope": "unknown",
+        "collection_state": CollectorState.WARMING_UP,
+        "quality": "UNAVAILABLE",
+        "quality_reason": "no measurement has been collected",
+        "cpu_percent": None,
+        "cpu_per_core_percent": [],
+        "memory_total_bytes": None,
+        "memory_available_bytes": None,
+        "memory_used_bytes": None,
+        "memory_percent": None,
+        "swap_total_bytes": None,
+        "swap_used_bytes": None,
+        "swap_percent": None,
+        "disk_total_bytes": None,
+        "disk_used_bytes": None,
+        "disk_free_bytes": None,
+        "disk_percent": None,
+        "network_bytes_sent": None,
+        "network_bytes_received": None,
+        "uptime_seconds": None,
+        "temperatures_celsius": {},
+        "unsupported": {"all": "no measurement has been collected"},
+    }
+    if snapshot is None:
+        return CurrentMetricsResponse(**empty)
+    if snapshot.collection_mode.value == "HOST_AGENT":
+        state = CollectorState.NOT_CONFIGURED
+    else:
+        state = (
+            CollectorState.DEGRADED if app.state.consecutive_failures else CollectorState.RUNNING
+        )
+    return CurrentMetricsResponse(
+        host_id=snapshot.host_id,
+        measured_at_utc=snapshot.measured_at,
+        measured_at_local=_local_time(request, snapshot.measured_at),
+        freshness=freshness,
+        collection_mode=snapshot.collection_mode.value,
+        observed_scope=snapshot.host_scope,
+        collection_state=state,
+        quality=snapshot.quality.value,
+        quality_reason=snapshot.quality_reason,
+        cpu_percent=snapshot.cpu_percent,
+        cpu_per_core_percent=snapshot.cpu_per_core_percent,
+        memory_total_bytes=snapshot.memory_total_bytes,
+        memory_available_bytes=snapshot.memory_available_bytes,
+        memory_used_bytes=snapshot.memory_used_bytes,
+        memory_percent=snapshot.memory_percent,
+        swap_total_bytes=snapshot.swap_total_bytes,
+        swap_used_bytes=snapshot.swap_used_bytes,
+        swap_percent=snapshot.swap_percent,
+        disk_total_bytes=snapshot.disk_total_bytes,
+        disk_used_bytes=snapshot.disk_used_bytes,
+        disk_free_bytes=snapshot.disk_free_bytes,
+        disk_percent=snapshot.disk_percent,
+        network_bytes_sent=snapshot.network_bytes_sent,
+        network_bytes_received=snapshot.network_bytes_received,
+        uptime_seconds=snapshot.uptime_seconds,
+        temperatures_celsius=snapshot.temperatures_celsius,
+        unsupported=snapshot.unsupported,
+    )
+
+
+@api_router.get("/host/metrics/history", response_model=HistoryResponse)
+def metrics_history(
+    request: Request,
+    start: datetime | None = Query(default=None),
+    end: datetime | None = Query(default=None),
+    limit: int = Query(default=500, ge=1, le=1000),
+    bucket_seconds: int | None = Query(default=None, ge=60, le=3600),
+    session: Session = Depends(get_session),
+) -> HistoryResponse:
+    settings = request.app.state.settings
+    end_at = _as_utc(end) if end else utc_now()
+    start_at = _as_utc(start) if start else end_at - timedelta(hours=settings.history_default_hours)
+    if start_at >= end_at:
+        raise HTTPException(status_code=422, detail="start must be earlier than end")
+    if end_at - start_at > timedelta(days=settings.history_retention_days):
+        raise HTTPException(status_code=422, detail="time range exceeds retention period")
+    query = (
+        select(HostMetric)
+        .where(
+            HostMetric.host_id == settings.host_id,
+            HostMetric.measured_at >= start_at,
+            HostMetric.measured_at <= end_at,
+        )
+        .order_by(HostMetric.measured_at.asc())
+        .limit(min(limit, settings.history_max_rows) + 1)
+    )
+    rows = list(session.scalars(query))
+    truncated = len(rows) > min(limit, settings.history_max_rows)
+    rows = rows[: min(limit, settings.history_max_rows)]
+    groups: dict[datetime, list[HostMetric]] = defaultdict(list)
+    for row in rows:
+        key = _bucket(row.measured_at, bucket_seconds) if bucket_seconds else row.measured_at
+        groups[key].append(row)
+    points = [_history_point(request, key, group) for key, group in groups.items()]
+    return HistoryResponse(
+        host_id=settings.host_id,
+        start_utc=start_at,
+        end_utc=end_at,
+        bucket_seconds=bucket_seconds,
+        points=points,
+        truncated=truncated,
+    )
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _bucket(value: datetime, seconds: int) -> datetime:
+    value = _as_utc(value)
+    epoch = int(value.timestamp())
+    return datetime.fromtimestamp(epoch - epoch % seconds, UTC)
+
+
+def _mean(rows: list[HostMetric], attribute: str) -> float | None:
+    values = [value for row in rows if (value := getattr(row, attribute)) is not None]
+    return fmean(values) if values else None
+
+
+def _history_point(request: Request, bucket: datetime, rows: list[HostMetric]) -> HistoryPoint:
+    latest = rows[-1]
+    return HistoryPoint(
+        measured_at_utc=bucket,
+        measured_at_local=_local_time(request, bucket),
+        samples=len(rows),
+        collection_mode=latest.collection_mode,
+        observed_scope=latest.host_scope,
+        quality=latest.quality,
+        cpu_percent=_mean(rows, "cpu_percent"),
+        memory_used_bytes=_mean(rows, "memory_used_bytes"),
+        memory_percent=_mean(rows, "memory_percent"),
+        swap_used_bytes=_mean(rows, "swap_used_bytes"),
+        swap_percent=_mean(rows, "swap_percent"),
+        disk_used_bytes=_mean(rows, "disk_used_bytes"),
+        disk_percent=_mean(rows, "disk_percent"),
+        network_bytes_sent=latest.network_bytes_sent,
+        network_bytes_received=latest.network_bytes_received,
+        uptime_seconds=latest.uptime_seconds,
+    )
+
+
+def persist_snapshot(session_factory, snapshot: MetricSnapshot) -> None:
+    with session_factory() as session:
+        host = session.get(Host, snapshot.host_id)
+        now = utc_now()
+        if host is None:
+            host = Host(id=snapshot.host_id, first_seen_at=now, last_seen_at=now)
+            session.add(host)
+        host.last_seen_at = now
+        host.host_name = snapshot.host_name
+        host.operating_system = snapshot.os_name
+        host.kernel_version = snapshot.kernel_version
+        host.cpu_model = snapshot.cpu_model
+        host.logical_cores = snapshot.logical_cores
+        host.physical_cores = snapshot.physical_cores
+        host.memory_total_bytes = snapshot.memory_total_bytes
+        host.boot_time = snapshot.boot_time
+        host.collection_mode = snapshot.collection_mode.value
+        host.host_scope = snapshot.host_scope
+        session.add(
+            HostMetric(
+                host_id=snapshot.host_id,
+                measured_at=snapshot.measured_at,
+                collection_mode=snapshot.collection_mode.value,
+                host_scope=snapshot.host_scope,
+                collection_status="SUCCESS",
+                quality=snapshot.quality.value,
+                quality_reason=snapshot.quality_reason,
+                cpu_percent=snapshot.cpu_percent,
+                cpu_per_core_percent=snapshot.cpu_per_core_percent,
+                memory_total_bytes=snapshot.memory_total_bytes,
+                memory_available_bytes=snapshot.memory_available_bytes,
+                memory_used_bytes=snapshot.memory_used_bytes,
+                memory_percent=snapshot.memory_percent,
+                swap_total_bytes=snapshot.swap_total_bytes,
+                swap_used_bytes=snapshot.swap_used_bytes,
+                swap_percent=snapshot.swap_percent,
+                disk_total_bytes=snapshot.disk_total_bytes,
+                disk_used_bytes=snapshot.disk_used_bytes,
+                disk_free_bytes=snapshot.disk_free_bytes,
+                disk_percent=snapshot.disk_percent,
+                network_bytes_sent=snapshot.network_bytes_sent,
+                network_bytes_received=snapshot.network_bytes_received,
+                uptime_seconds=snapshot.uptime_seconds,
+                temperatures_celsius=snapshot.temperatures_celsius,
+                unsupported=snapshot.unsupported,
+            )
+        )
+        session.execute(delete(AuthSession).where(AuthSession.expires_at < now))
+        session.commit()

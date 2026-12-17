@@ -1,0 +1,7 @@
+services:
+  app:
+    environment:
+      HOMEPILOT_ENVIRONMENT: production
+      HOMEPILOT_SESSION_COOKIE_SECURE: "true"
+    # HTTPS terminates at a separately managed local reverse proxy.
+    # The API remains bound to loopback and must not be exposed directly.

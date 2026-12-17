@@ -1,0 +1,205 @@
+import asyncio
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from homepilot import __version__
+from homepilot.api.routes import api_router, persist_snapshot, public_router
+from homepilot.collectors.host import HostMetricsCollector
+from homepilot.core.config import Settings, get_settings
+from homepilot.core.logging import configure_logging
+from homepilot.db.database import (
+    check_database,
+    make_engine,
+    make_session_factory,
+    prepare_sqlite_directory,
+)
+from homepilot.db.models import Base
+
+logger = logging.getLogger("homepilot")
+
+
+async def _collect_loop(app: FastAPI) -> None:
+    settings: Settings = app.state.settings
+    collector: HostMetricsCollector = app.state.collector
+    if not settings.metrics_enabled:
+        while True:
+            await asyncio.sleep(60)
+    last_persist = 0.0
+    last_cleanup = 0.0
+    while True:
+        loop_started = time.monotonic()
+        try:
+            snapshot = await asyncio.to_thread(collector.collect_once)
+            app.state.latest_snapshot = snapshot
+            app.state.last_collection_error_type = None
+            app.state.consecutive_failures = 0
+            app.state.last_success_at = snapshot.measured_at
+            if (
+                loop_started - last_persist >= settings.history_interval_seconds
+                or last_persist == 0
+            ):
+                try:
+                    await asyncio.to_thread(
+                        persist_snapshot,
+                        app.state.session_factory,
+                        snapshot,
+                    )
+                    last_persist = loop_started
+                except Exception as exc:
+                    app.state.storage_error_type = type(exc).__name__
+                    logger.error(
+                        "metric persistence failed", extra={"error_type": type(exc).__name__}
+                    )
+            if loop_started - last_cleanup >= 3600:
+                try:
+                    await asyncio.to_thread(_cleanup_expired, app)
+                    last_cleanup = loop_started
+                except Exception as exc:
+                    logger.error(
+                        "retention cleanup failed", extra={"error_type": type(exc).__name__}
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            app.state.consecutive_failures += 1
+            app.state.last_collection_error_type = type(exc).__name__
+            logger.error(
+                "host collection failed; retry scheduled",
+                extra={"error_type": type(exc).__name__},
+            )
+        delay = max(0.0, settings.collection_interval_seconds - (time.monotonic() - loop_started))
+        await asyncio.sleep(delay)
+
+
+def _cleanup_expired(app: FastAPI) -> None:
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from homepilot.db.models import AuthSession, HostMetric, utc_now
+
+    cutoff = utc_now() - timedelta(days=app.state.settings.history_retention_days)
+    with app.state.session_factory.begin() as session:
+        session.execute(delete(HostMetric).where(HostMetric.measured_at < cutoff))
+        session.execute(delete(AuthSession).where(AuthSession.expires_at < utc_now()))
+
+
+def create_app(settings: Settings | None = None, *, initialize_schema: bool = False) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging()
+    engine = make_engine(settings)
+    session_factory = make_session_factory(engine)
+    collector = HostMetricsCollector(settings.collection_mode, settings.host_id)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.started_at = datetime.now(UTC)
+        app.state.started_monotonic = time.monotonic()
+        app.state.latest_snapshot = None
+        app.state.last_success_at = None
+        app.state.consecutive_failures = 0
+        app.state.last_collection_error_type = None
+        app.state.storage_error_type = None
+        app.state.database_ready = False
+        try:
+            prepare_sqlite_directory(settings.database_url)
+            if initialize_schema:
+                await asyncio.to_thread(Base.metadata.create_all, engine)
+            app.state.database_ready = await asyncio.to_thread(check_database, engine)
+        except Exception as exc:
+            logger.error("database initialization failed", extra={"error_type": type(exc).__name__})
+        collector.prime()
+        app.state.collector_task = asyncio.create_task(
+            _collect_loop(app), name="host-metrics-collector"
+        )
+        try:
+            yield
+        finally:
+            app.state.collector_task.cancel()
+            try:
+                await app.state.collector_task
+            except asyncio.CancelledError:
+                pass
+            await asyncio.to_thread(engine.dispose)
+
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.version or __version__,
+        docs_url="/docs" if settings.environment.value != "production" else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.environment.value != "production" else None,
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+    app.state.collector = collector
+
+    @app.middleware("http")
+    async def request_logging(request: Request, call_next):
+        request_id = uuid.uuid4().hex
+        started = time.monotonic()
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            logger.error(
+                "request failed",
+                extra={
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "error_type": type(exc).__name__,
+                },
+            )
+            raise
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "request completed",
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": round((time.monotonic() - started) * 1000, 2),
+            },
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, _exc: RequestValidationError):
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "invalid_request", "message": "Request validation failed"}},
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(_request: Request, exc: StarletteHTTPException):
+        message = str(exc.detail) if isinstance(exc.detail, str) else "Request failed"
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": "http_error", "message": message}},
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(_request: Request, exc: Exception):
+        logger.error("unhandled application error", extra={"error_type": type(exc).__name__})
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "internal_error", "message": "Internal server error"}},
+        )
+
+    app.include_router(public_router)
+    app.include_router(api_router)
+    return app
+
+
+app = create_app()

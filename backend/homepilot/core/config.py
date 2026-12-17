@@ -1,0 +1,83 @@
+from enum import StrEnum
+from functools import lru_cache
+from pathlib import Path
+from typing import Self
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class RuntimeEnvironment(StrEnum):
+    DEVELOPMENT = "development"
+    TEST = "test"
+    PRODUCTION = "production"
+
+
+class CollectionMode(StrEnum):
+    MOCK = "MOCK"
+    LOCAL_PROCESS = "LOCAL_PROCESS"
+    CONTAINER = "CONTAINER"
+    HOST_AGENT = "HOST_AGENT"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="HOMEPILOT_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        validate_default=True,
+    )
+
+    app_name: str = "HomePilot"
+    version: str = "0.1.0"
+    environment: RuntimeEnvironment = RuntimeEnvironment.DEVELOPMENT
+    bind_host: str = "127.0.0.1"
+    containerized: bool = False
+    port: int = Field(default=8093, ge=1, le=65535)
+    database_url: str = "sqlite:////data/homepilot.db"
+    collection_mode: CollectionMode = CollectionMode.LOCAL_PROCESS
+    collection_interval_seconds: float = Field(default=5.0, gt=0, le=3600)
+    history_interval_seconds: int = Field(default=60, ge=5, le=86400)
+    history_retention_days: int = Field(default=7, ge=1, le=3650)
+    history_max_rows: int = Field(default=1000, ge=1, le=10000)
+    history_default_hours: int = Field(default=24, ge=1, le=168)
+    metrics_enabled: bool = True
+    session_ttl_hours: int = Field(default=12, ge=1, le=168)
+    login_failure_limit: int = Field(default=5, ge=1, le=20)
+    login_lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    session_cookie_name: str = "homepilot_session"
+    session_cookie_secure: bool = False
+    display_timezone: str = "Asia/Seoul"
+    host_id: str = "local"
+    data_directory: Path = Path("/data")
+    development_admin_password: SecretStr | None = None
+
+    @field_validator("bind_host")
+    @classmethod
+    def require_loopback_binding(cls, value: str) -> str:
+        if value not in {"127.0.0.1", "localhost", "::1", "0.0.0.0"}:
+            raise ValueError("HomePilot must bind to loopback or the isolated Compose interface")
+        return value
+
+    @field_validator("host_id")
+    @classmethod
+    def validate_host_id(cls, value: str) -> str:
+        if not value or len(value) > 128 or any(ord(ch) < 33 for ch in value):
+            raise ValueError("host_id must be a non-empty printable identifier")
+        return value
+
+    @model_validator(mode="after")
+    def validate_security_settings(self) -> Self:
+        if self.bind_host == "0.0.0.0" and not self.containerized:
+            raise ValueError("wildcard binding is only allowed inside the isolated Compose network")
+        if self.containerized and self.collection_mode is not CollectionMode.CONTAINER:
+            raise ValueError("containerized deployments must use CONTAINER collection mode")
+        if self.environment is RuntimeEnvironment.PRODUCTION and not self.session_cookie_secure:
+            raise ValueError("production requires secure session cookies behind HTTPS")
+        return self
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
