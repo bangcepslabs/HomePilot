@@ -17,6 +17,8 @@
 
 `docker ps`에서 `blogpilot-phase82-followup`의 `127.0.0.1:8092->8000/tcp`, `blogpilot_app`의 8091, `mssql-new`의 1434를 확인했습니다. `docker inspect`로 8092 게시를 다시 확인했습니다. `Get-NetTCPConnection`은 빈 결과였지만 Docker 매핑이 확인되어 8092를 충돌로 간주합니다. 기존 컨테이너는 변경하지 않았습니다.
 
+2026-12-17 승인된 포트 재검사에서 `Get-NetTCPConnection -LocalPort 8093 -State Listen`은 빈 결과였고 `docker ps --format 'table {{.Names}}\t{{.Ports}}'`에도 8093 게시가 없었습니다. 따라서 Windows 개발 PC에서는 8093을 미사용 후보로 선택했습니다. 이는 Ubuntu 실서버의 가용성을 검증하지 않습니다.
+
 조사 시작 Git 상태는 깨끗한 `main`, `origin/main`과 같은 `9af07e8`이었습니다.
 
 ## Ubuntu 운영 서버
