@@ -34,7 +34,7 @@ Phase 1에서 FastAPI 기반 읽기 전용 호스트 관제 API, 관리자 세�
 
 ## 후보 기술
 
-Backend는 Python 3.13.16, FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, SQLite를 사용합니다. Python 패키지는 잠금 파일로 고정하고, Docker 베이스 이미지는 버전과 digest를 고정했습니다. Frontend는 후속 단계 후보입니다. 선택 근거는 [아키텍처 문서](docs/ARCHITECTURE.md)를 참고하세요.
+Backend는 Python 3.13.18, FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, SQLite를 사용합니다. Python 패키지는 잠금 파일로 고정하고 Docker 런타임은 Python 3.13.18 Alpine 3.25.1 공식 이미지 digest에 고정했습니다. Frontend는 후속 단계 후보입니다. 선택 근거는 [아키텍처 문서](docs/ARCHITECTURE.md)를 참고하세요.
 
 ## 로컬 실행
 

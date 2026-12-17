@@ -48,11 +48,11 @@ Windows 개발 환경과 Ubuntu 운영 환경의 패키지/실행 조건을 분�
 
 ## Phase 1 선택 및 개발 범위
 
-- Python 런타임: `3.13.16` (Docker image `python:3.13.16-slim-trixie`, multi-platform index digest `sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f`). Python 3.12는 보안 수정 전용 단계로 전환된 반면 3.13은 유지보수 릴리스가 있어 선택했습니다. 공식 릴리스 자료는 [3.12.16](https://www.python.org/downloads/release/python-31216/)과 [3.13.16](https://www.python.org/downloads/release/python-31316/)입니다.
+- Python 런타임: `3.13.18` (Docker Official Image `python:3.13.18-alpine3.25`, multi-platform index digest `sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56`). Python 3.13.18은 2026-10-25 공개된 보안 릴리스이며, Python 3.13 지원 종료 예정은 2029-10입니다. Alpine 3.25.1은 공식 지원 중이며 2028-11-01까지 지원 일정입니다. [Python release](https://www.python.org/downloads/release/python-31318/), [Python 지원 일정](https://devguide.python.org/versions/), [Alpine release branches](https://www.alpinelinux.org/releases/).
 - Backend 의존성: `requirements.txt`는 직접 의존성, `requirements.lock`은 런타임 전체 해석 버전, `requirements-dev.lock`은 개발 도구까지 잠급니다. 빌드는 lock 파일을 설치합니다.
 - Dockerfile은 비루트 UID 10001로 실행합니다. 운영 이미지는 `runtime`, 테스트 이미지는 별도 `test` target입니다.
 - Compose는 `homepilot-phase1` 전용 이름 공간, HomePilot 전용 bridge network, 전용 named volume, loopback host port를 사용합니다. `container_name`을 강제하거나 다른 프로젝트 네트워크/볼륨/socket을 공유하지 않습니다.
 - Docker 내부의 bind는 컨테이너 전용 bridge network에서만 사용하기 위해 `0.0.0.0:8000`입니다. Windows host publish는 `127.0.0.1:8093`으로 제한합니다. 직접 실행하는 로컬 프로세스의 기본 bind는 `127.0.0.1`입니다.
 - 기본 Compose collector mode는 `CONTAINER`입니다. 이 값은 Docker Desktop Linux 컨테이너/cgroup과 네트워크 namespace만 나타냅니다. Windows 물리 호스트 수치는 아닙니다.
 
-Native Windows 개발은 `.venv` Python 3.11 환경에서 테스트할 수 있으며, Phase 1 배포 런타임은 고정된 3.13.16 이미지입니다. Ubuntu 서버 미검증 항목은 배포 전 필수 확인입니다.
+Native Windows 개발은 `.venv` Python 3.11 환경에서 테스트할 수 있으며, 컨테이너 런타임은 고정된 Python 3.13.18 Alpine 3.25.1 이미지입니다. Alpine/musl 환경에서도 전체 테스트와 psutil·SQLite 네이티브 동작을 확인했습니다. Ubuntu 서버 미검증 항목은 배포 전 필수 확인입니다.

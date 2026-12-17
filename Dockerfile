@@ -1,4 +1,4 @@
-FROM python:3.13.16-slim-trixie@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f AS python-base
+FROM python:3.13.18-alpine3.25@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56 AS python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -11,14 +11,13 @@ COPY requirements.lock ./requirements.lock
 RUN python -m pip install --no-cache-dir --prefix=/install -r requirements.lock
 
 FROM python-base AS runtime
-RUN groupadd --system --gid 10001 homepilot \
-    && useradd --system --uid 10001 --gid homepilot --home-dir /app --no-create-home homepilot \
+RUN addgroup -S -g 10001 homepilot \
+    && adduser -S -D -H -u 10001 -G homepilot homepilot \
     && mkdir -p /data \
     && chown 10001:10001 /data
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk update \
+    && apk upgrade --no-cache \
+    && rm -rf /var/cache/apk/*
 COPY --from=dependencies /install/ /usr/local/
 RUN rm -rf \
     /usr/local/lib/python3.13/site-packages/pip \
@@ -42,7 +41,7 @@ FROM python-base AS test
 COPY requirements-dev.lock ./requirements-dev.lock
 RUN python -m pip install --no-cache-dir -r requirements-dev.lock
 COPY --chown=10001:10001 . .
-RUN groupadd --system --gid 10001 homepilot \
-    && useradd --system --uid 10001 --gid homepilot --home-dir /app --no-create-home homepilot
+RUN addgroup -S -g 10001 homepilot \
+    && adduser -S -D -H -u 10001 -G homepilot homepilot
 USER 10001:10001
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]

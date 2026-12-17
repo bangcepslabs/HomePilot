@@ -38,7 +38,7 @@
 
 | 영역 | Phase 1 후보 | 근거 및 조건 |
 | --- | --- | --- |
-| Backend | Python 3.13.16 / FastAPI / Pydantic | 3.13 유지보수 계열의 최신 보안 패치와 라이브러리 호환성을 기준으로 고정. 런타임 이미지는 Debian Trixie slim 다중 아키텍처 digest에 고정하고 빌드 시 Debian 보안 업데이트 적용 |
+| Backend | Python 3.13.18 / FastAPI / Pydantic | 3.13 보안 릴리스와 잠금 의존성 호환성으로 고정. 런타임은 Python 공식 Alpine 3.25.1 이미지 digest에 고정하고 패키지 업데이트 후 Trivy에서 High/Critical 0건 확인 |
 | DB 계층 | SQLAlchemy 2.x / Alembic | SQLite로 시작하고 명시적 마이그레이션을 거쳐 PostgreSQL 전환을 준비. 비동기 DB는 측정 전 도입 보류 |
 | 메트릭 | psutil | 호스트에서 직접 실행할 때 낮은 설정 복잡도. 컨테이너 안에서 실행하면 호스트 네임스페이스/마운트가 필요하므로 호스트 systemd 서비스 또는 범위가 제한된 agent 실행을 검토 |
 | Frontend | React / TypeScript / Vite | 컴포넌트 구조와 타입 안전성, 빠른 개발 및 정적 빌드. SPA는 API와 같은 origin으로 제공하는 방향 |
@@ -47,7 +47,7 @@
 | 배포 | Docker Compose | 단일 서버 설치·재부팅 자동 시작에 적합. Compose는 HomePilot 전용 서비스만 생성 |
 | 수집/알림 | 내부 adapter, 선택형 Discord/Telegram | 외부 장애와 분리하고 기본 관제를 로컬에서 유지. 메트릭 규모가 커지면 Prometheus 연동을 별도 평가 |
 
-Python 3.13.16을 컨테이너 런타임으로 고정했습니다. Python 3.12는 보안 수정 전용 단계로 전환되었고 2028년 10월까지 지원될 예정입니다. 3.13.16과 Python 3.13을 지원하는 패키지 조합을 선택했지만, 운영 Ubuntu 서버 자체는 미접속이라 해당 서버에서의 호환성은 미검증입니다. Python 릴리스의 지원 단계는 [Python 3.12 릴리스 노트](https://www.python.org/downloads/release/python-31216/) 및 [3.13 릴리스 정보](https://www.python.org/downloads/release/python-31316/)를 참고했습니다. 컨테이너 기반 설정은 [Docker reproducible build 안내](https://docs.docker.com/build/building/reproducible-builds/)에 따라 이미지 digest와 패키지 잠금 파일을 사용합니다.
+Python 3.13.18을 컨테이너 런타임으로 고정했습니다. 3.13 보안 릴리스는 2029년 10월까지 지원 예정이며, 기능 버전을 바꾸지 않고 최신 패치로 올렸습니다. 공식 Python 이미지의 Alpine 기반을 동일한 Trivy 조건으로 빌드·검사하고, psutil·SQLite 네이티브 동작 및 전체 테스트를 확인했습니다. Ubuntu Docker 운영 환경은 아직 미검증이며 배포 전 별도 확인이 필요합니다.
 
 ## 공식 참고 문서
 

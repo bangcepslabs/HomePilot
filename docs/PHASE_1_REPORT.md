@@ -15,7 +15,7 @@ Phase 0 기준 커밋 `a980054154f16b0cf0f662636365679830a68873`에서 분기한
 
 ## 버전과 실행 구성
 
-컨테이너 Python `3.13.16`, Debian Trixie slim 베이스 이미지 다중 아키텍처 digest를 고정하고 직접 및 전이 의존성을 lock 파일로 고정했습니다. 주요 직접 의존성은 FastAPI, Pydantic Settings, SQLAlchemy, Alembic, psutil, Uvicorn 및 argon2-cffi입니다. 상세 버전은 `requirements.txt`, `requirements.lock`, `requirements-dev.txt`, `requirements-dev.lock`에 기록되어 있습니다.
+컨테이너 Python `3.13.18`, Python 공식 Alpine 3.25.1 이미지의 다중 아키텍처 digest를 고정하고 직접 및 전이 Python 의존성을 lock 파일로 고정했습니다. Phase 1-1에서는 동일한 Trivy DB 조건으로 Python Alpine, Debian Trixie slim, Bookworm slim을 비교했습니다. 선택 근거와 상세 검증은 [Phase 1-1 보안 보고서](PHASE_1_1_SECURITY_REPORT.md)에 기록합니다.
 
 기본 접속 주소는 `127.0.0.1:8093`입니다. 데이터는 Compose 프로젝트 전용 named volume에 저장합니다. 상태 API에서 SQLite DB/WAL 파일 크기를 확인할 수 있습니다.
 
