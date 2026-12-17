@@ -1,4 +1,4 @@
-﻿# HomePilot Phase 1-1 보안 개선 및 검증 보고서
+# HomePilot Phase 1-1 보안 개선 및 검증 보고서
 
 작성일: 2026-12-17 (UTC 기준 측정 시각 병기)
 기준 브랜치/커밋: `feature/phase-1-host-monitoring` / `23bd56a19097fb2832f3bcc4a472a0a5da575dec`
@@ -99,9 +99,9 @@ CycloneDX SBOM 생성 완료: [`artifacts/sbom/homepilot-runtime.cdx.json`](../a
 
 ## 5. GitHub Actions 및 변경 이력
 
-기존 기준 CI run: [49993587539](https://github.com/bangcepslabs/HomePilot/actions/runs/49993587539), Trivy OS High 49 때문에 실패했고 다른 검사 단계는 통과했다. 이 개선 커밋 push 후 실행될 전체 CI 결과와 링크를 여기에 추가한다. 로컬 전수 검증은 완료했으나 원격 CI 성공은 아직 확인 전이다.
+기존 기준 CI run: [49993587539](https://github.com/bangcepslabs/HomePilot/actions/runs/49993587539), Trivy OS High 49 때문에 실패했고 다른 검사 단계는 통과했다. 개선 커밋 600f86fdc40ba7bd06d64bd26bdf3bb1f0445018의 GitHub Actions run 50003126146 (https://github.com/bangcepslabs/HomePilot/actions/runs/50003126146)은 2026-12-17 07:44 UTC 완료, 전체 성공이다. pytest, Ruff, runtime/dev pip-audit, Compose 설정, Docker runtime 빌드 및 Trivy가 통과했다. CI Trivy 로그에서 Alpine 3.25.1의 취약점 수는 0이며, severity HIGH,CRITICAL / exit-code 1 조건을 유지했다.
 
-예정 변경 파일: `Dockerfile`, `.github/workflows/ci.yml`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_ENVIRONMENT.md`, `docs/PHASE_1_REPORT.md`, 본 보고서, SBOM. 기존 Phase 0 및 main은 변경 대상이 아니다. 커밋 SHA/원격 동기화 상태는 push 후 업데이트한다.
+예정 변경 파일: `Dockerfile`, `.github/workflows/ci.yml`, `README.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_ENVIRONMENT.md`, `docs/PHASE_1_REPORT.md`, 본 보고서, SBOM. 커밋 600f86fdc40ba7bd06d64bd26bdf3bb1f0445018은 feature/phase-1-host-monitoring에 push했고 로컬/원격 SHA가 일치한다. main (9af07e8b6f0cde3865b756613efe6707a7d2dd7c)과 Phase 0 (a980054154f16b0cf0f662636365679830a68873)은 변경하지 않았다. 이 문서의 CI 결과 반영은 후속 커밋으로 추가한다.
 
 ## 6. 잔여 위험 및 미검증 사항
 
@@ -116,4 +116,4 @@ CycloneDX SBOM 생성 완료: [`artifacts/sbom/homepilot-runtime.cdx.json`](../a
 
 ## 7. 최종 판정
 
-로컬 보안 기준 High/Critical 0건과 기능 회귀 검증은 통과했다. 원격 CI 전체 성공 및 원격 SHA 동기화는 push 이후 완료 여부를 확인한다. 기존 서비스는 계속 동작하며 HomePilot 격리 테스트 컨테이너는 검증 증거와 데이터 보존을 위해 종료할 예정이다(컨테이너만 stop, 볼륨 유지). Ubuntu 운영 환경은 미검증이다. Phase 2는 GitHub Actions 성공 확인 후에도 별도 사용자 승인 전에는 시작하지 않는다.
+로컬 및 GitHub Actions 보안 기준 High/Critical 0건과 전체 회귀 검증은 통과했다. Actions run 50003126146은 성공했고 기준 코드 커밋의 로컬/원격 SHA가 일치한다. 보고서에 최종 상태를 추가한 후속 커밋의 CI도 다시 확인한다. 기존 서비스는 계속 동작하며 HomePilot 격리 테스트 컨테이너는 검증 증거와 데이터 보존을 위해 종료할 예정이다(컨테이너만 stop, 볼륨 유지). Ubuntu 운영 환경은 미검증이다. Phase 2는 GitHub Actions 성공 확인 후에도 별도 사용자 승인 전에는 시작하지 않는다.
