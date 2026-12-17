@@ -48,7 +48,7 @@ Windows 개발 환경과 Ubuntu 운영 환경의 패키지/실행 조건을 분�
 
 ## Phase 1 선택 및 개발 범위
 
-- Python 런타임: `3.13.16` (Docker image `python:3.13.16-slim-bookworm`, multi-platform index digest `sha256:73aa5faee130c60da030e105ec971ccf57473fbd22ce73bd6fc9ba99a40b838d`). Python 3.12는 보안 수정 전용 단계로 전환된 반면 3.13은 유지보수 릴리스가 있어 선택했습니다. 공식 릴리스 자료는 [3.12.16](https://www.python.org/downloads/release/python-31216/)과 [3.13.16](https://www.python.org/downloads/release/python-31316/)입니다.
+- Python 런타임: `3.13.16` (Docker image `python:3.13.16-slim-trixie`, multi-platform index digest `sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f`). Python 3.12는 보안 수정 전용 단계로 전환된 반면 3.13은 유지보수 릴리스가 있어 선택했습니다. 공식 릴리스 자료는 [3.12.16](https://www.python.org/downloads/release/python-31216/)과 [3.13.16](https://www.python.org/downloads/release/python-31316/)입니다.
 - Backend 의존성: `requirements.txt`는 직접 의존성, `requirements.lock`은 런타임 전체 해석 버전, `requirements-dev.lock`은 개발 도구까지 잠급니다. 빌드는 lock 파일을 설치합니다.
 - Dockerfile은 비루트 UID 10001로 실행합니다. 운영 이미지는 `runtime`, 테스트 이미지는 별도 `test` target입니다.
 - Compose는 `homepilot-phase1` 전용 이름 공간, HomePilot 전용 bridge network, 전용 named volume, loopback host port를 사용합니다. `container_name`을 강제하거나 다른 프로젝트 네트워크/볼륨/socket을 공유하지 않습니다.

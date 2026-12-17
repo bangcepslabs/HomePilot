@@ -223,9 +223,15 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         "freshness": freshness,
         "collection_mode": app.state.settings.collection_mode.value,
         "observed_scope": "unknown",
-        "collection_state": CollectorState.WARMING_UP,
+        "collection_state": (
+            CollectorState.DEGRADED if app.state.consecutive_failures else CollectorState.WARMING_UP
+        ),
         "quality": "UNAVAILABLE",
-        "quality_reason": "no measurement has been collected",
+        "quality_reason": (
+            "collection attempts have failed"
+            if app.state.consecutive_failures
+            else "no measurement has been collected"
+        ),
         "cpu_percent": None,
         "cpu_per_core_percent": [],
         "memory_total_bytes": None,
@@ -243,7 +249,13 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         "network_bytes_received": None,
         "uptime_seconds": None,
         "temperatures_celsius": {},
-        "unsupported": {"all": "no measurement has been collected"},
+        "unsupported": {
+            "all": (
+                "collection attempts have failed"
+                if app.state.consecutive_failures
+                else "no measurement has been collected"
+            )
+        },
     }
     if snapshot is None:
         return CurrentMetricsResponse(**empty)

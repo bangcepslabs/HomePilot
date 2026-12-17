@@ -1,4 +1,4 @@
-FROM python:3.13.16-slim-bookworm@sha256:73aa5faee130c60da030e105ec971ccf57473fbd22ce73bd6fc9ba99a40b838d AS python-base
+FROM python:3.13.16-slim-trixie@sha256:cf50a4f6ac4f026458b08d5222023d700ac806410dff5e9ca8728fa44f2b850f AS python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -15,7 +15,19 @@ RUN groupadd --system --gid 10001 homepilot \
     && useradd --system --uid 10001 --gid homepilot --home-dir /app --no-create-home homepilot \
     && mkdir -p /data \
     && chown 10001:10001 /data
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=dependencies /install/ /usr/local/
+RUN rm -rf \
+    /usr/local/lib/python3.13/site-packages/pip \
+    /usr/local/lib/python3.13/site-packages/pip-*.dist-info \
+    /usr/local/lib/python3.13/site-packages/setuptools \
+    /usr/local/lib/python3.13/site-packages/setuptools-*.dist-info \
+    /usr/local/lib/python3.13/site-packages/_distutils_hack \
+    /usr/local/lib/python3.13/ensurepip \
+    /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13
 COPY --chown=10001:10001 backend/ ./backend/
 COPY --chown=10001:10001 alembic/ ./alembic/
 COPY --chown=10001:10001 alembic.ini pyproject.toml ./

@@ -38,7 +38,7 @@
 
 | 영역 | Phase 1 후보 | 근거 및 조건 |
 | --- | --- | --- |
-| Backend | Python 3.13.16 / FastAPI / Pydantic | 3.13 유지보수 계열의 최신 보안 패치와 라이브러리 호환성을 기준으로 고정. 런타임 이미지는 Debian Bookworm slim digest에 고정 |
+| Backend | Python 3.13.16 / FastAPI / Pydantic | 3.13 유지보수 계열의 최신 보안 패치와 라이브러리 호환성을 기준으로 고정. 런타임 이미지는 Debian Trixie slim 다중 아키텍처 digest에 고정하고 빌드 시 Debian 보안 업데이트 적용 |
 | DB 계층 | SQLAlchemy 2.x / Alembic | SQLite로 시작하고 명시적 마이그레이션을 거쳐 PostgreSQL 전환을 준비. 비동기 DB는 측정 전 도입 보류 |
 | 메트릭 | psutil | 호스트에서 직접 실행할 때 낮은 설정 복잡도. 컨테이너 안에서 실행하면 호스트 네임스페이스/마운트가 필요하므로 호스트 systemd 서비스 또는 범위가 제한된 agent 실행을 검토 |
 | Frontend | React / TypeScript / Vite | 컴포넌트 구조와 타입 안전성, 빠른 개발 및 정적 빌드. SPA는 API와 같은 origin으로 제공하는 방향 |
