@@ -17,9 +17,18 @@ def test_initial_migration_creates_and_drops_phase_one_schema(tmp_path) -> None:
     engine = create_engine(database_url)
     try:
         inspector = inspect(engine)
-        assert {"hosts", "host_metrics", "admins", "auth_sessions", "login_throttles"} <= set(
-            inspector.get_table_names()
-        )
+        assert {
+            "hosts",
+            "host_metrics",
+            "admins",
+            "auth_sessions",
+            "login_throttles",
+            "services",
+            "service_observations",
+            "health_check_history",
+            "service_events",
+            "container_metrics",
+        } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
         assert "ix_host_metrics_measured" in indexes
@@ -30,5 +39,35 @@ def test_initial_migration_creates_and_drops_phase_one_schema(tmp_path) -> None:
     engine = create_engine(database_url)
     try:
         assert "host_metrics" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
+
+
+def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> None:
+    from sqlalchemy import text
+
+    database_url = f"sqlite:///{(tmp_path / 'upgrade.db').as_posix()}"
+    root = Path(__file__).resolve().parents[1]
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(config, "bd5b67a67b7f")
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO hosts (id, first_seen_at, last_seen_at) "
+                    "VALUES ('fixture-host', '2026-12-18 00:00:00', '2026-12-18 00:00:00')"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            host_id = connection.execute(text("SELECT id FROM hosts")).scalar_one()
+            assert host_id == "fixture-host"
+            assert (
+                connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                == "c71e6d9a32b1"
+            )
     finally:
         engine.dispose()

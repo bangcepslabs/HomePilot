@@ -10,10 +10,10 @@ HTTP health adapter는 지정된 GET endpoint만 호출하고 응답 크기와 �
 
 ## HTTP 보안
 
-관리자 설정의 allowlist URL만 허용합니다. DNS 해석 뒤 목적지 주소를 재검증하고 loopback/link-local/metadata 등 SSRF 경로를 차단합니다. Redirect를 금지하거나 매 단계 재검증하고, TLS 인증서 검증, 짧은 timeout, 크기 제한, 제한된 method를 적용합니다. 자격증명은 별도 secret 참조로 주입하고 로그에서 마스킹합니다.
+관리자 인증 API를 통해서만 대상 서비스를 등록합니다. Phase 2에서는 정확한 host:port allowlist와 DNS 응답 IP 고정, metadata 주소 차단, redirect 금지, 기본 TLS 인증서 검증, 짧은 timeout, 응답 크기/동시성 제한, GET-only를 적용합니다. URL 사용자정보/query는 거부합니다. 세부 규칙은 [`HEALTH_CHECK.md`](HEALTH_CHECK.md)를 참고하세요.
 
 ## Docker와 작업 상태
 
-Docker 상태는 앱에서 raw socket을 직접 사용하지 않고 별도 제한 collector에서 필요한 조회 API만 전달합니다. 쓰기·exec·파일 전송 API는 거부합니다. 프록시 설정과 우회 방지를 통합 검증합니다.
+Docker parser/API 스키마는 존재하지만 실제 raw socket 또는 proxy에 연결되어 있지 않습니다. A 제한 Proxy, B 별도 collector, C 호스트 Agent의 보안 검증을 마칠 때까지 API는 `NOT_CONFIGURED`를 반환합니다. 기존 서비스에 연결하거나 auto-discovery로 자동 등록하지 않습니다. 상세 비교와 민감 필드 allowlist는 [`DOCKER_MONITORING.md`](DOCKER_MONITORING.md)에 기록합니다.
 
 작업 상태는 실제 adapter 이벤트 또는 HomePilot 작업의 관측 가능한 lifecycle에서만 생성합니다. 서비스가 healthy라는 사실은 작업 성공을 뜻하지 않습니다. `RUNNING`에서 `SUCCESS`/`FAILED` 전이는 작업 ID와 시각을 보존하며 오래된 진행은 stale/timeout으로 표시합니다. Character State Engine은 서버·서비스 건강과 작업 상태를 별도 축으로 받아 표현 상태를 계산합니다. 애니메이션 구현은 별도 단계입니다.

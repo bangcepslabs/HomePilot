@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
 from homepilot.api.routes import api_router, persist_snapshot, public_router
+from homepilot.api.service_routes import router as service_router
 from homepilot.collectors.host import HostMetricsCollector
 from homepilot.core.config import Settings, get_settings
 from homepilot.core.logging import configure_logging
@@ -22,6 +23,7 @@ from homepilot.db.database import (
     prepare_sqlite_directory,
 )
 from homepilot.db.models import Base
+from homepilot.services.engine import service_monitor_loop
 
 logger = logging.getLogger("homepilot")
 
@@ -109,6 +111,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.last_collection_error_type = None
         app.state.storage_error_type = None
         app.state.database_ready = False
+        app.state.service_monitor_task = None
         try:
             prepare_sqlite_directory(settings.database_url)
             if initialize_schema:
@@ -117,6 +120,9 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         except Exception as exc:
             logger.error("database initialization failed", extra={"error_type": type(exc).__name__})
         collector.prime()
+        app.state.service_monitor_task = asyncio.create_task(
+            service_monitor_loop(app), name="service-monitor"
+        )
         app.state.collector_task = asyncio.create_task(
             _collect_loop(app), name="host-metrics-collector"
         )
@@ -128,6 +134,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 await app.state.collector_task
             except asyncio.CancelledError:
                 pass
+            if app.state.service_monitor_task is not None:
+                app.state.service_monitor_task.cancel()
+                try:
+                    await app.state.service_monitor_task
+                except asyncio.CancelledError:
+                    pass
             await asyncio.to_thread(engine.dispose)
 
     app = FastAPI(
@@ -199,6 +211,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
 
     app.include_router(public_router)
     app.include_router(api_router)
+    app.include_router(service_router)
     return app
 
 

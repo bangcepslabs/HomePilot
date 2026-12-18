@@ -9,6 +9,11 @@
 | `admins` | 관리자 이름, Argon2id password hash, 활성 여부, 생성시각 | username unique |
 | `auth_sessions` | token SHA-256, admin ID, 생성/만료시각 | 만료시각, 관리자 FK |
 | `login_throttles` | 계정별 실패 횟수와 잠금 종료 시각 | username PK |
+| `services` | 사용자가 승인 등록한 서비스와 adapter/health 정책 | enabled/type, ID PK |
+| `service_observations` | 실행·health·task 상태 축, 출처/품질, 마지막 성공/실패와 수집 시각 | `(service_id, observed_at)`, FK |
+| `health_check_history` | HTTP 결과, 응답시간/status/error와 연속 카운터 | `(service_id, checked_at)`, FK |
+| `service_events` | health 전이 및 등록/stale 이벤트 | `occurred_at`, FK |
+| `container_metrics` | 향후 Docker 수집 시 container CPU/memory/network/block I/O 측정 스키마 | `(container_id, measured_at)` |
 | `alembic_version` | 스키마 migration 상태 | Alembic 관리 |
 
 모든 내부 datetime은 UTC로 정규화해 저장합니다. SQLite timezone column은 저장 시 UTC naive로 기록되고 조회 시 UTC aware로 복원됩니다. API 화면용 `Asia/Seoul` 변환은 표현 계층에서 수행합니다.
@@ -26,3 +31,5 @@
 ## 영속 경로와 마이그레이션
 
 Docker Compose named volume은 전용 project volume으로 `/data`에 연결하고 DB는 `/data/homepilot.db`에 둡니다. 운영 컨테이너는 읽기 전용 root filesystem이고 다른 프로젝트의 볼륨을 공유하지 않습니다. 앱 시작 시 Alembic `upgrade head`를 적용합니다. 데이터 삭제/다운그레이드가 자동 수행되지는 않습니다. DB/볼륨 백업과 복구 시험은 Ubuntu 배포 전에 정해야 합니다.
+
+Phase 2 schema revision `c71e6d9a32b1`은 Phase 1 revision 다음에 추가됩니다. 기존 host/admin/metrics 행을 복사하거나 재생성하지 않고 새 서비스 테이블만 추가합니다. Health history는 기본 30일, event는 90일 보존하며 1시간마다 정리합니다. 서비스 observation은 서비스당 최근 500개만 남깁니다. 서비스 설정 최대 100개가 기본입니다. 실제 30개 대상의 15분 이상 부하/DB 증가 측정 결과는 Phase 2 보고서에 기록하며 이번 runtime은 HomePilot 전용 DB volume을 사용합니다.

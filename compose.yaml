@@ -1,8 +1,8 @@
-name: homepilot-phase1
+name: homepilot-phase2
 
 services:
   app:
-    image: homepilot:phase1
+    image: homepilot:phase2
     build:
       context: .
       target: runtime
@@ -17,9 +17,14 @@ services:
       HOMEPILOT_COLLECTION_INTERVAL_SECONDS: ${HOMEPILOT_COLLECTION_INTERVAL_SECONDS:-5}
       HOMEPILOT_HISTORY_INTERVAL_SECONDS: ${HOMEPILOT_HISTORY_INTERVAL_SECONDS:-60}
       HOMEPILOT_HISTORY_RETENTION_DAYS: ${HOMEPILOT_HISTORY_RETENTION_DAYS:-7}
+      HOMEPILOT_HEALTH_ALLOWED_TARGETS: ${HOMEPILOT_HEALTH_ALLOWED_TARGETS:-[]}
+      HOMEPILOT_HEALTH_MAX_CONCURRENCY: ${HOMEPILOT_HEALTH_MAX_CONCURRENCY:-10}
+      HOMEPILOT_SERVICE_MAX_COUNT: ${HOMEPILOT_SERVICE_MAX_COUNT:-100}
+      HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS: ${HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS:-30}
+      HOMEPILOT_EVENT_RETENTION_DAYS: ${HOMEPILOT_EVENT_RETENTION_DAYS:-90}
       HOMEPILOT_SESSION_COOKIE_SECURE: "false"
     ports:
-      - "127.0.0.1:${HOMEPILOT_PORT:-8093}:8000"
+      - "127.0.0.1:${HOMEPILOT_PORT:-8094}:8000"
     volumes:
       - data:/data
     networks:
@@ -52,7 +57,7 @@ services:
       retries: 3
 
   tests:
-    image: homepilot-test:phase1
+    image: homepilot-test:phase2
     build:
       context: .
       target: test

@@ -1,0 +1,452 @@
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from homepilot.api.routes import _require_same_origin
+from homepilot.api.service_schemas import (
+    CharacterState,
+    EventResponse,
+    HealthHistoryItem,
+    HealthState,
+    ServiceCreate,
+    ServiceList,
+    ServicePatch,
+    ServiceResponse,
+)
+from homepilot.core.auth import get_session, require_admin
+from homepilot.core.config import Settings
+from homepilot.db.models import (
+    HealthCheckHistory,
+    Service,
+    ServiceEvent,
+    ServiceObservation,
+    utc_now,
+)
+from homepilot.services.healthcheck import HealthTargetError, validate_health_target
+
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_admin)])
+
+
+def _latest(session: Session, service_id: str) -> ServiceObservation | None:
+    return session.scalar(
+        select(ServiceObservation)
+        .where(ServiceObservation.service_id == service_id)
+        .order_by(ServiceObservation.observed_at.desc())
+        .limit(1)
+    )
+
+
+def _serialize(service: Service, latest: ServiceObservation | None) -> ServiceResponse:
+    data = {
+        key: getattr(service, key)
+        for key in (
+            "id",
+            "name",
+            "service_type",
+            "description",
+            "host_id",
+            "adapter_type",
+            "target_url",
+            "check_interval_seconds",
+            "timeout_seconds",
+            "failure_threshold",
+            "recovery_threshold",
+            "enabled",
+            "registered_at",
+            "modified_at",
+            "last_observed_at",
+        )
+    }
+    if latest:
+        data.update(
+            {
+                key: getattr(latest, key)
+                for key in (
+                    "execution_state",
+                    "health_state",
+                    "task_state",
+                    "task_name",
+                    "task_started_at",
+                    "task_completed_at",
+                    "error_type",
+                    "source",
+                    "quality",
+                    "http_status",
+                    "response_ms",
+                    "consecutive_successes",
+                    "consecutive_failures",
+                    "last_success_at",
+                    "last_failure_at",
+                )
+            }
+        )
+    return ServiceResponse(**data)
+
+
+def _validate_adapter(payload: ServiceCreate | Service, settings: Settings) -> None:
+    adapter = payload.adapter_type
+    if adapter in {"HTTP", "BLOGPILOT", "PUBLICHUB", "IMMICH"}:
+        try:
+            validate_health_target(payload.target_url, settings.health_allowed_targets)
+        except HealthTargetError as exc:
+            raise HTTPException(status_code=422, detail=f"Health target rejected: {exc}") from exc
+    elif adapter == "DOCKER":
+        if payload.service_type != "DOCKER":
+            raise HTTPException(
+                status_code=422, detail="DOCKER adapter requires DOCKER service type"
+            )
+    elif adapter == "MOCK":
+        if payload.target_url:
+            raise HTTPException(status_code=422, detail="MOCK adapter cannot set target_url")
+    else:
+        raise HTTPException(status_code=422, detail="Unsupported adapter")
+    if adapter == "DOCKER" and payload.service_type != "DOCKER":
+        raise HTTPException(
+            status_code=422,
+            detail="DOCKER adapter requires DOCKER service type",
+        )
+    if adapter == "HTTP" and payload.service_type not in {"HTTP", "APPLICATION"}:
+        raise HTTPException(
+            status_code=422, detail="HTTP adapter requires HTTP or APPLICATION service type"
+        )
+    if adapter in {"BLOGPILOT", "PUBLICHUB", "IMMICH"} and payload.service_type != "APPLICATION":
+        raise HTTPException(
+            status_code=422, detail="Application adapters require APPLICATION service type"
+        )
+    if adapter == "MOCK" and payload.service_type == "DOCKER":
+        raise HTTPException(status_code=422, detail="Use Docker adapter for Docker service type")
+
+
+@router.get("/services", response_model=ServiceList)
+def list_services(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> ServiceList:
+    total = session.scalar(select(func.count()).select_from(Service)) or 0
+    rows = list(
+        session.scalars(
+            select(Service).order_by(Service.name, Service.id).offset(offset).limit(limit)
+        )
+    )
+    return ServiceList(
+        items=[_serialize(row, _latest(session, row.id)) for row in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/services/summary")
+def services_summary(session: Session = Depends(get_session)) -> dict:
+    rows = list(session.scalars(select(Service)))
+    result = {
+        state: 0 for state in ("UNKNOWN", "HEALTHY", "DEGRADED", "UNHEALTHY", "OFFLINE", "STALE")
+    }
+    enabled = 0
+    for service in rows:
+        enabled += int(service.enabled)
+        latest = _latest(session, service.id)
+        state = "UNKNOWN" if latest is None or not service.enabled else latest.health_state
+        if (
+            latest
+            and service.enabled
+            and (utc_now() - latest.observed_at).total_seconds()
+            > max(60, service.check_interval_seconds * 3)
+        ):
+            state = "STALE"
+        result[state] += 1
+    return {"total": len(rows), "enabled": enabled, "health": result}
+
+
+@router.post("/services", response_model=ServiceResponse, status_code=status.HTTP_201_CREATED)
+def create_service(
+    payload: ServiceCreate, request: Request, session: Session = Depends(get_session)
+) -> ServiceResponse:
+    _require_same_origin(request)
+    if session.get(Service, payload.id):
+        raise HTTPException(status_code=409, detail="Service id already exists")
+    if (
+        session.scalar(select(func.count()).select_from(Service)) or 0
+    ) >= request.app.state.settings.service_max_count:
+        raise HTTPException(status_code=429, detail="Service registry capacity reached")
+    _validate_adapter(payload, request.app.state.settings)
+    now = utc_now()
+    service = Service(**payload.model_dump(), registered_at=now, modified_at=now)
+    session.add(service)
+    session.add(
+        ServiceEvent(
+            service_id=service.id,
+            event_type="SERVICE_DISCOVERED",
+            occurred_at=now,
+            source="REGISTRY",
+        )
+    )
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Service id already exists") from exc
+    return _serialize(service, None)
+
+
+@router.get("/services/{service_id}", response_model=ServiceResponse)
+def service_detail(service_id: str, session: Session = Depends(get_session)) -> ServiceResponse:
+    service = session.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    return _serialize(service, _latest(session, service.id))
+
+
+@router.patch("/services/{service_id}", response_model=ServiceResponse)
+def patch_service(
+    service_id: str,
+    payload: ServicePatch,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> ServiceResponse:
+    _require_same_origin(request)
+    service = session.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "target_url" in changes:
+        if service.adapter_type in {"HTTP", "BLOGPILOT", "PUBLICHUB", "IMMICH"}:
+            try:
+                validate_health_target(
+                    changes["target_url"], request.app.state.settings.health_allowed_targets
+                )
+            except HealthTargetError as exc:
+                raise HTTPException(
+                    status_code=422, detail=f"Health target rejected: {exc}"
+                ) from exc
+    for key, value in changes.items():
+        setattr(service, key, value)
+    service.modified_at = utc_now()
+    session.commit()
+    return _serialize(service, _latest(session, service.id))
+
+
+@router.get("/services/{service_id}/health")
+def service_health(service_id: str, session: Session = Depends(get_session)) -> dict:
+    service = session.get(Service, service_id)
+    if service is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    latest = _latest(session, service.id)
+    stale = latest is None or (utc_now() - latest.observed_at).total_seconds() > max(
+        60, service.check_interval_seconds * 3
+    )
+    health_state = (
+        HealthState.STALE
+        if stale and latest
+        else HealthState.UNKNOWN
+        if stale
+        else HealthState(latest.health_state)
+    )
+    return (
+        _serialize(service, latest)
+        .model_copy(update={"health_state": health_state})
+        .model_dump(mode="json")
+    )
+
+
+@router.get("/services/{service_id}/history", response_model=list[HealthHistoryItem])
+def service_history(
+    service_id: str,
+    request: Request,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    session: Session = Depends(get_session),
+) -> list[HealthHistoryItem]:
+    if session.get(Service, service_id) is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    end_at = end or utc_now()
+    start_at = start or end_at - timedelta(days=1)
+    if start_at.tzinfo is None:
+        start_at = start_at.replace(tzinfo=UTC)
+    if end_at.tzinfo is None:
+        end_at = end_at.replace(tzinfo=UTC)
+    start_at, end_at = start_at.astimezone(UTC), end_at.astimezone(UTC)
+    if start_at >= end_at or end_at - start_at > timedelta(
+        days=request.app.state.settings.service_history_retention_days
+    ):
+        raise HTTPException(status_code=422, detail="Invalid history time range")
+    rows = session.scalars(
+        select(HealthCheckHistory)
+        .where(
+            HealthCheckHistory.service_id == service_id,
+            HealthCheckHistory.checked_at >= start_at,
+            HealthCheckHistory.checked_at <= end_at,
+        )
+        .order_by(HealthCheckHistory.checked_at.desc())
+        .limit(limit)
+    )
+    return [
+        HealthHistoryItem(
+            checked_at=row.checked_at,
+            result=row.result,
+            http_status=row.http_status,
+            response_ms=row.response_ms,
+            error_type=row.error_type,
+            consecutive_successes=row.consecutive_successes,
+            consecutive_failures=row.consecutive_failures,
+        )
+        for row in rows
+    ]
+
+
+@router.get("/docker/containers")
+def docker_containers(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> dict:
+    # No Docker API/socket is configured; never discover or auto-register based on host access.
+    candidates = list(
+        session.scalars(
+            select(Service)
+            .where(Service.adapter_type == "DOCKER")
+            .order_by(Service.name)
+            .offset(offset)
+            .limit(limit)
+        )
+    )
+    return {
+        "source": "UNAVAILABLE",
+        "quality": "NOT_CONFIGURED",
+        "items": [],
+        "registered_services": [_serialize(item, _latest(session, item.id)) for item in candidates],
+        "total": len(candidates),
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/docker/containers/{container_id}")
+def docker_container(container_id: str) -> dict:
+    raise HTTPException(status_code=503, detail="Docker collector is not configured")
+
+
+@router.get("/events")
+def list_events(
+    request: Request,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    service_id: str | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> dict:
+    if start and end:
+        start_at = start.replace(tzinfo=UTC) if start.tzinfo is None else start.astimezone(UTC)
+        end_at = end.replace(tzinfo=UTC) if end.tzinfo is None else end.astimezone(UTC)
+        if start_at >= end_at or end_at - start_at > timedelta(
+            days=request.app.state.settings.event_retention_days
+        ):
+            raise HTTPException(status_code=422, detail="Invalid event time range")
+        start, end = start_at, end_at
+    query = select(ServiceEvent)
+    if start:
+        query = query.where(ServiceEvent.occurred_at >= start)
+    if end:
+        query = query.where(ServiceEvent.occurred_at <= end)
+    if service_id:
+        query = query.where(ServiceEvent.service_id == service_id)
+    count = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = session.scalars(
+        query.order_by(ServiceEvent.occurred_at.desc()).offset(offset).limit(limit)
+    )
+    return {
+        "items": [
+            EventResponse(
+                id=row.id,
+                service_id=row.service_id,
+                event_type=row.event_type,
+                previous_state=row.previous_state,
+                new_state=row.new_state,
+                occurred_at=row.occurred_at,
+                source=row.source,
+                error_type=row.error_type,
+            ).model_dump(mode="json")
+            for row in rows
+        ],
+        "total": count,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/events/summary")
+def event_summary(session: Session = Depends(get_session)) -> dict:
+    cutoff = utc_now() - timedelta(days=1)
+    rows = session.execute(
+        select(ServiceEvent.event_type, func.count())
+        .where(ServiceEvent.occurred_at >= cutoff)
+        .group_by(ServiceEvent.event_type)
+    ).all()
+    return {"window_start_utc": cutoff.isoformat(), "counts": {key: count for key, count in rows}}
+
+
+@router.get("/characters/states", response_model=list[CharacterState])
+def character_states(session: Session = Depends(get_session)) -> list[CharacterState]:
+    result = []
+    services = session.scalars(select(Service).order_by(Service.name))
+    for service in services:
+        obs = _latest(session, service.id)
+        health = obs.health_state if obs else "UNKNOWN"
+        if obs and (utc_now() - obs.observed_at).total_seconds() > max(
+            60, service.check_interval_seconds * 3
+        ):
+            health = "STALE"
+        task_state = obs.task_state if obs else "UNKNOWN"
+        if not service.enabled or health == "OFFLINE":
+            state, reason = (
+                "OFFLINE",
+                "service disabled" if not service.enabled else "service offline",
+            )
+        elif health == "UNHEALTHY":
+            state, reason = "ERROR", "health check unhealthy"
+        elif health == "DEGRADED":
+            state, reason = "WARNING", "health degraded"
+        elif health in {"UNKNOWN", "STALE"}:
+            state, reason = "UNKNOWN", "no recent confirmed observation"
+        elif task_state == "RUNNING":
+            state, reason = "WORKING", "confirmed task running"
+        elif (
+            task_state in {"SUCCESS", "FAILED"}
+            and obs
+            and obs.task_completed_at
+            and utc_now() - obs.task_completed_at <= timedelta(minutes=5)
+        ):
+            state, reason = (
+                ("SUCCESS", "recent task success")
+                if task_state == "SUCCESS"
+                else ("ERROR", "recent task failure")
+            )
+        elif task_state == "IDLE":
+            state, reason = "IDLE", "confirmed idle task state"
+        else:
+            state, reason = "UNKNOWN", "task state unavailable"
+        result.append(
+            CharacterState(
+                service_id=service.id,
+                state=state,
+                reason=reason,
+                observed_at=obs.observed_at if obs else None,
+                task_completed_at=obs.task_completed_at if obs else None,
+            )
+        )
+    return result
+
+
+@router.get("/dashboard/summary")
+def dashboard_summary(session: Session = Depends(get_session)) -> dict:
+    return {
+        "services": services_summary(session),
+        "events_last_24h": event_summary(session)["counts"],
+        "docker": {"source": "UNAVAILABLE", "quality": "NOT_CONFIGURED"},
+    }

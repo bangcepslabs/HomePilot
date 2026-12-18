@@ -16,11 +16,13 @@
 - 짧은 connect/read timeout, 응답 크기 제한, 허용된 GET method, TLS 인증서 검증을 적용합니다. 외부 연결은 필요한 목적지로 egress를 제한합니다.
 - 외부 공개와 Docker daemon TCP 수신을 켜지 않습니다.
 
+Phase 2 HTTP Health Check 대상은 관리자 인증 API를 통해서만 등록하고 `HOMEPILOT_HEALTH_ALLOWED_TARGETS`의 정확한 host:port 항목과 일치해야 합니다. 허용 항목 기본값은 빈 목록입니다. HTTP/HTTPS 이외 scheme, 사용자정보, query, fragment, metadata 이름/주소는 거부합니다. 각 검사에서 DNS를 해석하고 결과 IP에 직접 연결해 DNS rebinding으로 다른 주소에 연결되지 않게 합니다. 명시적으로 허용된 private/loopback 주소는 사설망 관제 용도로 사용할 수 있습니다. HTTPS 인증서 검증을 유지하고 redirect는 따라가지 않습니다. 응답 본문은 최대 4097바이트만 읽어 폐기하며 DB나 로그에 저장하지 않습니다. 연결 동시성, timeout, 조회 대상 수, 검사 interval은 상한이 있습니다.
+
 ## Docker API 접근
 
-Docker 소켓은 `:ro` 마운트만으로 안전해지지 않습니다. 소켓 사용 권한은 데몬 API와 호스트에 대한 강한 권한을 부여할 수 있습니다. 앱 컨테이너에 raw socket을 직접 연결하지 않습니다.
+Docker 소켓은 `:ro` 마운트만으로 안전해지지 않습니다. 소켓 사용 권한은 데몬 API와 호스트에 대한 강한 권한을 부여할 수 있습니다. 앱 컨테이너에 raw socket을 직접 연결하지 않습니다. Phase 2 구현은 실제 socket/proxy/agent에 연결하지 않고, API에서 Docker 결과를 `UNAVAILABLE`/`NOT_CONFIGURED`로 표현합니다.
 
-후보 구조는 소켓을 별도 최소 권한 collector/proxy에만 제공하고, HomePilot은 격리된 전용 네트워크에서 컨테이너 목록/상세 조회 등 필요한 GET 경로만 접근하는 방식입니다. create/start/exec/attach/delete, archive, 플러그인·볼륨·네트워크 변경 API는 차단합니다. 이벤트 경로도 필요한 범위만 허용합니다. proxy 자체가 신뢰 경계이며 버전 고정·감사·우회 테스트가 필요하고 완전한 격리를 보장하지 않습니다. 대안은 호스트에서 좁은 요약 정보를 전달하는 비특권 수집기입니다. Docker CLI도 동일 소켓 권한을 사용하므로 안전한 대안이 아닙니다.
+대안 비교는 [Docker 관제 설계](DOCKER_MONITORING.md)에 기록합니다. 제한 API Proxy는 endpoint allowlist 외에도 `inspect`의 Env/config 및 labels 제거가 필요하며, path/method 필터만으로 민감 응답을 막지 못합니다. 별도 collector는 socket 접근 권한을 강하게 보유하므로 프로세스 격리, 이미지 검사, 응답 필드 allowlist, API 경계 검증이 필요합니다. Host Agent도 Docker socket을 사용하는 순간 해당 호스트의 강한 권한을 갖습니다. 이 저장소에서는 안전한 배포 경계를 확인하지 못했으므로 실제 접속을 의도적으로 보류합니다.
 
 ## 비밀, 로그, 감사와 미래 제어
 
@@ -42,4 +44,4 @@ Phase 1에는 관리자 초기 계정 생성과 암호 재설정을 위한 로�
 
 ## 개발 Compose 네트워크
 
-HomePilot은 자체 프로젝트 전용 bridge 네트워크를 사용하며 호스트 게시 주소는 `127.0.0.1:8093`으로 제한합니다. Docker Desktop과 Docker Engine 29.5.3 조합에서 `internal: true` 네트워크에만 연결한 서비스의 포트 게시가 실제로 열리지 않는 동작을 확인해 이 설정을 사용하지 않습니다. 이 bridge는 기본적으로 outbound 연결을 차단하지 않으므로 운영 환경에서는 호스트 방화벽과 네트워크 정책으로 egress를 제한해야 합니다. 현재 Phase 1에는 임의 URL fetch나 외부 호출 기능이 없습니다. 향후 URL 기반 헬스체크를 추가할 때 SSRF 검증, 사설/링크로컬 주소 차단, DNS 재검증 및 egress 제한을 먼저 구현해야 합니다.
+HomePilot은 자체 프로젝트 전용 bridge 네트워크를 사용하며 호스트 게시 주소는 `127.0.0.1:8093`으로 제한합니다. 현재 개발 PC에서 8093은 BlogPilot이 사용하고 있으므로 테스트 프로젝트에는 별도 localhost 포트를 사용합니다. Docker Desktop과 Docker Engine 29.5.3 조합에서 `internal: true` 네트워크에만 연결한 서비스의 포트 게시가 실제로 열리지 않는 동작을 확인해 이 설정을 사용하지 않습니다. 이 bridge는 기본적으로 outbound 연결을 차단하지 않습니다. Phase 2 HTTP 검사기는 명시된 host:port allowlist 외에는 연결하지 않으며 metadata 주소를 거부하고 DNS 결과 IP에 고정해 연결합니다. 실제 운영 egress 통제는 별도 firewall/네트워크 정책으로 강화해야 합니다.

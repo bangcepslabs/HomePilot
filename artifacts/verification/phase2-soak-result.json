@@ -1,0 +1,509 @@
+{
+  "started_at_utc": "2026-12-18T01:21:57.159426+00:00",
+  "ended_at_utc": "2026-12-18T01:37:01.499469+00:00",
+  "duration_seconds": 904.34,
+  "collection_interval_seconds": 5,
+  "health_check_interval_seconds": 30,
+  "configured_load_stages": [
+    {
+      "configured_services": 5,
+      "started_at_utc": "2026-12-18T01:21:57.277799+00:00",
+      "ended_at_utc": "2026-12-18T01:26:57.777190+00:00",
+      "duration_seconds": 300.5,
+      "cpu_average_percent": 1.5827710843373495,
+      "cpu_max_percent": 43.89,
+      "ram_average_bytes": 73933072,
+      "ram_max_bytes": 86486548,
+      "api_summary_average_ms": 10.023496384418245,
+      "api_summary_p95_ms": 29.086600057780743,
+      "samples": 83,
+      "checks": [
+        {
+          "service_id": "soak-100",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-101",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-102",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-103",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-104",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        }
+      ],
+      "missing_check_total": 0,
+      "duplicate_check_total": 0,
+      "initial_database_bytes": 147456,
+      "final_database_bytes": 147456,
+      "observed_check_total": 50,
+      "failed_check_total": 0,
+      "non_healthy_state_total": 5
+    },
+    {
+      "configured_services": 10,
+      "started_at_utc": "2026-12-18T01:26:58.057134+00:00",
+      "ended_at_utc": "2026-12-18T01:31:59.544981+00:00",
+      "duration_seconds": 301.49,
+      "cpu_average_percent": 2.3002352941176474,
+      "cpu_max_percent": 50.4,
+      "ram_average_bytes": 77086003,
+      "ram_max_bytes": 78097940,
+      "api_summary_average_ms": 11.844567061566254,
+      "api_summary_p95_ms": 25.234099943190813,
+      "samples": 85,
+      "checks": [
+        {
+          "service_id": "soak-105",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-106",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-107",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-108",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-109",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-110",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-111",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-112",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-113",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-114",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        }
+      ],
+      "missing_check_total": 0,
+      "duplicate_check_total": 0,
+      "initial_database_bytes": 147456,
+      "final_database_bytes": 212992,
+      "observed_check_total": 100,
+      "failed_check_total": 0,
+      "non_healthy_state_total": 10
+    },
+    {
+      "configured_services": 30,
+      "started_at_utc": "2026-12-18T01:32:00.355353+00:00",
+      "ended_at_utc": "2026-12-18T01:37:01.302029+00:00",
+      "duration_seconds": 300.95,
+      "cpu_average_percent": 2.606744186046512,
+      "cpu_max_percent": 20.72,
+      "ram_average_bytes": 78849379,
+      "ram_max_bytes": 87681925,
+      "api_summary_average_ms": 19.593144183556095,
+      "api_summary_p95_ms": 38.35159994196147,
+      "samples": 86,
+      "checks": [
+        {
+          "service_id": "soak-115",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-116",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-117",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-118",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-119",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-120",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-121",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-122",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-123",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-124",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-125",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-126",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-127",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-128",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-129",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-130",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-131",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-132",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-133",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-134",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-135",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-136",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-137",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-138",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-139",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-140",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-141",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-142",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-143",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        },
+        {
+          "service_id": "soak-144",
+          "expected_checks_minimum": 10,
+          "observed_checks": 10,
+          "missing_checks": 0,
+          "duplicate_checks": 0,
+          "failed_checks": 0,
+          "non_healthy_state_checks": 1
+        }
+      ],
+      "missing_check_total": 0,
+      "duplicate_check_total": 0,
+      "initial_database_bytes": 212992,
+      "final_database_bytes": 417792,
+      "observed_check_total": 300,
+      "failed_check_total": 0,
+      "non_healthy_state_total": 30
+    }
+  ],
+  "overall": {
+    "cpu_average_percent": 2.1695669291338584,
+    "cpu_max_percent": 50.4,
+    "ram_average_bytes": 76652763,
+    "ram_max_bytes": 87681925,
+    "api_summary_average_ms": 13.873026771360905,
+    "api_summary_p95_ms": 30.05010006017983,
+    "database_start_bytes": 147456,
+    "database_end_bytes": 417792,
+    "database_growth_bytes": 270336,
+    "database_wal_start_bytes": 131872,
+    "database_growth_db_plus_wal_bytes": 4312056,
+    "sqlite_wal_end_bytes": 4173592,
+    "sample_count": 254,
+    "container_restart_count": 0,
+    "container_oom_killed": false,
+    "container_state": "running",
+    "event_count": 135,
+    "duplicate_event_count": 0,
+    "collector_error_count": 0,
+    "estimated_db_plus_wal_growth_bytes_per_day": 413957376,
+    "estimated_db_plus_wal_growth_bytes_per_7_days": 2897701632,
+    "estimated_db_plus_wal_growth_bytes_per_30_days": 12418721280,
+    "observed_check_total": 450,
+    "failed_check_total": 0,
+    "non_healthy_state_total": 45,
+    "missing_check_total": 0,
+    "duplicate_check_total": 0
+  }
+}

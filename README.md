@@ -4,7 +4,7 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 1에서 FastAPI 기반 읽기 전용 호스트 관제 API, 관리자 세션, SQLite 이력 및 Compose 실행 환경을 구현하고 있습니다. React 대시보드, 캐릭터 애니메이션, Docker 서비스 제어와 실제 Ubuntu 운영 배포는 이번 단계에 포함하지 않습니다. 운영 정보와 비밀 값은 저장소에 넣지 않습니다.
+Phase 2에서 관리자 승인형 서비스 레지스트리, 제한된 HTTP health check, 이벤트/캐릭터 상태 기초와 Docker 관측 인터페이스를 구현합니다. Docker Socket 연동은 별도 Collector 보안 경계를 검증할 때까지 비활성화하고, 실제 BlogPilot/PublicHub 작업 상태 API도 확인 가능한 범위만 연결합니다. React 대시보드, 애니메이션, 서비스 제어 및 Ubuntu 운영 배포는 포함하지 않습니다.
 
 ## 운영 원칙
 
@@ -30,6 +30,13 @@ Phase 1에서 FastAPI 기반 읽기 전용 호스트 관제 API, 관리자 세�
 - [호스트 모니터링](docs/HOST_MONITORING.md)
 - [데이터베이스](docs/DATABASE.md)
 - [Phase 1 보고서](docs/PHASE_1_REPORT.md)
+- [서비스 레지스트리](docs/SERVICE_REGISTRY.md)
+- [Docker 관제](docs/DOCKER_MONITORING.md)
+- [HTTP Health Check](docs/HEALTH_CHECK.md)
+- [서비스 Adapter](docs/SERVICE_ADAPTERS.md)
+- [캐릭터 상태 모델](docs/CHARACTER_STATE_MODEL.md)
+- [이벤트 엔진](docs/EVENT_ENGINE.md)
+- [Phase 2 보고서](docs/PHASE_2_REPORT.md)
 - [개발자 지침](AGENTS.md)
 
 ## 후보 기술
@@ -46,6 +53,6 @@ docker compose up --build -d
 docker compose run --rm app python -m homepilot.cli bootstrap-admin --username admin
 ```
 
-관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. API는 `http://127.0.0.1:8093`에서 확인합니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
+관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. Phase 2 개발 Compose는 기본적으로 `127.0.0.1:8094`에 바인딩합니다. 8093은 기존 BlogPilot이 사용하므로 변경하지 않습니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
 
 운영 설정을 적용할 때는 TLS를 제공하는 로컬 reverse proxy가 준비된 뒤 `compose.production.yaml` overlay를 사용합니다. Ubuntu의 포트 가용성, host agent 연동 및 재부팅 동작은 아직 검증되지 않았습니다.

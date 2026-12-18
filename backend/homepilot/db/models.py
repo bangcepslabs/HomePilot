@@ -130,3 +130,107 @@ class AuthSession(Base):
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class Service(Base):
+    __tablename__ = "services"
+    __table_args__ = (Index("ix_services_enabled_type", "enabled", "service_type"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    service_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500))
+    host_id: Mapped[str] = mapped_column(String(128), nullable=False, default="local")
+    adapter_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_url: Mapped[str | None] = mapped_column(String(2048))
+    check_interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    failure_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    recovery_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    registered_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+    modified_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+    last_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    observations: Mapped[list["ServiceObservation"]] = relationship(
+        back_populates="service", cascade="all, delete-orphan"
+    )
+
+
+class ServiceObservation(Base):
+    __tablename__ = "service_observations"
+    __table_args__ = (Index("ix_service_observations_service_time", "service_id", "observed_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    observed_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    execution_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
+    health_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
+    task_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
+    task_name: Mapped[str | None] = mapped_column(String(120))
+    task_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    task_completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    error_type: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    quality: Mapped[str] = mapped_column(String(24), nullable=False, default="OBSERVED")
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    response_ms: Mapped[float | None] = mapped_column(Float)
+    consecutive_successes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_failure_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    service: Mapped[Service] = relationship(back_populates="observations")
+
+
+class HealthCheckHistory(Base):
+    __tablename__ = "health_check_history"
+    __table_args__ = (Index("ix_health_history_service_time", "service_id", "checked_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    result: Mapped[str] = mapped_column(String(24), nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer)
+    response_ms: Mapped[float | None] = mapped_column(Float)
+    error_type: Mapped[str | None] = mapped_column(String(64))
+    consecutive_successes: Mapped[int] = mapped_column(Integer, nullable=False)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ServiceEvent(Base):
+    __tablename__ = "service_events"
+    __table_args__ = (
+        Index("ix_service_events_time", "occurred_at"),
+        Index("ix_service_events_service_time", "service_id", "occurred_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str | None] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"))
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    previous_state: Mapped[str | None] = mapped_column(String(24))
+    new_state: Mapped[str | None] = mapped_column(String(24))
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    error_type: Mapped[str | None] = mapped_column(String(64))
+
+
+class ContainerMetric(Base):
+    __tablename__ = "container_metrics"
+    __table_args__ = (Index("ix_container_metrics_container_time", "container_id", "measured_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    container_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    container_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    measured_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    cpu_percent: Mapped[float | None] = mapped_column(Float)
+    memory_usage_bytes: Mapped[int | None] = mapped_column(Integer)
+    memory_limit_bytes: Mapped[int | None] = mapped_column(Integer)
+    network_rx_bytes: Mapped[int | None] = mapped_column(Integer)
+    network_tx_bytes: Mapped[int | None] = mapped_column(Integer)
+    block_read_bytes: Mapped[int | None] = mapped_column(Integer)
+    block_write_bytes: Mapped[int | None] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    quality: Mapped[str] = mapped_column(String(24), nullable=False)

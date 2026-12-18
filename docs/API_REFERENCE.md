@@ -84,3 +84,43 @@ curl -b cookies.txt 'http://127.0.0.1:8093/api/v1/host/metrics/history?limit=120
 ```json
 {"error":{"code":"invalid_request","message":"Request validation failed"}}
 ```
+
+## Phase 2 서비스 관제
+
+모든 아래 경로는 관리자 세션을 요구합니다. POST/PATCH는 같은 origin의 `Origin` 헤더도 필요합니다. 생성/수정은 HomePilot 레지스트리만 변경합니다.
+
+| Method/path | 동작 |
+|---|---|
+| `GET /api/v1/services?limit=50&offset=0` | 서비스 목록, 상태 포함, limit 1~100 |
+| `GET /api/v1/services/summary` | 건강 상태별 개수 |
+| `POST /api/v1/services` | 명시 등록, 201 / 중복 ID 409 |
+| `GET /api/v1/services/{service_id}` | 상세 |
+| `PATCH /api/v1/services/{service_id}` | 이름/설명/health 설정 변경, enabled=false 비활성화 |
+| `GET /api/v1/services/{service_id}/health` | 최신 health 및 freshness |
+| `GET /api/v1/services/{service_id}/history?start=&end=&limit=100` | 최대 500개, 기본 최근 24시간, 범위 최대 30일 |
+| `GET /api/v1/docker/containers?limit=50&offset=0` | Docker 연결 상태 및 등록된 Docker 서비스 목록 |
+| `GET /api/v1/docker/containers/{container_id}` | Collector 미구성 시 503 |
+| `GET /api/v1/events?start=&end=&service_id=&limit=100&offset=0` | 이벤트 페이지 |
+| `GET /api/v1/events/summary` | 최근 24시간 유형별 개수 |
+| `GET /api/v1/characters/states` | backend 캐릭터 상태 계산 결과 |
+| `GET /api/v1/dashboard/summary` | 서비스/event/Docker 관측 요약 |
+
+Create body:
+
+```json
+{
+  "id": "sample-health",
+  "name": "Sample Health",
+  "service_type": "HTTP",
+  "adapter_type": "HTTP",
+  "host_id": "local",
+  "target_url": "http://127.0.0.1:18081/health",
+  "check_interval_seconds": 30,
+  "timeout_seconds": 3,
+  "failure_threshold": 3,
+  "recovery_threshold": 2,
+  "enabled": true
+}
+```
+
+HTTP 검사 target은 관리자가 `HOMEPILOT_HEALTH_ALLOWED_TARGETS` JSON 배열에 정확히 허용한 host:port여야 합니다. 기본 배열은 비어 있습니다. query/userinfo/fragment, 허용되지 않은 주소, metadata 주소는 거부됩니다. Redirect는 따라가지 않습니다. API 예시 URL은 테스트 fixture이며 실 서비스 정보를 의미하지 않습니다. 응답에서 Docker Collector가 비구성 상태이면 `{ "source": "UNAVAILABLE", "quality": "NOT_CONFIGURED", "items": [] }`로 표시됩니다. 실측 컨테이너 데이터를 만들지 않습니다.

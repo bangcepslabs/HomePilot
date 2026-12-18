@@ -52,6 +52,18 @@ class Settings(BaseSettings):
     host_id: str = "local"
     data_directory: Path = Path("/data")
     development_admin_password: SecretStr | None = None
+    health_allowed_targets: list[str] = Field(default_factory=list)
+    health_max_concurrency: int = Field(default=10, ge=1, le=50)
+    service_max_count: int = Field(default=100, ge=1, le=1000)
+    service_history_retention_days: int = Field(default=30, ge=1, le=365)
+    event_retention_days: int = Field(default=90, ge=1, le=3650)
+
+    @field_validator("health_allowed_targets", mode="before")
+    @classmethod
+    def parse_health_targets(cls, value):
+        if isinstance(value, str):
+            return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
+        return [str(entry).strip().casefold() for entry in value]
 
     @field_validator("bind_host")
     @classmethod

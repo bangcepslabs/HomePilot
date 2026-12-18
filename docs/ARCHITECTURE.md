@@ -5,23 +5,23 @@
 | 구성 요소 | 책임 |
 | --- | --- |
 | HomePilot API | 인증, 권한 확인, 상태 조회 API와 인증된 WebSocket 전달. 서비스 제어 API는 초기 범위 밖 |
-| Web Dashboard | 반응형 PC/모바일 상태 표시. 서버 상태와 작업 상태를 분리하여 표현 |
+| Web Dashboard | 추후 반응형 PC/모바일 상태 표시; Phase 3 이전에는 구현하지 않음 |
 | Host Metrics Collector | 로컬 호스트 메트릭을 일정 주기로 읽어 정규화. Ubuntu 호스트 권한을 최소화 |
-| Docker Collector | 제한된 읽기 전용 인터페이스에서 컨테이너 목록·상태·허용된 이벤트를 수집 |
+| Docker Collector | 실제 Docker 경계 미검증으로 연결 비활성화; API는 NOT_CONFIGURED. 허용 필드 parser만 제공 |
 | Service Registry | 서비스 식별자, 표시 이름, adapter, URL 참조, 주기, timeout 등 비밀이 아닌 설정 관리 |
 | Health Check Engine | adapter 실행, 응답 검증, 상태 전이, stale 판정 및 시간 제한 수행 |
 | Event Engine | 수집 결과를 상태 전이 이벤트로 변환하고 순서·중복·시각을 관리 |
-| Notification Engine | 이벤트 정책에 따라 Discord/Telegram 등으로 비동기 전달. 외부 실패를 격리 |
-| Character State Engine | 작업/서비스 이벤트를 캐릭터용 논리 상태로 매핑. 이미지나 애니메이션은 Phase 0에서 구현하지 않음 |
+| Notification Engine | 후속 단계 후보. Phase 2는 외부 알림을 발송하지 않음 |
+| Character State Engine | 관측된 서비스/작업 축을 backend character 논리 상태로 파생. 이미지/애니메이션 없음 |
 | Authentication | 로컬 관리자 로그인, 안전한 세션/CSRF 정책, API 권한 검사 |
-| Database | 초기 SQLite에 설정, 최근 상태, 이벤트, 감사 레코드를 저장. 비밀은 저장하지 않음 |
+| Database | SQLite에 서비스 설정, health 관측/이력, 이벤트와 기존 host 이력을 저장. 비밀은 저장하지 않음 |
 
 ## 데이터 흐름
 
-1. 수집기가 호스트와 제한된 Docker 읽기 인터페이스 및 등록된 서비스 endpoint를 주기적으로 확인한다.
+1. 호스트 수집기와 명시 allowlist의 HTTP adapter가 주기적으로 확인한다. Docker 수집은 보안 경계가 미검증이라 꺼져 있다.
 2. 결과에 출처, 관측 시각, 성공 여부를 붙여 공통 모델로 변환한다. 미확인 값은 빈 값/`UNKNOWN`으로 보존한다.
 3. Health Check Engine이 정책에 따라 서비스 상태를 계산하고, Event Engine이 이전 상태와 비교해 전이를 기록한다.
-4. 상태 및 이벤트를 DB에 저장하고 API/WebSocket 구독자에게 제공한다. Notification Engine은 별도 큐/작업에서 알림을 시도한다.
+4. 상태 및 이벤트를 DB에 저장하고 관리자 API에서 조회한다. WebSocket/외부 알림은 현재 구현하지 않았다.
 5. Character State Engine은 실제 작업 이벤트를 서버/서비스 상태와 별개로 계산한다. 화면은 두 축을 각각 표시한다.
 
 ## 단일 서버 우선과 다중 서버 확장
@@ -48,6 +48,8 @@
 | 수집/알림 | 내부 adapter, 선택형 Discord/Telegram | 외부 장애와 분리하고 기본 관제를 로컬에서 유지. 메트릭 규모가 커지면 Prometheus 연동을 별도 평가 |
 
 Python 3.13.18을 컨테이너 런타임으로 고정했습니다. 3.13 보안 릴리스는 2029년 10월까지 지원 예정이며, 기능 버전을 바꾸지 않고 최신 패치로 올렸습니다. 공식 Python 이미지의 Alpine 기반을 동일한 Trivy 조건으로 빌드·검사하고, psutil·SQLite 네이티브 동작 및 전체 테스트를 확인했습니다. Ubuntu Docker 운영 환경은 아직 미검증이며 배포 전 별도 확인이 필요합니다.
+
+Phase 2는 서비스 registry, bounded HTTP health scheduler, 상태 transition/event와 backend character state를 기존 단일 FastAPI/SQLite 배포 단위 안에 추가합니다. Docker 접근에는 API container socket mount를 사용하지 않으며 실제 collector 보안 경계가 정해질 때까지 비활성화합니다. 외부 HTTP 연결은 환경 host:port allowlist, DNS IP 고정 및 redirect 금지를 적용합니다. 자세한 구조는 [`SERVICE_REGISTRY.md`](SERVICE_REGISTRY.md), [`DOCKER_MONITORING.md`](DOCKER_MONITORING.md), [`HEALTH_CHECK.md`](HEALTH_CHECK.md)를 참고하세요.
 
 ## 공식 참고 문서
 
