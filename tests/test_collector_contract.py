@@ -22,11 +22,15 @@ def test_container_collector_never_claims_host_scope() -> None:
     assert snapshot.host_name is None
     assert snapshot.host_name_reason is not None
     assert snapshot.boot_time is None
-    if snapshot.memory_used_bytes is not None:
-        assert snapshot.memory_total_bytes is not None
-        assert 0 <= snapshot.memory_used_bytes <= snapshot.memory_total_bytes
-    else:
+    if snapshot.memory_used_bytes is None:
         assert "memory" in snapshot.unsupported
+    else:
+        assert snapshot.memory_used_bytes >= 0
+        if snapshot.memory_total_bytes is not None:
+            assert snapshot.memory_used_bytes <= snapshot.memory_total_bytes
+        else:
+            assert "memory_total_bytes" in snapshot.unsupported
+            assert snapshot.memory_percent is None
     assert snapshot.unsupported["boot_time"]
 
 
