@@ -14,6 +14,7 @@ import os
 import re
 import socket
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,6 +25,9 @@ from homepilot.services.adapters import parse_docker_container, parse_docker_sta
 SOCKET_PATH = os.environ.get("DOCKER_SOCKET_PATH", "/var/run/docker.sock")
 API_PREFIX = "/v1.41"
 MAX_CONTAINERS = 200
+PROJECTION_WORKERS = 4
+REFRESH_INTERVAL_SECONDS = 5
+STALE_AFTER_SECONDS = 15
 ID_PATTERN = re.compile(r"^[a-fA-F0-9]{12,64}$")
 COMPOSE_PROJECT = "com.docker.compose.project"
 COMPOSE_SERVICE = "com.docker.compose.service"
@@ -109,14 +113,68 @@ def get_projection() -> list[dict]:
     containers = docker_get("/containers/json?all=1&limit=200")
     if not isinstance(containers, list) or len(containers) > MAX_CONTAINERS:
         raise RuntimeError("docker_response_limit")
-    result = []
-    for item in containers:
+
+    def project(item: dict) -> dict | None:
         try:
-            result.append(safe_projection(item))
+            return safe_projection(item)
         except (KeyError, TypeError, ValueError, RuntimeError, OSError):
             # Fail closed for an individual record; no raw API details are logged.
-            continue
-    return result
+            return None
+
+    with ThreadPoolExecutor(max_workers=PROJECTION_WORKERS) as executor:
+        return [item for item in executor.map(project, containers) if item is not None]
+
+
+class ProjectionCache:
+    """Atomic last-successful projection shared by fast HTTP reads."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._items: list[dict] | None = None
+        self._observed_at: datetime | None = None
+
+    def update(self, items: list[dict], observed_at: datetime | None = None) -> None:
+        with self._lock:
+            self._items = [dict(item) for item in items]
+            self._observed_at = observed_at or datetime.now(UTC)
+
+    def snapshot(self, now: datetime | None = None) -> dict:
+        checked_at = now or datetime.now(UTC)
+        with self._lock:
+            items = None if self._items is None else [dict(item) for item in self._items]
+            observed_at = self._observed_at
+
+        if items is None or observed_at is None:
+            return {
+                "source": "UNAVAILABLE",
+                "quality": "UNKNOWN",
+                "observed_at": None,
+                "items": [],
+            }
+
+        age_seconds = max(0.0, (checked_at - observed_at).total_seconds())
+        quality = "STALE" if age_seconds > STALE_AFTER_SECONDS else "OBSERVED"
+        return {
+            "source": "DOCKER_COLLECTOR",
+            "quality": quality,
+            "observed_at": observed_at,
+            "age_seconds": round(age_seconds, 3),
+            "items": items,
+        }
+
+
+def refresh_projection(cache: ProjectionCache) -> None:
+    cache.update(get_projection())
+
+
+def refresh_loop(cache: ProjectionCache, stop_event: threading.Event) -> None:
+    while not stop_event.is_set():
+        try:
+            refresh_projection(cache)
+        except Exception:
+            # Preserve the last observation. snapshot() marks it STALE by age.
+            pass
+        stop_event.wait(REFRESH_INTERVAL_SECONDS)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -125,15 +183,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self._respond(200, {"status": "ok"})
+        elif self.path == "/ready":
+            snapshot = self.server.projection_cache.snapshot()
+            if snapshot["quality"] == "OBSERVED":
+                self._respond(200, {"status": "ready"})
+            else:
+                self._respond(503, {"status": "not_ready", "quality": snapshot["quality"]})
         elif self.path == "/v1/containers":
             provided = self.headers.get("Authorization", "").removeprefix("Bearer ")
             if len(COLLECTOR_TOKEN) < 32 or not hmac.compare_digest(provided, COLLECTOR_TOKEN):
                 self._respond(401, {"error": "unauthorized"})
                 return
-            try:
-                self._respond(200, {"source": "DOCKER_COLLECTOR", "items": get_projection()})
-            except Exception:
-                self._respond(503, {"source": "UNAVAILABLE", "quality": "NOT_CONFIGURED"})
+            self._respond(200, self.server.projection_cache.snapshot())
         else:
             self._respond(404, {"error": "not_found"})
 
@@ -167,7 +228,18 @@ def _json_default(value):
 
 
 def main():
-    BoundedHTTPServer((COLLECTOR_BIND_HOST, COLLECTOR_BIND_PORT), Handler).serve_forever()
+    server = BoundedHTTPServer((COLLECTOR_BIND_HOST, COLLECTOR_BIND_PORT), Handler)
+    stop_event = threading.Event()
+    refresh_thread = threading.Thread(
+        target=refresh_loop, args=(server.projection_cache, stop_event), daemon=True
+    )
+    refresh_thread.start()
+    try:
+        server.serve_forever()
+    finally:
+        stop_event.set()
+        server.server_close()
+        refresh_thread.join(timeout=REFRESH_INTERVAL_SECONDS + 1)
 
 
 class BoundedHTTPServer(ThreadingHTTPServer):
@@ -177,6 +249,7 @@ class BoundedHTTPServer(ThreadingHTTPServer):
 
     def __init__(self, server_address, request_handler):
         self._request_slots = threading.BoundedSemaphore(16)
+        self.projection_cache = ProjectionCache()
         super().__init__(server_address, request_handler)
 
     def process_request(self, request, client_address):

@@ -11,6 +11,7 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from statistics import mean
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -72,11 +73,79 @@ def collector_payload(port: int, token: str | None) -> tuple[int, dict]:
         raise
 
 
-def collector_ready(port: int, token: str) -> bool:
+def collector_ready(port: int) -> bool:
     try:
-        return collector_payload(port, token)[0] == 200
+        request = Request(f"http://127.0.0.1:{port}/ready")
+        with urlopen(request, timeout=1) as response:
+            return response.status == 200
     except (URLError, TimeoutError, OSError):
         return False
+
+
+def measured_api_snapshot(client, project: str, evidence: dict) -> tuple[dict, float]:
+    started = time.perf_counter()
+    response = client.get("/api/v1/docker/containers")
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    items = [item for item in payload.get("items", []) if item.get("compose_project") == project]
+    evidence["last_api_response"] = {
+        "status_code": response.status_code,
+        "duration_ms": round(elapsed_ms, 3),
+        "source": payload.get("source"),
+        "quality": payload.get("quality"),
+        "candidate_count": len(items),
+        "response_bytes": len(response.content),
+    }
+    return payload, elapsed_ms
+
+
+def create_test_container(name: str, project: str, service: str) -> None:
+    docker(
+        "run",
+        "--detach",
+        "--name",
+        name,
+        "--label",
+        f"com.docker.compose.project={project}",
+        "--label",
+        f"com.docker.compose.service={service}",
+        "alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab",
+        "sh",
+        "-c",
+        "while :; do sleep 1; done",
+    )
+
+
+def latency_summary(samples: list[float]) -> dict:
+    ordered = sorted(samples)
+    p95_index = min(len(ordered) - 1, int((len(ordered) - 1) * 0.95 + 0.999))
+    return {
+        "count": len(samples),
+        "average_ms": round(mean(samples), 3),
+        "p95_ms": round(ordered[p95_index], 3),
+        "max_ms": round(ordered[-1], 3),
+    }
+
+
+def api_container_state(client, name: str, expected_state: str) -> dict | None:
+    items = client.get("/api/v1/docker/containers").json().get("items", [])
+    return next(
+        (
+            item
+            for item in items
+            if item.get("container_name") == name
+            and item.get("execution_state") == expected_state
+        ),
+        None,
+    )
+
+
+def api_container_absent(client, name: str) -> bool:
+    items = client.get("/api/v1/docker/containers").json().get("items", [])
+    return all(item.get("container_name") != name for item in items)
 
 
 def main() -> None:
@@ -85,6 +154,7 @@ def main() -> None:
     project = f"homepilot-ci-{suffix}"
     token = secrets.token_urlsafe(32)
     password = secrets.token_urlsafe(24)
+    target_names = [name]
     port = 19000 + int(suffix[:3], 16) % 1000
     process = None
     app = None
@@ -177,8 +247,12 @@ def main() -> None:
                 session_cookie_secure=False,
             )
             app = create_app(settings, initialize_schema=True)
+            ready_started = time.perf_counter()
             process = collector_process(token, port)
-            wait_for(lambda: process.poll() is None and collector_ready(port, token))
+            wait_for(lambda: process.poll() is None and collector_ready(port))
+            evidence["checks"]["collector_ready_ms"] = round(
+                (time.perf_counter() - ready_started) * 1000, 3
+            )
             assert collector_payload(port, None)[0] == 401
             with TestClient(app) as client:
                 with app.state.session_factory.begin() as session:
@@ -194,6 +268,10 @@ def main() -> None:
                 collector_observed = next(
                     item for item in collector_body["items"] if item["container_name"] == name
                 )
+                first_payload, first_api_ms = measured_api_snapshot(client, project, evidence)
+                evidence["checks"]["first_api_request_ms"] = round(first_api_ms, 3)
+                assert first_payload.get("source") == "DOCKER_COLLECTOR"
+                assert first_payload.get("quality") == "OBSERVED"
                 response = client.get("/api/v1/docker/containers")
                 assert response.status_code == 200
                 body = response.json()
@@ -267,11 +345,8 @@ def main() -> None:
                 )
                 assert stopped["metrics_state"] == "NOT_RUNNING"
                 assert stopped["cpu_percent"] is None
-                stopped_api = client.get("/api/v1/docker/containers").json()
-                stopped_observed = next(
-                    item
-                    for item in stopped_api["items"]
-                    if item["container_name"] == name
+                stopped_observed = wait_for(
+                    lambda: api_container_state(client, name, "STOPPED")
                 )
                 assert stopped_observed["execution_state"] == "STOPPED"
                 assert stopped_observed["metrics_state"] == "NOT_RUNNING"
@@ -292,6 +367,61 @@ def main() -> None:
                 assert recovered["metrics_state"] == "OBSERVED"
                 evidence["checks"]["container_failure_recovery"] = True
 
+                latency_stages = []
+                for target_count in (5, 10, 30):
+                    while len(target_names) < target_count:
+                        index = len(target_names)
+                        target_name = f"{name}-{index:02d}"
+                        create_test_container(target_name, project, f"worker-{index:02d}")
+                        target_names.append(target_name)
+
+                    stage_samples = []
+                    latest_items = []
+                    deadline = time.monotonic() + 45
+                    while time.monotonic() < deadline:
+                        payload, elapsed_ms = measured_api_snapshot(client, project, evidence)
+                        stage_samples.append(elapsed_ms)
+                        latest_items = [
+                            item
+                            for item in payload.get("items", [])
+                            if item.get("compose_project") == project
+                        ]
+                        if (
+                            evidence["last_api_response"]["status_code"] == 200
+                            and payload.get("source") == "DOCKER_COLLECTOR"
+                            and payload.get("quality") == "OBSERVED"
+                            and len(latest_items) == target_count
+                        ):
+                            break
+                        time.sleep(0.25)
+                    else:
+                        raise AssertionError(f"collector stage {target_count} did not become ready")
+
+                    logical_ids = [item["logical_service_id"] for item in latest_items]
+                    assert len(set(logical_ids)) == target_count
+                    for _ in range(4):
+                        payload, elapsed_ms = measured_api_snapshot(client, project, evidence)
+                        assert payload.get("source") == "DOCKER_COLLECTOR"
+                        assert payload.get("quality") == "OBSERVED"
+                        items = [
+                            item
+                            for item in payload.get("items", [])
+                            if item.get("compose_project") == project
+                        ]
+                        assert len(items) == target_count
+                        assert len({item["logical_service_id"] for item in items}) == target_count
+                        stage_samples.append(elapsed_ms)
+                    latency_stages.append(
+                        {
+                            "containers": target_count,
+                            "cache_observed_at": payload.get("observed_at"),
+                            "response_latency": latency_summary(stage_samples),
+                            "missing_candidates": 0,
+                            "duplicate_logical_ids": 0,
+                        }
+                    )
+                evidence["checks"]["short_scale_latency"] = latency_stages
+
                 process.terminate()
                 process.wait(timeout=5)
                 unavailable = client.get("/api/v1/docker/containers").json()
@@ -308,8 +438,7 @@ def main() -> None:
 
                 docker("rm", "--force", name)
                 wait_for(lambda: projection_by_name(name) is None)
-                removed = client.get("/api/v1/docker/containers").json()
-                assert all(item["container_name"] != name for item in removed["items"])
+                wait_for(lambda: api_container_absent(client, name))
                 evidence["checks"]["removed_container_absent"] = True
                 docker(
                     "run",
@@ -331,13 +460,19 @@ def main() -> None:
                 evidence["checks"]["recreate_identity"] = True
         evidence["checks"]["result"] = "passed"
         evidence["result"] = "passed"
+    except Exception as error:
+        evidence["failure_type"] = type(error).__name__
+        raise
     finally:
         if process is not None and process.poll() is None:
             process.terminate()
             process.wait(timeout=5)
         if app is not None:
             app.state.engine.dispose()
-        subprocess.run(["docker", "rm", "--force", name], capture_output=True, timeout=15)
+        for target_name in target_names:
+            subprocess.run(
+                ["docker", "rm", "--force", target_name], capture_output=True, timeout=15
+            )
         output_path = Path(
             os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/docker-integration.json")
         )

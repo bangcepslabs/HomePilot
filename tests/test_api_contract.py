@@ -1,3 +1,4 @@
+import json
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -34,6 +35,58 @@ def test_system_details_require_admin_session(tmp_path) -> None:
         response = client.get("/api/v1/system/status")
 
     assert response.status_code == 401
+
+
+def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monkeypatch) -> None:
+    class CollectorResponse:
+        status = 200
+
+        def __init__(self, payload: dict):
+            self.body = json.dumps(payload).encode()
+
+        def read(self, _limit: int) -> bytes:
+            return self.body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+    payloads = [
+        {"source": "UNAVAILABLE", "quality": "UNKNOWN", "items": []},
+        {
+            "source": "DOCKER_COLLECTOR",
+            "quality": "STALE",
+            "observed_at": "2026-12-21T00:00:00Z",
+            "items": [{"container_name": "sample", "execution_state": "RUNNING"}],
+        },
+    ]
+    monkeypatch.setattr(
+        "homepilot.api.service_routes.urlopen",
+        lambda *_args, **_kwargs: CollectorResponse(payloads.pop(0)),
+    )
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=f"sqlite:///{tmp_path / 'docker-quality.db'}",
+        docker_collector_url="http://127.0.0.1:19042",
+        docker_collector_token="x" * 40,
+    )
+    app = create_app(settings, initialize_schema=True)
+
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        unknown = client.get("/api/v1/docker/containers")
+        stale = client.get("/api/v1/docker/containers")
+
+    assert unknown.json()["source"] == "UNAVAILABLE"
+    assert unknown.json()["quality"] == "UNKNOWN"
+    assert unknown.json()["items"] == []
+    assert stale.json()["source"] == "DOCKER_COLLECTOR"
+    assert stale.json()["quality"] == "STALE"
+    assert stale.json()["items"][0]["container_name"] == "sample"
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:

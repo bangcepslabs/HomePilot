@@ -13,6 +13,8 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import psutil
 from fastapi.testclient import TestClient
@@ -66,6 +68,24 @@ def memory_bytes(value: str) -> int:
     return int(float(amount) * scale)
 
 
+def collector_ready(port: int) -> bool:
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/ready", timeout=1) as response:
+            return response.status == 200
+    except (URLError, TimeoutError, OSError):
+        return False
+
+
+def write_evidence(evidence: dict) -> None:
+    output = Path(os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/soak-results.json"))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    content = json.dumps(evidence, indent=2)
+    output.write_text(content, encoding="utf-8")
+    output.with_suffix(".md").write_text(
+        "# HomePilot soak result\n\n```json\n" + content + "\n```\n", encoding="utf-8"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("smoke", "full"), required=True)
@@ -100,11 +120,24 @@ def main() -> None:
             DOCKER_COLLECTOR_BIND_PORT=str(port),
             DOCKER_SOCKET_PATH="/var/run/docker.sock",
         )
+        collector_started = time.perf_counter()
         collector = subprocess.Popen(
             [sys.executable, "-m", "homepilot.services.docker_collector"],
             env=collector_env,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+        )
+        ready_deadline = time.monotonic() + 30
+        while time.monotonic() < ready_deadline:
+            if collector.poll() is not None:
+                raise RuntimeError("Docker Collector exited before readiness")
+            if collector_ready(port):
+                break
+            time.sleep(0.1)
+        else:
+            raise TimeoutError("Docker Collector did not become ready")
+        evidence["collector_startup_ready_ms"] = round(
+            (time.perf_counter() - collector_started) * 1000, 3
         )
         settings = Settings(
             _env_file=None,
@@ -180,11 +213,47 @@ def main() -> None:
                             "while :; do sleep 1; done",
                         )
                         names.append(name)
+                    readiness_started = time.perf_counter()
+                    readiness_deadline = time.monotonic() + 60
+                    first_api_ms = None
+                    while time.monotonic() < readiness_deadline:
+                        request_started = time.perf_counter()
+                        response = client.get("/api/v1/docker/containers")
+                        elapsed_ms = (time.perf_counter() - request_started) * 1000
+                        payload = response.json()
+                        items = [
+                            item
+                            for item in payload.get("items", [])
+                            if item.get("compose_project") == project
+                        ]
+                        evidence["last_api_response"] = {
+                            "status_code": response.status_code,
+                            "duration_ms": round(elapsed_ms, 3),
+                            "source": payload.get("source"),
+                            "quality": payload.get("quality"),
+                            "candidate_count": len(items),
+                            "response_bytes": len(response.content),
+                        }
+                        if (
+                            response.status_code == 200
+                            and payload.get("source") == "DOCKER_COLLECTOR"
+                            and payload.get("quality") == "OBSERVED"
+                            and len(items) == target_count
+                        ):
+                            first_api_ms = elapsed_ms
+                            break
+                        time.sleep(0.25)
+                    else:
+                        raise TimeoutError(f"Docker candidates did not reach {target_count}")
                     phase_start = time.monotonic()
                     phase = {
                         "services": target_count,
                         "duration_seconds": duration,
                         "started_at": datetime.now(UTC).isoformat(),
+                        "candidate_ready_ms": round(
+                            (time.perf_counter() - readiness_started) * 1000, 3
+                        ),
+                        "first_api_ms": round(first_api_ms, 3),
                     }
                     while time.monotonic() - phase_start < duration:
                         tick += 1
@@ -197,6 +266,17 @@ def main() -> None:
                         api_ms.append((time.perf_counter() - started) * 1000)
                         assert response.status_code == 200
                         payload = response.json()
+                        evidence["last_api_response"] = {
+                            "status_code": response.status_code,
+                            "duration_ms": round(api_ms[-1], 3),
+                            "source": payload.get("source"),
+                            "quality": payload.get("quality"),
+                            "candidate_count": sum(
+                                item.get("compose_project") == project
+                                for item in payload.get("items", [])
+                            ),
+                            "response_bytes": len(response.content),
+                        }
                         items = [
                             item
                             for item in payload["items"]
@@ -204,7 +284,10 @@ def main() -> None:
                         ]
                         expected_ids = {item["logical_service_id"] for item in items}
                         evidence["duplicate_logical_ids"] += len(items) - len(expected_ids)
-                        if payload["source"] != "DOCKER_COLLECTOR":
+                        if (
+                            payload["source"] != "DOCKER_COLLECTOR"
+                            or payload.get("quality") != "OBSERVED"
+                        ):
                             evidence["collector_errors"] += 1
                         assert len(items) == target_count
                         cpu_samples.append(process.cpu_percent(interval=None))
@@ -374,7 +457,13 @@ def main() -> None:
                 assert evidence["persistence"]["after_restart"]["events"] == 1
                 assert evidence["persistence"]["after_restart"]["aggregates"] > 0
             app2.state.engine.dispose()
+            evidence["result"] = "passed"
         finally:
+            active_exception = sys.exc_info()[1]
+            if active_exception is not None:
+                evidence["result"] = "failed"
+                evidence["failure_type"] = type(active_exception).__name__
+            evidence["ended_at"] = datetime.now(UTC).isoformat()
             if collector is not None and collector.poll() is None:
                 collector.terminate()
                 collector.wait(timeout=5)
@@ -382,17 +471,8 @@ def main() -> None:
                 app.state.engine.dispose()
             for name in names:
                 subprocess.run(["docker", "rm", "--force", name], capture_output=True, timeout=20)
-
-    evidence["ended_at"] = datetime.now(UTC).isoformat()
-    evidence["result"] = "passed"
-    output = Path(os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/soak-results.json"))
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-    output.with_suffix(".md").write_text(
-        "# HomePilot soak result\n\n```json\n" + json.dumps(evidence, indent=2) + "\n```\n",
-        encoding="utf-8",
-    )
-    print(json.dumps(evidence, indent=2))
+            write_evidence(evidence)
+            print(json.dumps(evidence, indent=2))
 
 
 if __name__ == "__main__":

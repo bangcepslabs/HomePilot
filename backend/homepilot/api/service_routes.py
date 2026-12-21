@@ -331,14 +331,18 @@ def docker_containers(
             )
             with urlopen(collector_request, timeout=8) as response:
                 payload = json.loads(response.read(2 * 1024 * 1024))
-            if payload.get("source") != "DOCKER_COLLECTOR" or not isinstance(
+            if payload.get("source") not in {"DOCKER_COLLECTOR", "UNAVAILABLE"} or not isinstance(
                 payload.get("items"), list
             ):
                 raise ValueError("invalid collector projection")
+            quality = payload.get("quality", "UNKNOWN")
+            if quality not in {"OBSERVED", "STALE", "UNKNOWN"}:
+                raise ValueError("invalid collector quality")
             items = payload["items"]
             return {
-                "source": "DOCKER_COLLECTOR",
-                "quality": "OBSERVED",
+                "source": payload["source"],
+                "quality": quality,
+                "observed_at": payload.get("observed_at"),
                 "items": items[offset : offset + limit],
                 "registered_services": [
                     _serialize(item, _latest(session, item.id)) for item in candidates

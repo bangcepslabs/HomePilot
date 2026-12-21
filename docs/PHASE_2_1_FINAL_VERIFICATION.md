@@ -215,3 +215,36 @@ Phase 3 개발 준비: **미완료**. 기본 CI, 최신 보안 검사, API 응�
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.
 
 후속 변경 기준 GitHub Actions, live Docker integration smoke, Gitleaks, runtime/dev pip-audit, Trivy runtime/Collector, CycloneDX 생성은 아직 실행하지 않았다. CI 환경에서 실행될 workflow와 script를 작성했지만 remote push 전 상태다. 90분 full soak은 미실행이며 별도 승인 필요.
+
+## Collector 지연 원인 분석 및 단기 검증 (기준 `91a7f4e`, 2026-12-21)
+
+### 근본 원인
+
+- run [50752189458](https://github.com/bangcepslabs/HomePilot/actions/runs/50752189458)의 Soak API 요청은 8,044ms 뒤 HTTP 200으로 끝났다. API route는 Collector HTTP 호출을 `urlopen(..., timeout=8)`로 실행하고, `URLError`가 나면 HTTP 200에 `source=UNAVAILABLE`, `quality=NOT_CONFIGURED`, 빈 후보를 반환한다. 로그에는 응답 본문이 없어서 실제 `source`는 직접 확인할 수 없지만 8초 제한과 지연이 거의 일치한다.
+- Collector 시작은 `Popen` 직후였고 해당 Soak 스크립트는 API/Collector readiness를 기다리지 않았다. Collector의 `/health`는 HTTP server process만 확인하며 Docker daemon 접근이나 첫 관측을 확인하지 않는다. 별도의 `/ready` 경로와 관측 캐시는 없었다.
+- 당시 API 요청은 Collector의 `/v1/containers`에서 `get_projection()`을 동기 호출했다. 이 함수는 Docker 목록을 조회하고 컨테이너별 inspect, 실행 컨테이너의 stats를 한 요청 안에서 차례로 불렀다. 캐시, 백그라운드 수집, 수집 동시성 제한은 없었다. 첫 daemon metrics 수집의 독립 시간은 workflow가 따로 측정하지 않아 8,044ms 전체에서 분리할 수 없다.
+- 결론: 확인된 구조상 API 요청이 cold Docker projection 수집 완료를 기다렸고 8초 budget에 도달한 것이 직접적인 실패 경로다. 최초 daemon stats 각각의 정확한 소요는 보존 로그만으로 재구성할 수 없다.
+
+### 필요한 변경
+
+- Collector snapshot을 별도 백그라운드 thread가 5초 주기로 갱신한다. 컨테이너별 Docker inspect/stats는 최대 4 worker로 제한한다. HTTP API는 snapshot만 반환하여 Docker daemon call과 분리한다.
+- 첫 성공 관측 전 Collector `/ready`는 503/UNKNOWN, 목록 응답은 UNAVAILABLE/UNKNOWN/빈 후보를 반환한다. 성공 snapshot은 `observed_at`을 포함하고 15초보다 오래되면 STALE을 표시한다. Compose Collector healthcheck는 process health 대신 `/ready`를 확인한다.
+- API route는 Collector의 source/quality/observed time을 보존한다. 기존 8초 요청 timeout은 늘리지 않았다. 컨테이너 등록/제어, 운영 연결 및 기본 활성화 변경은 없다.
+- 격리 Docker workflow에 readiness 완료 시간, 첫 API latency, 5/10/30개 후보 단계와 각 단계의 평균/p95/최대 latency, 후보 누락/중복 확인을 추가했다. 실패 Artifact에는 상태 코드, 응답시간, source/quality, 후보 개수, 응답 byte 수 및 오류 유형만 넣고 응답 원문/inspect/인증 값을 저장하지 않는다.
+
+### 로컬 검증 (원격 Docker 통합 실행 전)
+
+- 전체 pytest: 46 passed.
+- Ruff: 1차 실행에서 import order와 한 줄 길이 오류 3건을 발견해 정렬/줄바꿈을 고쳤다. 이후 전체 Ruff 재검사가 통과했다.
+- Python compileall: 성공.
+- `tests/test_docker_collector.py`: 8 passed.
+- runtime 및 dev `pip-audit`: 모두 `No known vulnerabilities found`.
+- `docker compose --profile '*' config --quiet`: 성공. 이 확인은 기존 Windows Docker daemon을 사용하지 않았다.
+- Docker 실제 5/10/30 단기 단계, 평균/p95/최대 API latency, Collector stop/recovery 및 이미지 Trivy/SBOM은 GitHub-hosted isolated runner 실행 전이라 미확인이다. Full Soak은 재실행하지 않는다.
+
+### Phase 3 및 운영 구분 (단기 CI 대기)
+
+- 프론트엔드 개발: Collector가 비활성인 API contract와 MOCK/host metrics, service/event/aggregate API를 대상으로 작업할 수 있다. 최종 실제 Docker API 상태전이 연동까지 검증되었다고 보지는 않는다.
+- 실제 Docker 관제 운영: 불가/미승인. Collector는 기본 비활성이고 운영 Docker Authorization Plugin 권한경계 검증이 Phase 8 이관 항목이다.
+- 전체 운영 배포: 미승인. Ubuntu 실제 호스트 수집 범위, 운영 collector 보안 경계, Full Soak 장기 성능과 복구는 운영 전 별도 검증해야 한다.
+- 최신 Trivy에서 앞서 확인한 표시는 OS Alpine 3.25.1, 29 OS packages/image였다. HIGH/CRITICAL gate는 통과했지만 OS/library별 결과 분리 및 Trivy DB revision은 workflow 로그/Artifact에 없어 확인할 수 없다. 후속 CI에서도 확인되지 않으면 미확인으로 유지한다.

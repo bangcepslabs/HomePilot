@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from homepilot.services import docker_collector
 
@@ -142,6 +142,7 @@ def test_collector_projection_requires_internal_bearer_token(monkeypatch):
         lambda: [{"created_at": datetime(2026, 1, 1, tzinfo=UTC)}],
     )
     server = docker_collector.BoundedHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    server.projection_cache.update(docker_collector.get_projection())
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -157,7 +158,87 @@ def test_collector_projection_requires_internal_bearer_token(monkeypatch):
             assert response.status == 200
             payload = json.load(response)
             assert payload["items"][0]["created_at"] == "2026-01-01T00:00:00+00:00"
+            assert payload["quality"] == "OBSERVED"
+            assert payload["observed_at"] is not None
+        with urlopen(f"http://127.0.0.1:{server.server_port}/ready") as response:
+            assert response.status == 200
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_projection_cache_reports_unknown_then_stale_without_fabricating_health():
+    cache = docker_collector.ProjectionCache()
+    assert cache.snapshot()["source"] == "UNAVAILABLE"
+    assert cache.snapshot()["quality"] == "UNKNOWN"
+    assert cache.snapshot()["items"] == []
+
+    observed_at = datetime(2026, 12, 21, tzinfo=UTC)
+    cache.update([{"execution_state": "RUNNING", "health_state": "HEALTHY"}], observed_at)
+    fresh = cache.snapshot(now=observed_at + timedelta(seconds=5))
+    stale = cache.snapshot(now=observed_at + timedelta(seconds=16))
+
+    assert fresh["quality"] == "OBSERVED"
+    assert stale["quality"] == "STALE"
+    assert stale["items"] == [{"execution_state": "RUNNING", "health_state": "HEALTHY"}]
+
+
+def test_collector_not_ready_before_first_successful_snapshot():
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+
+    server = docker_collector.BoundedHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        try:
+            urlopen(f"http://127.0.0.1:{server.server_port}/ready", timeout=1)
+        except HTTPError as error:
+            assert error.code == 503
+            assert json.load(error)["quality"] == "UNKNOWN"
+        else:
+            raise AssertionError("collector became ready before an observation")
+        server.projection_cache.update([])
+        with urlopen(f"http://127.0.0.1:{server.server_port}/ready", timeout=1) as response:
+            assert response.status == 200
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_projection_refresh_uses_bounded_parallelism(monkeypatch):
+    import threading
+    import time
+
+    active = 0
+    maximum_active = 0
+    lock = threading.Lock()
+
+    def fake_get(path):
+        nonlocal active, maximum_active
+        if path.startswith("/containers/json"):
+            return [{"Id": f"{index:064x}"} for index in range(20)]
+        if path.endswith("/json"):
+            with lock:
+                active += 1
+                maximum_active = max(maximum_active, active)
+            time.sleep(0.01)
+            with lock:
+                active -= 1
+            container_id = path.split("/")[2]
+            return {
+                "Id": container_id,
+                "Name": f"/test-{int(container_id, 16)}",
+                "Config": {"Image": "alpine:test", "Labels": {}},
+                "State": {"Status": "exited"},
+                "RestartCount": 0,
+            }
+        raise AssertionError("stopped test containers must not request stats")
+
+    monkeypatch.setattr(docker_collector, "docker_get", fake_get)
+    projected = docker_collector.get_projection()
+    assert len(projected) == 20
+    assert maximum_active == docker_collector.PROJECTION_WORKERS

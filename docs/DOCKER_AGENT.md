@@ -19,3 +19,9 @@
 ## 격리 검증
 
 CI integration workflow는 GitHub-hosted Ubuntu runner의 폐기 가능한 Docker daemon에서만 test marker container를 사용한다. 테스트는 목록/health/stats projection, 민감 label/environment 제거, 서비스 API 응답 일치, 컨테이너 중지·복구, Collector 중지·복구, 재생성 후 논리 ID를 검증한다. Runner 이외의 Docker daemon은 접속하지 않는다. 테스트는 authorization plugin 경계를 입증하지 않으며 해당 항목을 별도 미완료로 유지한다.
+
+## Collector 수집 및 API 응답 경계
+
+Collector는 첫 성공 snapshot까지 `/ready`에서 HTTP 503과 `UNKNOWN`을 반환한다. 첫 관측 전 API 목록은 빈 `items`와 `source=UNAVAILABLE`, `quality=UNKNOWN`을 표시한다. 첫 성공 이후 Collector 백그라운드 task가 5초 간격으로 snapshot을 갱신하며, API read는 Docker daemon을 호출하지 않고 atomic snapshot을 반환한다. 마지막 성공 관측이 15초보다 오래되면 quality는 `STALE`이다. 컨테이너별 inspect/stats 작업은 최대 4개 worker로 제한한다.
+
+짧은 Docker CI는 readiness 시간, 첫 API 요청, 5/10/30개 후보 수, 연속 API latency 평균/p95/최대, 중복 logical ID, Collector 중단·복구를 격리 daemon에서 측정한다. Artifact에는 상태 코드, 시간, source/quality, item 개수와 response byte 수만 기록하고 원본 inspect 및 응답 본문은 저장하지 않는다. 이 검증은 Full Soak이나 운영 daemon 권한 승인에 해당하지 않는다.
