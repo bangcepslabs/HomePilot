@@ -130,6 +130,13 @@ Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따�
 - 각 표준 Linux runner job은 실제 약 1분 14초와 1분 8초 실행했다. GitHub의 분 단위 올림과 USD 0.006/min 요율을 적용하면 포함 사용량을 초과하는 경우 두 job compute 합계는 최대 약 USD 0.024다. Full soak은 실행되지 않아 비용은 USD 0이다. 포함 사용량 및 실 청구액은 계정 billing 권한으로 확인되지 않았다.
 - 다음 로컬 수정은 projection 민감정보 assertion의 JSON 직렬화에 `default=str`를 적용한다. 민감정보 문자열 검사 기준은 그대로 유지한다. 이 수정은 아직 push되지 않았으며 다음 workflow에서 실패를 JSON의 `result: failed`로 저장하는 기존 동작도 유지된다.
 
+### SHA 4f4b1fc CI 확인
+
+- 기본 CI [run 50746456308](https://github.com/bangcepslabs/HomePilot/actions/runs/50746456308)은 성공했고 runtime Trivy까지 통과했다. Docker integration/security [run 50746456355](https://github.com/bangcepslabs/HomePilot/actions/runs/50746456355)은 pip-audit, Gitleaks, Compose 및 runtime/Collector build를 통과했다.
+- Health wait는 30초 timeout 전에 실제 Docker daemon에서 `RUNNING`/`HEALTHY`를 반환했다. 제한된 failure Artifact도 같은 결과를 기록했다.
+- 다음 실패는 테스트가 collector와 API의 독립된 두 수집 시점에서 나온 동적 stats까지 전체 dict 일치로 비교한 데서 발생했다. CPU/메모리/네트워크 카운터는 수집 시점에 따라 달라질 수 있어 전체 동등성 assertion을 유지할 수 없다. 이는 민감정보 projection이나 stable identity 값이 다른 실패가 아니었다. CI는 assertion line만 반환했고 원본 응답을 출력하지 않았다.
+- 수정은 API와 collector의 전체 field schema 및 안정 식별/상태 필드의 정확한 일치를 유지하고, 동적 메트릭은 숫자/nullable 및 비음수 조건을 확인하도록 한다. 민감정보 문자열 검사는 그대로 남는다. 새 테스트 오류 수정 커밋은 아직 push하지 않았다. runtime/Collector Trivy, SBOM, Full Soak은 이 run에서 skip되었다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.

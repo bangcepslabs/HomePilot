@@ -199,7 +199,36 @@ def main() -> None:
                 body = response.json()
                 observed = next(item for item in body["items"] if item["container_name"] == name)
                 assert observed["logical_service_id"] == logical_id
-                assert observed == collector_observed
+                metric_fields = {
+                    "cpu_percent",
+                    "memory_usage_bytes",
+                    "network_rx_bytes",
+                    "network_tx_bytes",
+                    "block_read_bytes",
+                    "block_write_bytes",
+                    "restart_count",
+                }
+                assert set(observed) == set(collector_observed)
+                stable_fields = set(collector_observed) - metric_fields
+                mismatched_stable_fields = sorted(
+                    key for key in stable_fields if observed[key] != collector_observed[key]
+                )
+                assert not mismatched_stable_fields, (
+                    "collector/API stable projection fields differ: "
+                    + ",".join(mismatched_stable_fields)
+                )
+                for key in metric_fields:
+                    value = observed[key]
+                    assert value is None or (
+                        isinstance(value, (int, float))
+                        and not isinstance(value, bool)
+                        and value >= 0
+                    ), f"invalid projected metric type/range: {key}"
+                evidence["checks"]["collector_api_projection_match"] = {
+                    "stable_fields_match": True,
+                    "metric_fields_validated": sorted(metric_fields),
+                    "dynamic_metric_values_compared": False,
+                }
                 assert body["registered_services"] == []
                 assert "must-not-appear" not in response.text
                 evidence["checks"]["homepilot_api_projection_match"] = True
