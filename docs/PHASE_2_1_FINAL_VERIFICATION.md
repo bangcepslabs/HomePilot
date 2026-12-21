@@ -144,6 +144,12 @@ Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따�
 - Full Soak은 dependency 때문에 skip되었고, 해당 run의 Trivy 두 이미지와 SBOM도 integration 실패로 skip되었다. 5/10/30개 테스트 및 soak 데이터는 아직 없다.
 - 다음 test-only 수정은 `on-failure` restart policy가 있는 표식 컨테이너에 kill을 보내 실제 daemon 정책 재시작을 유도하고, collector의 count를 Docker inspect의 count와 대조한다. Collector 기능이나 기존 서비스에는 변경을 가하지 않는다.
 
+### SHA 62c0332 CI 확인 및 최종 smoke 보정
+
+- 기본 CI [run 50747707016](https://github.com/bangcepslabs/HomePilot/actions/runs/50747707016)은 성공했다. Docker workflow [run 50747707483](https://github.com/bangcepslabs/HomePilot/actions/runs/50747707483)은 Gitleaks와 runtime/dev pip-audit를 통과했으나 restart 검증 대기 timeout으로 실패했다. 제한된 failure JSON에 `result: failed`가 남았고 원인은 CI log에 `TimeoutError`로 기록됐다. Trivy/SBOM과 Full Soak은 skip됐다.
+- on-failure policy에서 restart count 증가를 기다리는 검증은 Docker daemon/정책 동작상 30초 안에 만족하지 않았다. 마지막 허용 test-only 수정은 container를 수동 restart한 뒤 새 `StartedAt`과 RUNNING을 기다리고, collector restart count를 실제 Docker inspect count와 정확히 대조한다. count 값 자체는 daemon이 보고한 값(수동 restart는 0일 수 있음)으로 검증한다.
+- stable projection 및 metric format 검증, 민감정보 projection 검사는 유지한다. 새 CI 결과 전까지 integration/Trivy/SBOM/Full Soak은 미완료다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.
