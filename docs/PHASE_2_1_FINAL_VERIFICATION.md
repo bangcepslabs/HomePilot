@@ -137,6 +137,13 @@ Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따�
 - 다음 실패는 테스트가 collector와 API의 독립된 두 수집 시점에서 나온 동적 stats까지 전체 dict 일치로 비교한 데서 발생했다. CPU/메모리/네트워크 카운터는 수집 시점에 따라 달라질 수 있어 전체 동등성 assertion을 유지할 수 없다. 이는 민감정보 projection이나 stable identity 값이 다른 실패가 아니었다. CI는 assertion line만 반환했고 원본 응답을 출력하지 않았다.
 - 수정은 API와 collector의 전체 field schema 및 안정 식별/상태 필드의 정확한 일치를 유지하고, 동적 메트릭은 숫자/nullable 및 비음수 조건을 확인하도록 한다. 민감정보 문자열 검사는 그대로 남는다. 새 테스트 오류 수정 커밋은 아직 push하지 않았다. runtime/Collector Trivy, SBOM, Full Soak은 이 run에서 skip되었다.
 
+### SHA d9d4684 CI 확인
+
+- 기본 CI [run 50747058397](https://github.com/bangcepslabs/HomePilot/actions/runs/50747058397)은 성공했고 pytest, Ruff, runtime/dev pip-audit, Compose 및 runtime Trivy를 통과했다. Docker workflow [run 50747058446](https://github.com/bangcepslabs/HomePilot/actions/runs/50747058446)은 Gitleaks, pip-audit, Compose 및 runtime/Collector build까지 통과했다.
+- Docker Collector 실제 daemon/API 테스트는 `RUNNING`/`HEALTHY`, metric schema, stable projection 비교 및 민감정보 제거까지 통과했다. restart 단계에서 수동 Docker `restart` 후 `RestartCount >= 1`을 기대한 것이 실패했다. Docker `RestartCount`는 restart policy가 수행한 자동 재시작 횟수이므로 수동 restart를 카운트하지 않는 daemon 동작과 테스트 가정이 달랐다.
+- Full Soak은 dependency 때문에 skip되었고, 해당 run의 Trivy 두 이미지와 SBOM도 integration 실패로 skip되었다. 5/10/30개 테스트 및 soak 데이터는 아직 없다.
+- 다음 test-only 수정은 `on-failure` restart policy가 있는 표식 컨테이너에 kill을 보내 실제 daemon 정책 재시작을 유도하고, collector의 count를 Docker inspect의 count와 대조한다. Collector 기능이나 기존 서비스에는 변경을 가하지 않는다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.

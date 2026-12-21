@@ -100,6 +100,8 @@ def main() -> None:
             "--detach",
             "--name",
             name,
+            "--restart",
+            "on-failure:3",
             "--label",
             f"com.docker.compose.project={project}",
             "--label",
@@ -233,9 +235,25 @@ def main() -> None:
                 assert "must-not-appear" not in response.text
                 evidence["checks"]["homepilot_api_projection_match"] = True
 
-                docker("restart", name)
-                restarted = wait_for(lambda: projection_by_name(name))
-                assert restarted["restart_count"] >= 1
+                first_started_at = projection["started_at"]
+                docker("kill", name)
+                restarted = wait_for(
+                    lambda: next(
+                        (
+                            item
+                            for item in get_projection()
+                            if item.get("container_name") == name
+                            and item.get("execution_state") == "RUNNING"
+                            and item.get("started_at") != first_started_at
+                            and (item.get("restart_count") or 0) >= 1
+                        ),
+                        None,
+                    )
+                )
+                daemon_restart_count = int(
+                    docker("inspect", "--format={{.RestartCount}}", name)
+                )
+                assert restarted["restart_count"] == daemon_restart_count >= 1
                 evidence["checks"]["restart_count"] = restarted["restart_count"]
 
                 docker("stop", name)
