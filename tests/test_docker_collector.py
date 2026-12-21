@@ -1,3 +1,6 @@
+import json
+from datetime import UTC, datetime
+
 from homepilot.services import docker_collector
 
 
@@ -82,12 +85,11 @@ def test_compose_label_with_path_or_secret_like_value_is_dropped(monkeypatch):
 
 
 def test_collector_http_surface_rejects_control_methods():
-    from http.server import ThreadingHTTPServer
     from threading import Thread
     from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    server = docker_collector.BoundedHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -106,15 +108,40 @@ def test_collector_http_surface_rejects_control_methods():
         thread.join(timeout=2)
 
 
+def test_collector_rejects_path_normalization_and_query_bypass():
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+
+    server = docker_collector.BoundedHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        for path in ("/v1/containers?all=1", "/v1/%63ontainers", "/v1/containers/../containers"):
+            try:
+                urlopen(f"http://127.0.0.1:{server.server_port}{path}")
+            except HTTPError as error:
+                assert error.code == 404
+            else:
+                raise AssertionError(f"collector accepted noncanonical path: {path}")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_collector_projection_requires_internal_bearer_token(monkeypatch):
-    from http.server import ThreadingHTTPServer
     from threading import Thread
     from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 
     monkeypatch.setattr(docker_collector, "COLLECTOR_TOKEN", "x" * 40)
-    monkeypatch.setattr(docker_collector, "get_projection", lambda: [])
-    server = ThreadingHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    monkeypatch.setattr(
+        docker_collector,
+        "get_projection",
+        lambda: [{"created_at": datetime(2026, 1, 1, tzinfo=UTC)}],
+    )
+    server = docker_collector.BoundedHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -128,6 +155,8 @@ def test_collector_projection_requires_internal_bearer_token(monkeypatch):
         request = Request(url, headers={"Authorization": f"Bearer {'x' * 40}"})
         with urlopen(request) as response:
             assert response.status == 200
+            payload = json.load(response)
+            assert payload["items"][0]["created_at"] == "2026-01-01T00:00:00+00:00"
     finally:
         server.shutdown()
         server.server_close()

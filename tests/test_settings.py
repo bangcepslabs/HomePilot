@@ -30,6 +30,7 @@ def test_docker_collector_url_is_fixed_to_private_compose_service() -> None:
     with pytest.raises(ValidationError):
         Settings(
             _env_file=None,
+            environment="development",
             docker_collector_url="http://127.0.0.1:2375",
             docker_collector_token="t" * 40,
         )
@@ -41,3 +42,25 @@ def test_docker_collector_url_is_fixed_to_private_compose_service() -> None:
         docker_collector_token="t" * 40,
     )
     assert enabled.docker_collector_url == "http://docker-collector:8765"
+
+
+def test_collector_loopback_url_is_only_allowed_for_test_environment() -> None:
+    test_settings = Settings(
+        _env_file=None,
+        environment="test",
+        docker_collector_url="http://127.0.0.1:19042",
+        docker_collector_token="t" * 40,
+    )
+    assert test_settings.docker_collector_url == "http://127.0.0.1:19042"
+    for invalid_url in (
+        "http://127.0.0.1:19042/path",
+        "http://127.0.0.1:70000",
+        "http://localhost:19042",
+    ):
+        with pytest.raises(ValidationError):
+            Settings(
+                _env_file=None,
+                environment="test",
+                docker_collector_url=invalid_url,
+                docker_collector_token="t" * 40,
+            )

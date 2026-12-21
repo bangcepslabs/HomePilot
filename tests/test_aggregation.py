@@ -3,8 +3,8 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
-from homepilot.db.models import Admin, Base, Host, HostMetric, HostMetricAggregate
-from homepilot.main import create_app
+from homepilot.db.models import Admin, Base, Host, HostMetric, HostMetricAggregate, Service
+from homepilot.main import _cleanup_expired, create_app
 from homepilot.services.aggregation import aggregate_host_metrics
 from sqlalchemy import select
 
@@ -77,6 +77,35 @@ def test_rollups_are_idempotent_weighted_and_counter_reset_aware(tmp_path):
     assert hourly.observed_samples == 4
     assert hourly.missing_samples == 56
 
+    with app.state.session_factory.begin() as session:
+        session.add(
+            HostMetric(
+                host_id="aggregate-host",
+                measured_at=now - timedelta(minutes=3),
+                collection_mode="MOCK",
+                host_scope="TEST_FIXTURE",
+                collection_status="RUNNING",
+                quality="MOCK",
+                cpu_percent=50,
+                memory_used_bytes=500,
+                swap_used_bytes=50,
+                disk_used_bytes=5000,
+            )
+        )
+    assert aggregate_host_metrics(app.state.session_factory, settings, now) > 0
+    assert aggregate_host_metrics(app.state.session_factory, settings, now) == 0
+    with app.state.session_factory() as session:
+        late_buckets = list(
+            session.scalars(
+                select(HostMetricAggregate)
+                .where(HostMetricAggregate.resolution == "5m")
+                .order_by(HostMetricAggregate.bucket_start)
+            )
+        )
+    late_bucket = late_buckets[-1]
+    assert late_bucket.observed_samples == 3
+    assert late_bucket.cpu_avg == 40
+
 
 def test_aggregate_history_chooses_resolution_and_requires_admin(tmp_path):
     settings = Settings(
@@ -136,3 +165,64 @@ def test_aggregate_history_chooses_resolution_and_requires_admin(tmp_path):
     assert response.status_code == 200
     assert response.json()["resolution"] == "5m"
     assert response.json()["items"][0]["missing_samples"] == 1
+
+
+def test_cleanup_prunes_expired_aggregate_rows_in_batches_without_removing_services(tmp_path):
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'aggregate-retention.db'}",
+        aggregate_5m_retention_days=1,
+        aggregate_1h_retention_days=2,
+        aggregate_1d_retention_days=3,
+    )
+    app = create_app(settings, initialize_schema=True)
+    Base.metadata.create_all(app.state.engine)
+    now = datetime.now(UTC).replace(second=0, microsecond=0)
+    with app.state.session_factory.begin() as session:
+        session.add(Host(id="retention-host", first_seen_at=now, last_seen_at=now))
+        session.add(
+            Service(
+                id="retained-service",
+                name="Current service",
+                service_type="CUSTOM",
+                adapter_type="MOCK",
+                enabled=True,
+            )
+        )
+        for resolution, old_bucket, current_bucket in (
+            ("5m", now - timedelta(days=2), now),
+            ("1h", now - timedelta(days=4), now),
+            ("1d", now - timedelta(days=5), now),
+        ):
+            for bucket in (old_bucket, current_bucket):
+                session.add(
+                    HostMetricAggregate(
+                        host_id="retention-host",
+                        resolution=resolution,
+                        bucket_start=bucket,
+                        observed_samples=1,
+                        expected_samples=1,
+                        missing_samples=0,
+                        quality="COMPLETE",
+                        cpu_valid_samples=1,
+                        cpu_avg=10,
+                        memory_valid_samples=1,
+                        memory_avg_bytes=100,
+                        swap_valid_samples=1,
+                        swap_avg_bytes=0,
+                        disk_valid_samples=1,
+                        disk_avg_bytes=1000,
+                        counter_valid_samples=0,
+                        counter_reset_count=0,
+                    )
+                )
+    _cleanup_expired(app)
+    with app.state.session_factory() as session:
+        remaining = list(session.scalars(select(HostMetricAggregate)))
+        service = session.get(Service, "retained-service")
+    assert {(item.resolution, item.bucket_start) for item in remaining} == {
+        ("5m", now),
+        ("1h", now),
+        ("1d", now),
+    }
+    assert service is not None and service.enabled

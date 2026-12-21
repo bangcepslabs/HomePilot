@@ -1,17 +1,21 @@
-# Docker Collector 보안 및 운영
+﻿# Docker 수집 권한 경계 검토
 
-## 선택한 구조
+검토일: 2026-12-21
 
-Host Agent는 Docker socket 접근 권한이 호스트에서 강력한 권한을 만들며 sudoers/그룹 권한 구성이 필요합니다. 기존 daemon authorization plugin은 method/path 권한을 나눌 수 있지만 daemon 설정과 재시작이 필요해 운영 환경에 적용하지 않습니다. 일반 socket proxy는 GET 안에도 로그, 파일 archive, process 정보처럼 민감한 엔드포인트가 있으므로 카테고리 단위 허용만으로는 충분하지 않습니다.
+## 후보 비교
 
-이번 브랜치는 opt-in 전용 Docker Collector를 추가합니다. HomePilot API 컨테이너에는 socket이 연결되지 않습니다. Collector만 socket을 열고 컨테이너 목록, inspect, 단발성 stats를 조회합니다. 원본 inspect, `Config.Env`, 임의 label, mount 경로, command, health log는 네트워크 응답에 포함하지 않습니다. Compose project/service label만 제한된 문자 집합으로 투영합니다. 후보는 조회 결과일 뿐 관리자 동의 없이 서비스로 등록하지 않습니다. Compose project/service가 있으면 이 조합으로 안정적인 logical service ID를 계산합니다.
+| 구조 | 요청 차단 능력 | 침해 시 권한 | 배포 영향 | 판단 |
+| --- | --- | --- | --- | --- |
+| Docker API socket proxy | 메서드/URL을 allowlist로 제한 가능. 경로 정규화와 기본 거부를 별도 검증해야 함 | proxy가 socket을 열 수 있으므로 proxy 자체 침해 시 daemon API 권한이 남음 | 별도 proxy image와 업그레이드/취약점 관리 필요 | 검증 후보. 이번에는 생산 활성화 불가 |
+| 최소 권한 Host Agent | 고정된 읽기 전용 DTO만 노출 가능. API 요청은 인증·재생방지·크기 제한 가능 | agent가 socket 권한을 보유하면 agent 침해 시 daemon 권한이 남음. 사용자 지정 Unix socket ACL만으로 Docker API 권한 세분화 불가 | Ubuntu 호스트에 별도 서비스와 업데이트 경로 필요 | daemon 수준 권한 제한 없이는 proxy와 같은 잔여 위험 |
+| Docker Authorization Plugin | daemon이 요청 method/path와 인증 주체를 확인해 작업을 거부할 수 있는 유일 후보 | plugin 우회/침해는 daemon 보안 경계에 직접 영향 | daemon 설정 변경, plugin 설치, Docker 재시작과 장애 대응 필요 | 가장 강한 후보. 운영 호스트 접근/변경 승인 없이 구현 또는 검증할 수 없음 |
 
-Collector는 기본 Compose 실행에서 비활성입니다. Linux에서 `--profile docker-collector`를 명시하고 collector URL/socket 경로를 별도 설정해야 합니다. 이 설정은 운영 서비스를 관측할 수 있으므로 검토 전에는 켜지 않습니다. Collector는 Docker socket 권한을 가지며 daemon 보안 경계 자체를 없애지는 않습니다. 소켓의 `:ro`는 Docker API의 읽기 전용 권한을 뜻하지 않습니다. 따라서 API 컨테이너와 분리했어도 Collector 프로세스/이미지 침해는 daemon 전체 권한으로 이어질 수 있습니다. daemon authorization plugin 또는 별도 권한 경계가 제공되지 않는 기존 호스트에서 이를 완전한 최소 권한으로 간주하지 않습니다.
+## 현재 경계
 
-## 투영 계약
+현재 `docker-collector`는 Compose `docker-collector` profile에서만 시작하며 기본 Compose 실행에서는 비활성이다. API 컨테이너에는 socket이 없다. Collector HTTP 표면은 bearer token을 요구하며 `/v1/containers` 하나의 정확한 경로만 GET 처리한다. 비허용 path는 404, control methods는 405, daemon 오류는 세부 예외 없이 503으로 응답한다. Docker 요청은 코드에 고정된 `GET /containers/json`, `GET /containers/{id}/json`, `GET /containers/{id}/stats?stream=false`뿐이며 원본 inspect·임의 labels·environment·mounts를 반환하지 않는다. 요청 수와 idle socket 시간을 제한한다.
 
-Collector API는 내부망의 `GET /v1/containers`와 자체 `/health`만 제공합니다. Projection 요청에는 최소 32자 bearer token이 필요하며 API는 고정 Compose hostname에만 접속합니다. POST, PUT, DELETE는 405이고 다른 GET은 404입니다. Docker daemon에 전달되는 경로는 코드 안의 고정 경로뿐이며 사용자 입력은 container ID 정규식 검증과 URL 인코딩을 거칩니다. 수집 실패 시 503/`UNAVAILABLE`/`NOT_CONFIGURED`를 유지합니다. 후보 조회 API는 관리자 인증이 필요하고 등록은 별도 동작입니다.
+이것은 **프로세스 코드의 allowlist**이며 daemon 권한 경계가 아니다. Collector 침해 시 socket 접근으로 Docker daemon 권한을 행사할 수 있다. socket의 read-only mount는 이 권한을 제한하지 않는다. 따라서 profile은 운영에서 활성화하지 않는다. 이 리스크를 제거하려면 daemon Authorization Plugin을 통해 허용 GET 경로와 주체를 강제하거나, Docker socket을 갖지 않는 권한 중계가 가능한 신뢰 경계를 별도로 검증해야 한다. 단순히 socket을 다른 컨테이너로 옮긴 뒤 “최소 권한”이라 부르지 않는다.
 
-## 검증 경계
+## 격리 검증
 
-Collector는 non-root UID 10001, socket GID supplementary group, 모든 capability 제거, read-only rootfs와 no-new-privileges로 설정합니다. socket group ID가 다른 시스템에서는 해당 호스트의 socket GID로 설정해야 합니다. 단위 부정 테스트는 인증 없는 요청, 제어 메서드, secret Env, 임의 label 및 경로 제거를 확인합니다. 실제 daemon 연동은 개발 Docker Desktop에 다른 운영 프로젝트의 컨테이너가 있어 실행하지 않습니다. 검증하려면 운영 프로젝트가 없는 격리 Linux VM/daemon에서만 opt-in Compose를 실행하고 허용 경로/차단 경로를 확인해야 합니다.
+CI integration workflow는 GitHub-hosted Ubuntu runner의 폐기 가능한 Docker daemon에서만 test marker container를 사용한다. 테스트는 목록/health/stats projection, 민감 label/environment 제거, 서비스 API 응답 일치, 컨테이너 중지·복구, Collector 중지·복구, 재생성 후 논리 ID를 검증한다. Runner 이외의 Docker daemon은 접속하지 않는다. 테스트는 authorization plugin 경계를 입증하지 않으며 해당 항목을 별도 미완료로 유지한다.

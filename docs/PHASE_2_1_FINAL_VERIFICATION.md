@@ -63,3 +63,23 @@ docker run --rm --mount type=volume,source=homepilot-phase2-soak-final_data,targ
 ## CI 및 Git
 
 CI workflow는 `feature/phase-2-1-docker-integration` push 및 PR 이벤트를 감시하도록 수정했다. 현재 workflow 결과는 새 변경 commit push 전이라 아직 없다. 변경은 로컬에만 있으며 추가 push는 별도 승인이 필요하다. `main`, Phase 0, Phase 1, Phase 2 브랜치에는 병합하지 않았다.
+
+## 후속 검토 (2026-12-21)
+
+- 승인된 `fb5873f6e2d3b58e6fa1b0d5cbe2eb55c29436c0`는 push 완료. 로컬/원격 SHA 일치 확인.
+- 해당 커밋 CI run [50713043512](https://github.com/bangcepslabs/HomePilot/actions/runs/50713043512)는 `success`로 끝났다. 이 결과는 후속 로컬 변경을 포함하지 않는다.
+- 기존 collector socket 구조를 대체해 운영 가능하다고 주장하지 않았다. API는 socket을 받지 않으며, collector는 Compose `docker-collector` profile에서만 opt-in이다. collector 침해 시 daemon 권한이 남으므로 운영 활성화 조건은 충족하지 않는다. daemon Authorization Plugin이 더 강한 선택이지만 설치/daemon 재시작이 필요해 이번 범위에서 실제 설치하지 않았다.
+- 늦게 도착한 원본 데이터가 기존 aggregate bucket에 반영되지 않던 문제를 고쳤다. 최근 보관 범위 bucket을 재계산하고 값이 달라진 경우에만 upsert하며, idempotence·늦은 데이터·만료 aggregate 정리 테스트를 추가했다.
+- Collector HTTP 응답의 UTC datetime JSON 직렬화, exact path 거부, 동시 연결/요청 timeout 처리를 보완했다. `test` 환경에서만 loopback collector endpoint를 허용해 격리 CI 테스트를 가능하게 했다.
+- GitHub-hosted runner Docker daemon 통합 workflow 및 90분 manual soak workflow를 추가했다. 이 checkout에서는 실제 통합 workflow, Gitleaks, pip-audit, Trivy, SBOM workflow를 실행하지 않았다. Windows Docker Desktop의 기존 서비스 때문에 로컬 live Docker test를 실행하지 않았다.
+- 마지막 로컬 pytest 실행: 41 passed. Ruff 0.17.7 및 Compose all-profile 구성 검사도 통과했다. runtime image build 및 Python compileall 실행 여부는 최종 확인 후 아래에 반영한다.
+- 90분 full soak는 실행하지 않았다. 별도 사용자 승인 대상이다.
+- 임시 인증 파일, 기존 테스트 volume credential 및 Gitleaks scratch는 정리하지 않았다. 기존 수동 정리 절차를 유지한다.
+
+현재 구현은 CI/격리 daemon에서 검증 증거를 확보하고 운영 권한 경계를 해결하기 전까지 Phase 2-1 최종 완료 또는 Phase 3 진입 가능으로 판정하지 않는다.
+
+### 추가 검증 결과 정정
+
+후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.
+
+후속 변경 기준 GitHub Actions, live Docker integration smoke, Gitleaks, runtime/dev pip-audit, Trivy runtime/Collector, CycloneDX 생성은 아직 실행하지 않았다. CI 환경에서 실행될 workflow와 script를 작성했지만 remote push 전 상태다. 90분 full soak은 미실행이며 별도 승인 필요.

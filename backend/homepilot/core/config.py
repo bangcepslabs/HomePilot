@@ -1,9 +1,10 @@
+import re
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -86,10 +87,15 @@ class Settings(BaseSettings):
 
     @field_validator("docker_collector_url")
     @classmethod
-    def validate_docker_collector_url(cls, value: str | None) -> str | None:
+    def validate_docker_collector_url(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value in (None, ""):
             return None
         if value.rstrip("/") != "http://docker-collector:8765":
+            normalized = value.rstrip("/")
+            loopback = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})", normalized)
+            if info.data.get("environment") == RuntimeEnvironment.TEST and loopback:
+                if int(loopback.group(1)) <= 65535:
+                    return normalized
             raise ValueError("Docker collector URL must use the private Compose service name")
         return value.rstrip("/")
 

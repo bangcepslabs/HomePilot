@@ -189,6 +189,20 @@ def _upsert(session, records: list[dict]) -> None:
     )
 
 
+def _changed_records(existing_rows: list[HostMetricAggregate], records: list[dict]) -> list[dict]:
+    existing = {row.bucket_start: row for row in existing_rows}
+    changed = []
+    for record in records:
+        row = existing.get(record["bucket_start"])
+        if row is None or any(
+            getattr(row, key) != value
+            for key, value in record.items()
+            if key not in {"host_id", "resolution", "bucket_start"}
+        ):
+            changed.append(record)
+    return changed
+
+
 def aggregate_host_metrics(session_factory, settings: Settings, now: datetime | None = None) -> int:
     """Roll up complete buckets. Re-running replaces the same bucket keys safely."""
     now = (now or utc_now()).astimezone(UTC)
@@ -204,9 +218,9 @@ def aggregate_host_metrics(session_factory, settings: Settings, now: datetime | 
             end = _floor(now, RESOLUTIONS["5m"])
             if start >= end:
                 continue
-            existing = set(
+            existing = list(
                 session.scalars(
-                    select(HostMetricAggregate.bucket_start).where(
+                    select(HostMetricAggregate).where(
                         HostMetricAggregate.host_id == host.id,
                         HostMetricAggregate.resolution == "5m",
                         HostMetricAggregate.bucket_start >= start,
@@ -258,13 +272,15 @@ def aggregate_host_metrics(session_factory, settings: Settings, now: datetime | 
             records = []
             bucket = start
             while bucket < end:
-                if bucket not in existing:
-                    records.append(
-                        _raw_record(host.id, bucket, buckets.get(bucket, []), expected, deltas)
-                    )
+                records.append(
+                    _raw_record(host.id, bucket, buckets.get(bucket, []), expected, deltas)
+                )
                 bucket += timedelta(seconds=RESOLUTIONS["5m"])
+            records = _changed_records(existing, records)
             _upsert(session, records)
             inserted += len(records)
+            if records:
+                session.expire_all()
 
             for child_resolution, parent_resolution in (("5m", "1h"), ("1h", "1d")):
                 child_seconds, parent_seconds = (
@@ -281,9 +297,9 @@ def aggregate_host_metrics(session_factory, settings: Settings, now: datetime | 
                 )
                 parent_end = _floor(now, parent_seconds)
                 parent_start = _floor(child_start, parent_seconds)
-                existing_parent = set(
+                existing_parent = list(
                     session.scalars(
-                        select(HostMetricAggregate.bucket_start).where(
+                        select(HostMetricAggregate).where(
                             HostMetricAggregate.host_id == host.id,
                             HostMetricAggregate.resolution == parent_resolution,
                             HostMetricAggregate.bucket_start >= parent_start,
@@ -312,17 +328,19 @@ def aggregate_host_metrics(session_factory, settings: Settings, now: datetime | 
                 records = []
                 bucket = parent_start
                 while bucket < parent_end:
-                    if bucket not in existing_parent:
-                        records.append(
-                            _child_record(
-                                host.id,
-                                parent_resolution,
-                                bucket,
-                                grouped.get(bucket, []),
-                                expected_parent,
-                            )
+                    records.append(
+                        _child_record(
+                            host.id,
+                            parent_resolution,
+                            bucket,
+                            grouped.get(bucket, []),
+                            expected_parent,
                         )
+                    )
                     bucket += timedelta(seconds=parent_seconds)
+                records = _changed_records(existing_parent, records)
                 _upsert(session, records)
                 inserted += len(records)
+                if records:
+                    session.expire_all()
     return inserted

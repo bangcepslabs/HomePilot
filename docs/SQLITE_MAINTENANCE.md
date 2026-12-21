@@ -1,7 +1,7 @@
-# SQLite 유지 관리
+﻿# SQLite 유지보수와 검증
 
-현재 연결은 `busy_timeout=30000`, foreign keys, WAL을 사용합니다. 조회 인덱스는 host/time, service/time, event/time 경로에 있습니다. 만료 삭제는 500행 batch로 처리합니다. 아직 집계 테이블/rollup 작업은 구현되지 않았습니다.
+현재 운영 데이터베이스는 SQLite WAL 모드를 사용한다. DB 파일과 `-wal` 파일을 따로 측정해야 하며 WAL 크기는 checkpoint 후 줄 수 있다. `PRAGMA page_count`, `freelist_count`, `page_size`, `wal_checkpoint(PASSIVE|TRUNCATE)`를 관측한다. 쓰기 경쟁은 busy timeout과 짧은 batch transaction으로 관리한다.
 
-DB main file과 `-wal` 파일을 따로 관측합니다. WAL checkpoint는 reader가 오래 열려 있지 않은 시간에만 passive/truncate 결과를 확인하고, 무조건적 전체 VACUUM을 예약하지 않습니다. `freelist_count`, `page_count`, 파일 크기, 쓰기 지연을 함께 기록해 페이지 재사용을 판단합니다. 대형 VACUUM은 충분한 디스크 공간과 API 조회 영향 평가 뒤 수동으로만 고려합니다.
+전체 `VACUUM`을 주기 실행하지 않는다. 삭제 공간은 SQLite freelist 재사용을 우선한다. `VACUUM`이 필요하다는 근거가 생기면 백업, 여유 공간, 잠금/다운타임을 확인하고 별도 maintenance window에서 검토한다.
 
-Phase 2-1에는 기존 SQLite schema와 migration을 변경하지 않았습니다. 따라서 기존 DB 호환성은 보존했으며 새 retention aggregate migration은 후속 작업입니다.
+단위 테스트와 90분 연속 soak는 다른 증거다. 현재 page/freelist/WAL 전후 실측, checkpoint 전후 비교 및 동시 읽기 부하는 완료되지 않았다. soak artifact에 logical row count, DB bytes, WAL bytes, page count, freelist count, checkpoint 전후 크기를 별도로 저장한다.
