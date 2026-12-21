@@ -33,3 +33,6 @@
 Docker Compose named volume은 전용 project volume으로 `/data`에 연결하고 DB는 `/data/homepilot.db`에 둡니다. 운영 컨테이너는 읽기 전용 root filesystem이고 다른 프로젝트의 볼륨을 공유하지 않습니다. 앱 시작 시 Alembic `upgrade head`를 적용합니다. 데이터 삭제/다운그레이드가 자동 수행되지는 않습니다. DB/볼륨 백업과 복구 시험은 Ubuntu 배포 전에 정해야 합니다.
 
 Phase 2 schema revision `c71e6d9a32b1`은 Phase 1 revision 다음에 추가됩니다. 기존 host/admin/metrics 행을 복사하거나 재생성하지 않고 새 서비스 테이블만 추가합니다. Health history는 기본 30일, event는 90일 보존하며 1시간마다 정리합니다. 서비스 observation은 서비스당 최근 500개만 남깁니다. 서비스 설정 최대 100개가 기본입니다. 실제 30개 대상의 15분 이상 부하/DB 증가 측정 결과는 Phase 2 보고서에 기록하며 이번 runtime은 HomePilot 전용 DB volume을 사용합니다.
+# Phase 2-1 retention and file maintenance
+
+Configured host raw metrics currently retain the established seven-day default; SQLite uses WAL and a 30-second busy timeout. Target retention horizons and gaps are documented in [DATA_RETENTION.md](DATA_RETENTION.md). Multi-resolution aggregate tables are not implemented in this phase-2-1 change, so do not interpret configured event/service history as satisfying the complete target policy. No migration was added; existing schema/data remains compatible. Measure the database main file and `-wal` independently.

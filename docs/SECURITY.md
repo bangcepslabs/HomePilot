@@ -45,3 +45,6 @@ Phase 1에는 관리자 초기 계정 생성과 암호 재설정을 위한 로�
 ## 개발 Compose 네트워크
 
 HomePilot은 자체 프로젝트 전용 bridge 네트워크를 사용하며 호스트 게시 주소는 `127.0.0.1:8093`으로 제한합니다. 현재 개발 PC에서 8093은 BlogPilot이 사용하고 있으므로 테스트 프로젝트에는 별도 localhost 포트를 사용합니다. Docker Desktop과 Docker Engine 29.5.3 조합에서 `internal: true` 네트워크에만 연결한 서비스의 포트 게시가 실제로 열리지 않는 동작을 확인해 이 설정을 사용하지 않습니다. 이 bridge는 기본적으로 outbound 연결을 차단하지 않습니다. Phase 2 HTTP 검사기는 명시된 host:port allowlist 외에는 연결하지 않으며 metadata 주소를 거부하고 DNS 결과 IP에 고정해 연결합니다. 실제 운영 egress 통제는 별도 firewall/네트워크 정책으로 강화해야 합니다.
+# Phase 2-1 Docker boundary
+
+HomePilot API has no Docker socket mount. The optional isolated collector is still a trusted high-privilege component: socket read-only mount flags do not make Docker API calls read-only. It has a fixed GET route set and projection allowlist, but a collector compromise can reach the full daemon API. Do not enable on a host containing operational containers until an isolated daemon or daemon-side authorization boundary is approved. Unsupported/unreachable collector responses remain UNAVAILABLE/NOT_CONFIGURED. Discovery is advisory and requires an explicit user registration step.

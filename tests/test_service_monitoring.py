@@ -305,3 +305,64 @@ def test_service_history_cleanup_respects_retention_and_caps_observations(tmp_pa
             assert session.scalar(select(HealthCheckHistory.id)) is None
             assert session.scalar(select(ServiceEvent.id)) is None
             assert session.scalar(select(ServiceObservation.id)) is not None
+
+
+def test_service_cleanup_preserves_latest_observation_and_batches_old_rows(tmp_path) -> None:
+    from homepilot.db.models import utc_now
+    from homepilot.services.engine import cleanup_service_history
+
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'retention-batch.db'}",
+        collection_mode="MOCK",
+        service_history_retention_days=7,
+        event_retention_days=365,
+    )
+    app = create_app(settings, initialize_schema=True)
+    now = utc_now()
+    with TestClient(app):
+        with app.state.session_factory.begin() as session:
+            session.add(
+                Service(
+                    id="retention-batch",
+                    name="Retention batch",
+                    service_type="CUSTOM",
+                    adapter_type="MOCK",
+                    host_id="local",
+                )
+            )
+            session.flush()
+            for offset in range(1002):
+                session.add(
+                    ServiceObservation(
+                        service_id="retention-batch",
+                        observed_at=now - timedelta(days=10, seconds=offset),
+                        execution_state="RUNNING",
+                        health_state="HEALTHY",
+                        task_state="IDLE",
+                        source="MOCK",
+                        quality="MOCK",
+                    )
+                )
+            session.add(
+                ServiceObservation(
+                    service_id="retention-batch",
+                    observed_at=now,
+                    execution_state="RUNNING",
+                    health_state="HEALTHY",
+                    task_state="IDLE",
+                    source="MOCK",
+                    quality="MOCK",
+                )
+            )
+        cleanup_service_history(app.state.session_factory, settings)
+        with app.state.session_factory() as session:
+            rows = list(
+                session.scalars(
+                    select(ServiceObservation).where(
+                        ServiceObservation.service_id == "retention-batch"
+                    )
+                )
+            )
+    assert len(rows) == 1
+    assert rows[0].observed_at == now

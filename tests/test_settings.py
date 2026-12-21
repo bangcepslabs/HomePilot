@@ -7,7 +7,7 @@ def test_default_server_binding_stays_localhost() -> None:
     settings = Settings(_env_file=None)
 
     assert settings.bind_host == "127.0.0.1"
-    assert settings.port == 8093
+    assert settings.port == 8094
 
 
 def test_non_loopback_binding_is_rejected() -> None:
@@ -18,3 +18,10 @@ def test_non_loopback_binding_is_rejected() -> None:
 def test_collection_mode_rejects_unknown_values() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, collection_mode="SILENT_HOST")
+
+
+def test_docker_collector_url_is_fixed_to_private_compose_service() -> None:
+    settings = Settings(_env_file=None, docker_collector_url="http://docker-collector:8765/")
+    assert settings.docker_collector_url == "http://docker-collector:8765"
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, docker_collector_url="http://127.0.0.1:2375")

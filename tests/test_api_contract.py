@@ -196,6 +196,24 @@ def test_retention_cleanup_deletes_only_expired_metric_rows(tmp_path) -> None:
     assert rows[0].measured_at > now - timedelta(days=7)
 
 
+def test_retention_preview_is_authenticated_and_does_not_delete(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'retention-preview.db'}",
+        history_retention_days=7,
+        collection_mode=CollectionMode.MOCK,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/retention/preview").status_code == 401
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/retention/preview")
+    assert response.status_code == 200
+    assert response.json()["deletes_data"] is False
+    assert response.json()["eligible_row_counts"]["raw_metrics"] == 0
+
+
 def test_collection_failure_reports_unknown_and_degraded_state(tmp_path, monkeypatch) -> None:
     settings = Settings(
         _env_file=None,

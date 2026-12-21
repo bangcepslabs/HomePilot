@@ -124,3 +124,6 @@ Create body:
 ```
 
 HTTP 검사 target은 관리자가 `HOMEPILOT_HEALTH_ALLOWED_TARGETS` JSON 배열에 정확히 허용한 host:port여야 합니다. 기본 배열은 비어 있습니다. query/userinfo/fragment, 허용되지 않은 주소, metadata 주소는 거부됩니다. Redirect는 따라가지 않습니다. API 예시 URL은 테스트 fixture이며 실 서비스 정보를 의미하지 않습니다. 응답에서 Docker Collector가 비구성 상태이면 `{ "source": "UNAVAILABLE", "quality": "NOT_CONFIGURED", "items": [] }`로 표시됩니다. 실측 컨테이너 데이터를 만들지 않습니다.
+# Phase 2-1 Docker discovery
+
+`GET /api/v1/docker/containers` remains behind administrator authentication. With collector unset or unreachable it returns `source: UNAVAILABLE`, `quality: NOT_CONFIGURED` and an empty candidate list. If an opt-in collector is reachable, it returns sanitized candidate records and source `DOCKER_COLLECTOR`. Listing a candidate never creates a service. Candidate projections omit env, arbitrary labels, mount/source paths, commands, health log contents, and raw inspect data. The collector profile is not enabled by the default Compose invocation.

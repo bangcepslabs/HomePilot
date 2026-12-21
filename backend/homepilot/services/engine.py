@@ -295,25 +295,43 @@ def detect_stale_services(session_factory) -> int:
 def cleanup_service_history(session_factory, settings: Settings) -> None:
     now = utc_now()
     with session_factory.begin() as session:
-        session.execute(
-            delete(HealthCheckHistory).where(
-                HealthCheckHistory.checked_at
-                < now - timedelta(days=settings.service_history_retention_days)
-            )
+        _delete_batched(
+            session,
+            HealthCheckHistory,
+            HealthCheckHistory.id,
+            HealthCheckHistory.checked_at
+            < now - timedelta(days=settings.service_history_retention_days),
         )
-        session.execute(
-            delete(ServiceEvent).where(
-                ServiceEvent.occurred_at < now - timedelta(days=settings.event_retention_days)
-            )
+        _delete_batched(
+            session,
+            ServiceEvent,
+            ServiceEvent.id,
+            ServiceEvent.occurred_at < now - timedelta(days=settings.event_retention_days),
         )
-        # Keep only the most recent 500 observations per service, sufficient for UI history.
+        cutoff = now - timedelta(days=settings.service_history_retention_days)
         services = session.scalars(select(Service.id))
         for service_id in services:
-            older = session.scalars(
-                select(ServiceObservation.id)
-                .where(ServiceObservation.service_id == service_id)
-                .order_by(ServiceObservation.observed_at.desc())
-                .offset(500)
-            ).all()
-            if older:
-                session.execute(delete(ServiceObservation).where(ServiceObservation.id.in_(older)))
+            while True:
+                latest_ids = select(ServiceObservation.id).where(
+                    ServiceObservation.service_id == service_id
+                ).order_by(ServiceObservation.observed_at.desc()).limit(1)
+                older_ids = select(ServiceObservation.id).where(
+                    ServiceObservation.service_id == service_id,
+                    ServiceObservation.observed_at < cutoff,
+                    ServiceObservation.id.not_in(latest_ids),
+                ).limit(500)
+                deleted = session.execute(
+                    delete(ServiceObservation).where(ServiceObservation.id.in_(older_ids))
+                ).rowcount
+                if not deleted:
+                    break
+
+
+def _delete_batched(session, model, primary_key, predicate, batch_size: int = 500) -> int:
+    total = 0
+    while True:
+        ids = select(primary_key).where(predicate).limit(batch_size)
+        deleted = session.execute(delete(model).where(primary_key.in_(ids))).rowcount or 0
+        total += deleted
+        if deleted < batch_size:
+            return total

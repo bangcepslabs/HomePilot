@@ -1,4 +1,7 @@
+import json
 from datetime import UTC, datetime, timedelta
+from urllib.error import URLError
+from urllib.request import urlopen
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
@@ -20,6 +23,7 @@ from homepilot.core.auth import get_session, require_admin
 from homepilot.core.config import Settings
 from homepilot.db.models import (
     HealthCheckHistory,
+    HostMetric,
     Service,
     ServiceEvent,
     ServiceObservation,
@@ -301,11 +305,11 @@ def service_history(
 
 @router.get("/docker/containers")
 def docker_containers(
+    request: Request,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
 ) -> dict:
-    # No Docker API/socket is configured; never discover or auto-register based on host access.
     candidates = list(
         session.scalars(
             select(Service)
@@ -315,6 +319,40 @@ def docker_containers(
             .limit(limit)
         )
     )
+    collector_url = request.app.state.settings.docker_collector_url
+    if collector_url:
+        try:
+            with urlopen(f"{collector_url.rstrip('/')}/v1/containers", timeout=8) as response:
+                payload = json.loads(response.read(2 * 1024 * 1024))
+            if payload.get("source") != "DOCKER_COLLECTOR" or not isinstance(
+                payload.get("items"), list
+            ):
+                raise ValueError("invalid collector projection")
+            items = payload["items"]
+            return {
+                "source": "DOCKER_COLLECTOR",
+                "quality": "OBSERVED",
+                "items": items[offset : offset + limit],
+                "registered_services": [
+                    _serialize(item, _latest(session, item.id)) for item in candidates
+                ],
+                "total": len(items),
+                "limit": limit,
+                "offset": offset,
+            }
+        except (URLError, TimeoutError, ValueError, json.JSONDecodeError):
+            return {
+                "source": "UNAVAILABLE",
+                "quality": "NOT_CONFIGURED",
+                "items": [],
+                "registered_services": [
+                    _serialize(item, _latest(session, item.id)) for item in candidates
+                ],
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+            }
+    # Discovery never registers a service without an administrator action.
     return {
         "source": "UNAVAILABLE",
         "quality": "NOT_CONFIGURED",
@@ -329,6 +367,49 @@ def docker_containers(
 @router.get("/docker/containers/{container_id}")
 def docker_container(container_id: str) -> dict:
     raise HTTPException(status_code=503, detail="Docker collector is not configured")
+
+
+@router.get("/retention/preview")
+def retention_preview(request: Request, session: Session = Depends(get_session)) -> dict:
+    """Estimate current raw/service/event rows eligible for the next cleanup run."""
+    now = utc_now()
+    settings = request.app.state.settings
+    cutoffs = {
+        "raw_metrics": now - timedelta(days=settings.history_retention_days),
+        "health_history": now - timedelta(days=settings.service_history_retention_days),
+        "events": now - timedelta(days=settings.event_retention_days),
+    }
+    eligible = {
+        "raw_metrics": session.scalar(
+            select(func.count()).select_from(HostMetric).where(
+                HostMetric.measured_at < cutoffs["raw_metrics"]
+            )
+        )
+        or 0,
+        "health_history": session.scalar(
+            select(func.count()).select_from(HealthCheckHistory).where(
+                HealthCheckHistory.checked_at < cutoffs["health_history"]
+            )
+        )
+        or 0,
+        "events": session.scalar(
+            select(func.count()).select_from(ServiceEvent).where(
+                ServiceEvent.occurred_at < cutoffs["events"]
+            )
+        )
+        or 0,
+    }
+    return {
+        "as_of": now,
+        "eligible_row_counts": eligible,
+        "total_eligible_rows": sum(eligible.values()),
+        "policies_days": {
+            "raw_metrics": settings.history_retention_days,
+            "health_history": settings.service_history_retention_days,
+            "events": settings.event_retention_days,
+        },
+        "deletes_data": False,
+    }
 
 
 @router.get("/events")

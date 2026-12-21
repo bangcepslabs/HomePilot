@@ -1,8 +1,8 @@
-name: homepilot-phase2
+name: homepilot-phase2-1
 
 services:
   app:
-    image: homepilot:phase2
+    image: homepilot:phase2-1
     build:
       context: .
       target: runtime
@@ -20,8 +20,9 @@ services:
       HOMEPILOT_HEALTH_ALLOWED_TARGETS: ${HOMEPILOT_HEALTH_ALLOWED_TARGETS:-[]}
       HOMEPILOT_HEALTH_MAX_CONCURRENCY: ${HOMEPILOT_HEALTH_MAX_CONCURRENCY:-10}
       HOMEPILOT_SERVICE_MAX_COUNT: ${HOMEPILOT_SERVICE_MAX_COUNT:-100}
-      HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS: ${HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS:-30}
-      HOMEPILOT_EVENT_RETENTION_DAYS: ${HOMEPILOT_EVENT_RETENTION_DAYS:-90}
+      HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS: ${HOMEPILOT_SERVICE_HISTORY_RETENTION_DAYS:-7}
+      HOMEPILOT_EVENT_RETENTION_DAYS: ${HOMEPILOT_EVENT_RETENTION_DAYS:-365}
+      HOMEPILOT_DOCKER_COLLECTOR_URL: ${HOMEPILOT_DOCKER_COLLECTOR_URL:-}
       HOMEPILOT_SESSION_COOKIE_SECURE: "false"
     ports:
       - "127.0.0.1:${HOMEPILOT_PORT:-8094}:8000"
@@ -29,6 +30,7 @@ services:
       - data:/data
     networks:
       - private
+      - observer
     restart: unless-stopped
     init: true
     read_only: true
@@ -56,8 +58,52 @@ services:
       start_period: 45s
       retries: 3
 
+  docker-collector:
+    image: homepilot:phase2-1
+    build:
+      context: .
+      target: runtime
+    profiles: [docker-collector]
+    command: ["python", "-m", "homepilot.services.docker_collector"]
+    environment:
+      DOCKER_SOCKET_PATH: /run/docker.sock
+    volumes:
+      - type: bind
+        source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
+        target: /run/docker.sock
+        read_only: true
+    networks:
+      - observer
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    user: "0:0"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.25
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=2).read()"
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
   tests:
-    image: homepilot-test:phase2
+    image: homepilot-test:phase2-1
     build:
       context: .
       target: test
@@ -67,10 +113,12 @@ services:
       HOMEPILOT_BIND_HOST: 127.0.0.1
       HOMEPILOT_COLLECTION_MODE: MOCK
       HOMEPILOT_SESSION_COOKIE_SECURE: "false"
+      TMPDIR: /run/test-tmp
     network_mode: none
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+      - /run/test-tmp:rw,exec,nosuid,size=64m
     cap_drop:
       - ALL
     security_opt:
@@ -81,6 +129,9 @@ services:
 networks:
   private:
     driver: bridge
+  observer:
+    driver: bridge
+    internal: true
 
 volumes:
   data: {}

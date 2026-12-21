@@ -4,7 +4,7 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 2에서 관리자 승인형 서비스 레지스트리, 제한된 HTTP health check, 이벤트/캐릭터 상태 기초와 Docker 관측 인터페이스를 구현합니다. Docker Socket 연동은 별도 Collector 보안 경계를 검증할 때까지 비활성화하고, 실제 BlogPilot/PublicHub 작업 상태 API도 확인 가능한 범위만 연결합니다. React 대시보드, 애니메이션, 서비스 제어 및 Ubuntu 운영 배포는 포함하지 않습니다.
+Phase 2-1에서는 Docker socket을 별도 opt-in Collector로 분리하고 sanitized discovery projection을 추가합니다. 이는 daemon 권한을 좁히는 완전한 sandbox가 아니며, 기본 실행에서는 Collector가 꺼져 있습니다. 운영 daemon에서 활성화하기 전 격리 daemon 테스트가 필요합니다. 실제 BlogPilot/PublicHub/Immich 작업 상태 Adapter, 집계 테이블, React 대시보드, 애니메이션, 서비스 제어 및 Ubuntu 운영 배포는 아직 포함하지 않습니다.
 
 ## 운영 원칙
 

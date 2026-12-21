@@ -59,3 +59,6 @@ Phase 2는 서비스 registry, bounded HTTP health scheduler, 상태 transition/
 - [React](https://react.dev/learn), [Vite](https://vite.dev/guide/), [PixiJS](https://pixijs.com/)
 - [Docker Compose](https://docs.docker.com/compose/), [Prometheus](https://prometheus.io/docs/introduction/overview/)
 - [Discord Webhook](https://discord.com/developers/docs/resources/webhook), [Telegram Bot API](https://core.telegram.org/bots/api)
+# Phase 2-1 update
+
+An opt-in Docker Collector is separated from the API container. It alone mounts the Docker socket and emits a fixed projection over an internal-only Compose network. The API never receives inspect payloads. Collector reads are disabled by default; see [DOCKER_AGENT.md](DOCKER_AGENT.md) for the residual daemon privilege and activation guard. No container control endpoint is implemented.

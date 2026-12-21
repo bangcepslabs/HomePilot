@@ -32,6 +32,7 @@ build/
 data/
 logs/
 *.log
+artifacts/verification/gitleaks-staged/
 
 # OS and editor
 .DS_Store

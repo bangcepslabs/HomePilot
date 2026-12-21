@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     environment: RuntimeEnvironment = RuntimeEnvironment.DEVELOPMENT
     bind_host: str = "127.0.0.1"
     containerized: bool = False
-    port: int = Field(default=8093, ge=1, le=65535)
+    port: int = Field(default=8094, ge=1, le=65535)
     database_url: str = "sqlite:////data/homepilot.db"
     collection_mode: CollectionMode = CollectionMode.LOCAL_PROCESS
     collection_interval_seconds: float = Field(default=5.0, gt=0, le=3600)
@@ -55,8 +55,9 @@ class Settings(BaseSettings):
     health_allowed_targets: list[str] = Field(default_factory=list)
     health_max_concurrency: int = Field(default=10, ge=1, le=50)
     service_max_count: int = Field(default=100, ge=1, le=1000)
-    service_history_retention_days: int = Field(default=30, ge=1, le=365)
-    event_retention_days: int = Field(default=90, ge=1, le=3650)
+    service_history_retention_days: int = Field(default=7, ge=1, le=365)
+    event_retention_days: int = Field(default=365, ge=1, le=3650)
+    docker_collector_url: str | None = None
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
@@ -78,6 +79,15 @@ class Settings(BaseSettings):
         if not value or len(value) > 128 or any(ord(ch) < 33 for ch in value):
             raise ValueError("host_id must be a non-empty printable identifier")
         return value
+
+    @field_validator("docker_collector_url")
+    @classmethod
+    def validate_docker_collector_url(cls, value: str | None) -> str | None:
+        if value in (None, ""):
+            return None
+        if value.rstrip("/") != "http://docker-collector:8765":
+            raise ValueError("Docker collector URL must use the private Compose service name")
+        return value.rstrip("/")
 
     @model_validator(mode="after")
     def validate_security_settings(self) -> Self:

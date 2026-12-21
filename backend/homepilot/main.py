@@ -84,14 +84,29 @@ async def _collect_loop(app: FastAPI) -> None:
 def _cleanup_expired(app: FastAPI) -> None:
     from datetime import timedelta
 
-    from sqlalchemy import delete
-
     from homepilot.db.models import AuthSession, HostMetric, utc_now
 
     cutoff = utc_now() - timedelta(days=app.state.settings.history_retention_days)
     with app.state.session_factory.begin() as session:
-        session.execute(delete(HostMetric).where(HostMetric.measured_at < cutoff))
-        session.execute(delete(AuthSession).where(AuthSession.expires_at < utc_now()))
+        _delete_batched(session, HostMetric, HostMetric.id, HostMetric.measured_at < cutoff)
+        _delete_batched(
+            session,
+            AuthSession,
+            AuthSession.token_hash,
+            AuthSession.expires_at < utc_now(),
+        )
+
+
+def _delete_batched(session, model, primary_key, predicate, batch_size: int = 500) -> int:
+    from sqlalchemy import delete, select
+
+    total = 0
+    while True:
+        ids = select(primary_key).where(predicate).limit(batch_size)
+        deleted = session.execute(delete(model).where(primary_key.in_(ids))).rowcount or 0
+        total += deleted
+        if deleted < batch_size:
+            return total
 
 
 def create_app(settings: Settings | None = None, *, initialize_schema: bool = False) -> FastAPI:
