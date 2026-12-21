@@ -174,6 +174,12 @@ Phase 3 진입 불가. Docker 통합의 stop/recovery 이후 경로, Trivy 두 �
 - workflow를 dependency/Gitleaks, 이미지 Trivy/SBOM, live Docker 통합의 독립 job으로 나눈다. 하나가 실패해도 다른 job의 결과 artifact는 확보되지만 job 자체는 실패로 남는다. Full Soak은 세 job 모두 성공해야 실행된다.
 - 이 수정 후 smoke, 보안 scans, SBOM 및 Full Soak은 새 commit push 후 검증할 항목이며, 이 문서 갱신 시점에는 실제 결과가 없다.
 
+### SHA 4d66f29 실제 격리 결과
+
+- Docker 통합 [run 50751607244](https://github.com/bangcepslabs/HomePilot/actions/runs/50751607244)의 `docker-integration` job은 성공했다. Docker daemon의 `all=1` 목록에서 중지된 컨테이너가 `STOPPED`/`NOT_RUNNING`으로 유지되고 runtime metric이 null임, 재시작 후 `RUNNING`/Health, 삭제 후 미발견, collector 중단/복구, stable API projection 및 민감정보 제거를 확인했다. 이는 GitHub-hosted 폐기 가능한 Docker daemon에서의 검증이며 운영 daemon 보안 승인은 아니다.
+- 같은 run의 `security-audit` job은 Gitleaks와 runtime/dev pip-audit 통과. `image-security`의 runtime 및 Collector Trivy OS/library High/Critical 검사는 모두 통과했다. CycloneDX 생성만 실패했고 원인은 Syft 1.58이 `docker-daemon:` source syntax를 지원하지 않아 image source를 해석하지 못한 것이다. 해당 job 실패는 유지되었고 Full Soak은 필수 `needs` 중 image-security 실패로 skip되었다.
+- 후속 수정은 image를 `docker save`로 tar에 저장하고 Syft의 `docker-archive:` source로 SBOM을 출력한다. 이 수정과 SBOM 결과는 아직 미검증이다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.

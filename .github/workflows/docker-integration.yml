@@ -92,9 +92,11 @@ jobs:
             '$2 == asset { print $1 "  " file; found=1 } END { if (!found) exit 1 }' \
             "$RUNNER_TEMP/$checksum_asset" | sha256sum --check --status
           tar -xzf "$RUNNER_TEMP/syft.tar.gz" -C "$RUNNER_TEMP" syft
-          "$RUNNER_TEMP/syft" docker-daemon:homepilot:ci \
+          docker save homepilot:ci -o "$RUNNER_TEMP/runtime-image.tar"
+          docker save homepilot-collector:ci -o "$RUNNER_TEMP/collector-image.tar"
+          "$RUNNER_TEMP/syft" "docker-archive:$RUNNER_TEMP/runtime-image.tar" \
             -o cyclonedx-json=artifacts/runtime.cdx.json
-          "$RUNNER_TEMP/syft" docker-daemon:homepilot-collector:ci \
+          "$RUNNER_TEMP/syft" "docker-archive:$RUNNER_TEMP/collector-image.tar" \
             -o cyclonedx-json=artifacts/collector.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
