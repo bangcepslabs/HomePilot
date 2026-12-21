@@ -60,9 +60,24 @@ def safe_projection(summary: dict) -> dict:
     source = dict(inspect)
     source["Names"] = [inspect.get("Name", "")]
     item = parse_docker_container(source)
-    stats = parse_docker_stats(
-        docker_get(f"/containers/{quote(container_id, safe='')}/stats?stream=false")
-    )
+    if item["execution_state"] == "RUNNING":
+        stats = parse_docker_stats(
+            docker_get(f"/containers/{quote(container_id, safe='')}/stats?stream=false")
+        )
+        item["metrics_state"] = "OBSERVED"
+    else:
+        stats = {
+            "cpu_percent": None,
+            "memory_usage_bytes": None,
+            "memory_limit_bytes": None,
+            "network_rx_bytes": None,
+            "network_tx_bytes": None,
+            "block_read_bytes": None,
+            "block_write_bytes": None,
+        }
+        item["metrics_state"] = "NOT_RUNNING"
+        item["quality"] = "PARTIAL"
+        item["quality_reason"] = "container is not running; runtime metrics are unavailable"
     # Never forward arbitrary labels, environment, mounts, command, paths, ports,
     # health log text, image IDs or the original inspect/list structures.
     item.update(stats)
@@ -91,7 +106,7 @@ def _safe_text(value) -> str | None:
 
 
 def get_projection() -> list[dict]:
-    containers = docker_get("/containers/json?all=0&limit=200")
+    containers = docker_get("/containers/json?all=1&limit=200")
     if not isinstance(containers, list) or len(containers) > MAX_CONTAINERS:
         raise RuntimeError("docker_response_limit")
     result = []

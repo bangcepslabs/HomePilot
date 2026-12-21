@@ -12,7 +12,7 @@
 
 ## 현재 경계
 
-현재 `docker-collector`는 Compose `docker-collector` profile에서만 시작하며 기본 Compose 실행에서는 비활성이다. API 컨테이너에는 socket이 없다. Collector HTTP 표면은 bearer token을 요구하며 `/v1/containers` 하나의 정확한 경로만 GET 처리한다. 비허용 path는 404, control methods는 405, daemon 오류는 세부 예외 없이 503으로 응답한다. Docker 요청은 코드에 고정된 `GET /containers/json`, `GET /containers/{id}/json`, `GET /containers/{id}/stats?stream=false`뿐이며 원본 inspect·임의 labels·environment·mounts를 반환하지 않는다. 요청 수와 idle socket 시간을 제한한다.
+현재 `docker-collector`는 Compose `docker-collector` profile에서만 시작하며 기본 Compose 실행에서는 비활성이다. API 컨테이너에는 socket이 없다. Collector HTTP 표면은 bearer token을 요구하며 `/v1/containers` 하나의 정확한 경로만 GET 처리한다. 비허용 path는 404, control methods는 405, daemon 오류는 세부 예외 없이 503으로 응답한다. Docker 요청은 코드에 고정된 `GET /containers/json?all=1&limit=200`, `GET /containers/{id}/json`, 실행 중 컨테이너에 대한 `GET /containers/{id}/stats?stream=false`뿐이며 원본 inspect·임의 labels·environment·mounts를 반환하지 않는다. 중지된 컨테이너는 `STOPPED` projection으로 유지하고 runtime stats에는 null 및 `metrics_state=NOT_RUNNING`을 준다. 컨테이너 삭제는 다음 수집 응답에서 후보 목록에서 빠진다. 요청 수와 idle socket 시간을 제한한다.
 
 이것은 **프로세스 코드의 allowlist**이며 daemon 권한 경계가 아니다. Collector 침해 시 socket 접근으로 Docker daemon 권한을 행사할 수 있다. socket의 read-only mount는 이 권한을 제한하지 않는다. 따라서 profile은 운영에서 활성화하지 않는다. 이 리스크를 제거하려면 daemon Authorization Plugin을 통해 허용 GET 경로와 주체를 강제하거나, Docker socket을 갖지 않는 권한 중계가 가능한 신뢰 경계를 별도로 검증해야 한다. 단순히 socket을 다른 컨테이너로 옮긴 뒤 “최소 권한”이라 부르지 않는다.
 

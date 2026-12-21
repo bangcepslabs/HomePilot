@@ -11,6 +11,7 @@ from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
 from homepilot.db.models import Admin, HealthCheckHistory, Service, ServiceEvent, ServiceObservation
 from homepilot.main import create_app
+from homepilot.services import docker_collector
 from homepilot.services.adapters import (
     AdapterObservation,
     parse_docker_container,
@@ -52,6 +53,37 @@ def test_docker_projection_omits_sensitive_inspect_fields_and_unknown_health() -
     assert data["health_state"] == "UNKNOWN"
     assert data["restart_count"] == 2
     assert "Env" not in data and "TOKEN=secret" not in json.dumps(data, default=str)
+
+
+def test_stopped_docker_projection_preserves_state_without_requesting_stats(monkeypatch) -> None:
+    container_id = "a" * 64
+    calls: list[str] = []
+
+    def fake_docker_get(path: str) -> dict:
+        calls.append(path)
+        assert path == f"/containers/{container_id}/json"
+        return {
+            "Id": container_id,
+            "Name": "/stopped-test",
+            "Created": "2026-12-21T00:00:00Z",
+            "State": {
+                "Status": "exited",
+                "StartedAt": "2026-12-21T00:00:00Z",
+                "FinishedAt": "2026-12-21T00:01:00Z",
+            },
+            "Config": {"Image": "alpine:test", "Labels": {}},
+            "HostConfig": {"Memory": 0},
+            "RestartCount": 0,
+        }
+
+    monkeypatch.setattr(docker_collector, "docker_get", fake_docker_get)
+    projection = docker_collector.safe_projection({"Id": container_id})
+
+    assert projection["execution_state"] == "STOPPED"
+    assert projection["metrics_state"] == "NOT_RUNNING"
+    assert projection["cpu_percent"] is None
+    assert projection["memory_usage_bytes"] is None
+    assert calls == [f"/containers/{container_id}/json"]
 
 
 def test_docker_cpu_and_usage_metrics_are_calculated_from_deltas() -> None:

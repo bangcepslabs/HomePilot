@@ -254,12 +254,42 @@ def main() -> None:
                 evidence["checks"]["restart_count_matches_daemon"] = daemon_restart_count
 
                 docker("stop", name)
-                wait_for(lambda: projection_by_name(name) is None)
-                unavailable = client.get("/api/v1/docker/containers").json()
-                assert unavailable["total"] == 0
+                stopped = wait_for(
+                    lambda: next(
+                        (
+                            item
+                            for item in get_projection()
+                            if item.get("container_name") == name
+                            and item.get("execution_state") == "STOPPED"
+                        ),
+                        None,
+                    )
+                )
+                assert stopped["metrics_state"] == "NOT_RUNNING"
+                assert stopped["cpu_percent"] is None
+                stopped_api = client.get("/api/v1/docker/containers").json()
+                stopped_observed = next(
+                    item
+                    for item in stopped_api["items"]
+                    if item["container_name"] == name
+                )
+                assert stopped_observed["execution_state"] == "STOPPED"
+                assert stopped_observed["metrics_state"] == "NOT_RUNNING"
+                evidence["checks"]["stopped_state_projection"] = True
                 docker("start", name)
-                recovered = wait_for(lambda: projection_by_name(name))
-                assert recovered["execution_state"] == "RUNNING"
+                recovered = wait_for(
+                    lambda: next(
+                        (
+                            item
+                            for item in get_projection()
+                            if item.get("container_name") == name
+                            and item.get("execution_state") == "RUNNING"
+                            and item.get("health_state") == "HEALTHY"
+                        ),
+                        None,
+                    )
+                )
+                assert recovered["metrics_state"] == "OBSERVED"
                 evidence["checks"]["container_failure_recovery"] = True
 
                 process.terminate()
@@ -277,6 +307,10 @@ def main() -> None:
                 evidence["checks"]["collector_failure_recovery"] = True
 
                 docker("rm", "--force", name)
+                wait_for(lambda: projection_by_name(name) is None)
+                removed = client.get("/api/v1/docker/containers").json()
+                assert all(item["container_name"] != name for item in removed["items"])
+                evidence["checks"]["removed_container_absent"] = True
                 docker(
                     "run",
                     "--detach",

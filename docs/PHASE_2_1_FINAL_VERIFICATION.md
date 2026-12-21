@@ -150,6 +150,30 @@ Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따�
 - on-failure policy에서 restart count 증가를 기다리는 검증은 Docker daemon/정책 동작상 30초 안에 만족하지 않았다. 마지막 허용 test-only 수정은 container를 수동 restart한 뒤 새 `StartedAt`과 RUNNING을 기다리고, collector restart count를 실제 Docker inspect count와 정확히 대조한다. count 값 자체는 daemon이 보고한 값(수동 restart는 0일 수 있음)으로 검증한다.
 - stable projection 및 metric format 검증, 민감정보 projection 검사는 유지한다. 새 CI 결과 전까지 integration/Trivy/SBOM/Full Soak은 미완료다.
 
+### SHA 3df1fab 최종 허용 후속 검증
+
+- 기본 CI [run 50748332040](https://github.com/bangcepslabs/HomePilot/actions/runs/50748332040)은 성공했다. Docker integration/security [run 50748332209](https://github.com/bangcepslabs/HomePilot/actions/runs/50748332209)은 pytest, Ruff, runtime/dev pip-audit, Gitleaks, Compose 및 runtime/Collector build를 통과했다.
+- smoke는 Health 준비, collector/API stable projection 일치, 동적 metric 형식/범위, 민감정보 제거, 재시작 후 새 StartedAt 및 Docker inspect와 Collector restart count 일치까지 통과했다. 이후 stopped container가 Collector 목록에서 사라지는 조건에서 30초 timeout이 발생했다 (`scripts/ci_docker_integration.py` line 257). 제한된 failure JSON과 run log에 `TimeoutError`가 남았다.
+- 이 run의 Trivy runtime/Collector와 CycloneDX SBOM은 통합 실패로 skip되었고 Full Soak도 dependency 조건으로 skip되었다. 90분 soak은 실행되지 않았다. 따라서 성능, 수집 누락/중복, DB/WAL 및 재시작 후 영속 데이터 결과는 확보되지 않았다.
+- SHA 3df1fab은 현재 local/remote 일치 상태다. 기본 CI의 실행 시간은 약 1분 24초, Docker workflow는 약 2분 12초였다. 표준 Linux 분당 USD 0.006 및 job별 분 올림으로 이 run의 compute 예상액은 약 USD 0.030이다. Full Soak 비용은 발생하지 않았다. 누적 초과 사용량 청구는 계정 billing 정보 제한으로 확인할 수 없다.
+- 사용자가 승인한 최대 3개 후속 검증 수정 커밋을 모두 사용했다. stopped-container 조건을 추가 수정하기 전까지 Phase 2-1을 완료로 판정할 수 없다. 이 최종 실행 결과를 반영한 보고서 문구는 현재 로컬에서만 갱신되어 있고, 새 push/commit은 이 승인 범위에 포함되지 않는다.
+
+Phase 3 진입 불가. Docker 통합의 stop/recovery 이후 경로, Trivy 두 이미지, CycloneDX SBOM 및 Full Soak 결과가 미완료다.
+
+## 재개 작업 (기준 3df1fab, 2026-12-21)
+
+### run 50748332209 근본 원인
+
+- 실패 로그는 `scripts/ci_docker_integration.py`의 stop 뒤 collector 목록에서 컨테이너가 없어지기를 기다리는 `wait_for`에서 timeout됐다. 실패 Artifact의 앞선 checks에는 Health가 `HEALTHY`, execution이 `RUNNING`, API projection 및 restart-count 비교 성공이 남아 있다. 따라서 실제 오류는 stop 이후 상태 의미를 잘못 기대한 것이다.
+- Collector는 매 요청마다 Docker Engine `/containers/json?all=0&limit=200`을 직접 호출했다. `all=0`은 실행 중 컨테이너만 조회하므로 stop된 기존 컨테이너가 projection에서 사라진다. 구현에 collector cache 또는 refresh 주기는 없다. API route도 이 응답을 그대로 반환하며 cache하지 않는다.
+- API contract는 `items`를 현재 컨테이너 discovery 후보로 설명할 뿐 stopped record 여부는 명시하지 않았다. 실행 상태 parser에는 `STOPPED`가 정의되어 있고, 일반적인 관제 화면 목적상 중지된 기존 컨테이너도 `STOPPED`로 보여 주는 것이 데이터 모델과 일치한다. 삭제된 컨테이너는 목록에서 없어야 한다.
+
+### 수정 방향 및 검증 단계
+
+- Docker 목록을 `all=1`로 조회하고, stopped 컨테이너는 inspect의 `STOPPED` 상태를 유지한다. 중지 상태에서 runtime stats endpoint를 호출하지 않고 metric은 null, `metrics_state=NOT_RUNNING`으로 명시한다. 삭제 후에는 후보 목록/API에서 사라지는지 별도로 확인한다. collector/API cache 동작은 없다.
+- workflow를 dependency/Gitleaks, 이미지 Trivy/SBOM, live Docker 통합의 독립 job으로 나눈다. 하나가 실패해도 다른 job의 결과 artifact는 확보되지만 job 자체는 실패로 남는다. Full Soak은 세 job 모두 성공해야 실행된다.
+- 이 수정 후 smoke, 보안 scans, SBOM 및 Full Soak은 새 commit push 후 검증할 항목이며, 이 문서 갱신 시점에는 실제 결과가 없다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.

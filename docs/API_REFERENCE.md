@@ -127,3 +127,5 @@ HTTP 검사 target은 관리자가 `HOMEPILOT_HEALTH_ALLOWED_TARGETS` JSON 배�
 # Phase 2-1 Docker discovery
 
 `GET /api/v1/docker/containers` remains behind administrator authentication. With collector unset or unreachable it returns `source: UNAVAILABLE`, `quality: NOT_CONFIGURED` and an empty candidate list. If an opt-in collector is reachable, it returns sanitized candidate records and source `DOCKER_COLLECTOR`. Listing a candidate never creates a service. Candidate projections omit env, arbitrary labels, mount/source paths, commands, health log contents, and raw inspect data. The collector profile is not enabled by the default Compose invocation.
+
+When the opt-in Collector is connected, Docker listing uses Engine `all=1`: a stopped but existing container remains a candidate with `execution_state: STOPPED`. Runtime metrics are `null` with `metrics_state: NOT_RUNNING`; no stats request is made for a stopped container. After removal it is absent from the candidate list. Collector unavailable remains `UNAVAILABLE` / `NOT_CONFIGURED`.

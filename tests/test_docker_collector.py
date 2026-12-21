@@ -9,7 +9,7 @@ def test_projection_drops_environment_mounts_and_unapproved_labels(monkeypatch):
 
     def fake_get(path):
         calls.append(path)
-        if path == "/containers/json?all=0&limit=200":
+        if path == "/containers/json?all=1&limit=200":
             return [{"Id": "a" * 64}]
         if path.endswith("/json"):
             return {
@@ -47,7 +47,7 @@ def test_projection_drops_environment_mounts_and_unapproved_labels(monkeypatch):
     assert "private.token" not in serialized
     assert "/private" not in serialized
     assert "Binds" not in serialized
-    assert calls[0] == "/containers/json?all=0&limit=200"
+    assert calls[0] == "/containers/json?all=1&limit=200"
     assert all(call.startswith("/containers/") for call in calls)
 
 
