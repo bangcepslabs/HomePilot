@@ -120,6 +120,16 @@ Phase 3 진입: 불가. 최신 수정 SHA의 CI 전체 성공, High/Critical 0�
 
 Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따른 Trivy/SBOM 및 승인된 full soak 결과를 확인해야 한다.
 
+### SHA 5c5935c CI 확인
+
+- 승인 SHA `5c5935c9bbaafb2374b076997d7a28ed5ce6d995`를 push한 후 원격 SHA와 일치했다. 기본 CI [run 50742596436](https://github.com/bangcepslabs/HomePilot/actions/runs/50742596436)은 성공했다. pytest, Ruff, runtime/dev pip-audit, Compose, runtime 빌드, runtime Trivy 단계가 통과했다.
+- Docker integration/security [run 50742596456](https://github.com/bangcepslabs/HomePilot/actions/runs/50742596456)에서도 pip-audit, Gitleaks, Compose 및 runtime/Collector 이미지 빌드가 통과했다. Health 대기 로직은 실제 Docker daemon에서 `RUNNING` 및 `HEALTHY` projection을 얻었다. 기본 대기 timeout은 `wait_for`의 30초다.
+- 이 run은 민감정보 검사 assertion의 `json.dumps(projection)`가 Docker projection의 `datetime` 필드를 처리하지 못해 `TypeError`로 실패했다. Docker 통합 artifact `docker-integration-evidence`에는 `result: failed`와 제한된 `running_health_projection` (`RUNNING`, `HEALTHY`)가 저장됐다. Full container/API/restart/failure recovery assertions는 완료되지 않았다.
+- 이 때문에 같은 workflow의 Trivy runtime/Collector 단계와 CycloneDX SBOM 생성은 skip되었다. Full soak job도 `needs: docker-integration`으로 skip되어 시작되지 않았다. 5개/10개/30개 구성, 90분 측정 및 데이터 보존 결과는 없다.
+- workflow의 현행 Health 대기 timeout은 30초, 전체 Docker integration job timeout은 30분, full soak timeout은 120분이다. 단발 trigger marker는 이 SHA에 한 번 포함되어 있었지만 job은 skip 상태였으며 반복 실행은 없었다.
+- 각 표준 Linux runner job은 실제 약 1분 14초와 1분 8초 실행했다. GitHub의 분 단위 올림과 USD 0.006/min 요율을 적용하면 포함 사용량을 초과하는 경우 두 job compute 합계는 최대 약 USD 0.024다. Full soak은 실행되지 않아 비용은 USD 0이다. 포함 사용량 및 실 청구액은 계정 billing 권한으로 확인되지 않았다.
+- 다음 로컬 수정은 projection 민감정보 assertion의 JSON 직렬화에 `default=str`를 적용한다. 민감정보 문자열 검사 기준은 그대로 유지한다. 이 수정은 아직 push되지 않았으며 다음 workflow에서 실패를 JSON의 `result: failed`로 저장하는 기존 동작도 유지된다.
+
 ### 추가 검증 결과 정정
 
 후속 로컬 검사 완료: pytest 41 passed, Ruff 0.17.7 통과, Python compileall 통과, `docker compose config --quiet` 및 모든 profile config 통과, runtime image build 통과, `git diff --check` 통과. 이를 앞의 “실행 여부는 최종 확인 후 반영” 기록보다 우선한다.

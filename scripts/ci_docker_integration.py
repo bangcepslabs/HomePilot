@@ -161,7 +161,7 @@ def main() -> None:
             "restart_count",
         ):
             assert key in projection, f"missing collector projection field: {key}"
-        assert "must-not-appear" not in json.dumps(projection)
+        assert "must-not-appear" not in json.dumps(projection, default=str)
         logical_id = projection["logical_service_id"]
         first_id = projection["container_id"]
 
