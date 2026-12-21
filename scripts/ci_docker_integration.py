@@ -88,7 +88,12 @@ def main() -> None:
     port = 19000 + int(suffix[:3], 16) % 1000
     process = None
     app = None
-    evidence = {"schema": 1, "observed_at": datetime.now(UTC).isoformat(), "checks": {}}
+    evidence = {
+        "schema": 1,
+        "observed_at": datetime.now(UTC).isoformat(),
+        "result": "failed",
+        "checks": {},
+    }
     try:
         docker(
             "run",
@@ -116,7 +121,17 @@ def main() -> None:
             "-c",
             "touch /tmp/healthy; while :; do sleep 1; done",
         )
-        projection = wait_for(lambda: projection_by_name(name))
+        projection = wait_for(
+            lambda: next(
+                (
+                    item
+                    for item in get_projection()
+                    if item.get("container_name") == name
+                    and item.get("health_state") == "HEALTHY"
+                ),
+                None,
+            )
+        )
         evidence["checks"]["running_health_projection"] = {
             "execution_state": projection["execution_state"],
             "health_state": projection["health_state"],
@@ -237,6 +252,7 @@ def main() -> None:
                 assert recreated["container_id"] != first_id
                 evidence["checks"]["recreate_identity"] = True
         evidence["checks"]["result"] = "passed"
+        evidence["result"] = "passed"
     finally:
         if process is not None and process.poll() is None:
             process.terminate()
@@ -244,13 +260,12 @@ def main() -> None:
         if app is not None:
             app.state.engine.dispose()
         subprocess.run(["docker", "rm", "--force", name], capture_output=True, timeout=15)
-
-    output_path = Path(
-        os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/docker-integration.json")
-    )
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-    print(json.dumps(evidence, indent=2))
+        output_path = Path(
+            os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/docker-integration.json")
+        )
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
+        print(json.dumps(evidence, indent=2))
 
 
 if __name__ == "__main__":

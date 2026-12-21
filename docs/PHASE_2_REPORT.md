@@ -46,7 +46,7 @@ Alembic revision `c71e6d9a32b1`은 기존 테이블을 변경하지 않고 다�
 - Trivy `0.77.0`, OS 및 Python 패키지 전체, severity `HIGH,CRITICAL`, ignore/예외 없이 final runtime image를 검사했습니다. 결과: OS 0건, Python 0건, High 0건, Critical 0건. exit code 1 기준 검사가 성공했습니다.
 - Trivy DB `UpdatedAt=2026-12-17T19:10:02Z`, download 시각 `2026-12-18T01:17:46Z`; 검사는 `2026-12-18T01:18Z`에 실행했습니다. OS는 Alpine 3.25.1입니다. Trivy가 자체 EOL 목록 경고를 출력했으나 취약점 제외나 ignore 조건으로 사용하지 않았습니다. [Alpine 공식 릴리스 일정](https://www.alpinelinux.org/releases/)의 3.25 지원 종료 예정일은 2028-11-01이며, 고정한 Python 태그는 [Docker Official Image 목록](https://hub.docker.com/_/python/tags?name=3.13.18-alpine3.25)에 확인됩니다.
 - Docker engine 기준 runtime image 크기는 34,858,640 bytes (33.2 MiB), UID/GID `10001:10001`입니다.
-- CycloneDX SBOM을 생성했습니다. runtime image ID `sha256:b8cd60a7075b16f7a7d0220a4ec37be9ca698ac9f85f540435ad4fac639f544e`, 56개 구성요소입니다. 원본은 `artifacts/sbom/homepilot-phase2-runtime.cdx.json`, Trivy 전체 JSON은 `artifacts/verification/homepilot-phase2-trivy.json`입니다.
+- CycloneDX SBOM을 생성했습니다. runtime image ID `sha256:b8cd60a7075b16f7a7d0220a4ec37be9ca698ac9f85f540435ad4fac639f544e`, 56개 구성요소입니다. SBOM 원본은 `artifacts/sbom/homepilot-phase2-runtime.cdx.json`입니다. Trivy 전체 JSON은 Gitleaks 오탐이던 공개 Python 서명 fingerprint 필드만 placeholder로 치환되어 `artifacts/verification/homepilot-phase2-trivy.gitleaks-sanitized.json`에 보관합니다. Git의 이전 Phase 2 원본은 그대로 남아 있습니다.
 - `pip-audit`는 runtime 및 dev lock 각각 `No known vulnerabilities found`였습니다.
 - 앱은 UID/GID `10001:10001`, read-only root filesystem, capability 전체 제거, no-new-privileges, 512 MiB 메모리 제한, 독립 네트워크/볼륨으로 실행했습니다. 공개 주소 또는 Docker socket을 연결하지 않았습니다.
 - 관리자 인증/CSRF, URL allowlist, DNS pinning/metadata 차단, redirect 미추적, 상태 threshold/event 중복 억제 테스트가 포함됩니다.

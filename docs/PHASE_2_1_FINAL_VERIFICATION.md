@@ -85,7 +85,8 @@ CI workflow는 `feature/phase-2-1-docker-integration` push 및 PR 이벤트를 �
 - 승인 커밋 `5e9b509d94d99ec73f1439a298ad6d5301e671a6`를 `feature/phase-2-1-docker-integration`에 push했고, 확인 시 로컬/원격 SHA가 일치했다. `main` 및 이전 Phase 브랜치는 변경하지 않았다.
 - 기본 CI [run 50728792618](https://github.com/bangcepslabs/HomePilot/actions/runs/50728792618)은 같은 SHA에서 성공했다. pytest, Ruff, runtime/dev pip-audit, Compose 설정, runtime 이미지 빌드 및 runtime Trivy 단계가 성공했다.
 - Docker integration/security [run 50728792641](https://github.com/bangcepslabs/HomePilot/actions/runs/50728792641)은 Gitleaks 단계에서 실패했다. pytest, Ruff 및 runtime/dev pip-audit는 성공했지만 그 뒤의 live Docker 통합, Trivy 두 이미지, SBOM 단계는 실행되지 않았다.
-- Gitleaks의 두 탐지는 추적된 Trivy 증거 JSON에 포함된 공식 Python 이미지의 공개 `GPG_KEY` 빌드 fingerprint 메타데이터였다. 비밀이 아니며 인증 용도로 쓰이지 않는다. Gitleaks 예외 없이 해당 두 증거 파일의 이 메타데이터 값만 명시적 placeholder로 치환한다. 취약점 결과는 수정하지 않는다. 수정된 파일로 Gitleaks를 다시 검사한다.
+- Gitleaks의 두 탐지는 추적된 Trivy 증거 JSON에 포함된 공식 Python 이미지의 공개 `GPG_KEY` 빌드 fingerprint 메타데이터였다. Docker Library Python upstream Dockerfile template은 Python 3.13 이미지에서 이 값을 Python release signature 검증용 환경변수로 사용함을 보여 준다 ([공식 Docker Library Python template](https://github.com/docker-library/python/blob/master/Dockerfile-linux.template)). 이 값은 공개 서명 검증 key fingerprint이며 서비스 인증정보가 아니다.
+- 이전 경로 `artifacts/verification/homepilot-phase2-trivy.json`와 `artifacts/verification/phase2-1-runtime-trivy.json`는 Git SHA `5e9b509`에서 원본 그대로 확인할 수 있다. 현재 경로는 각각 `homepilot-phase2-trivy.gitleaks-sanitized.json`, `phase2-1-runtime-trivy.gitleaks-sanitized.json`으로 이름을 바꾸어 구분했다. 두 공개 fingerprint 문자열만 placeholder로 바꾸었다. 원본/치환본의 JSON을 비교해 이 필드를 정규화했을 때 전체 JSON이 동일함을 확인했으며 이미지 식별 정보와 vulnerability 결과는 바뀌지 않았다. 이 두 입력 파일에서 각각 두 문자열을 치환했다. 검사 예외를 추가하지 않았다.
 
 ### 격리 통합 및 soak 실행 경로
 
@@ -96,7 +97,7 @@ CI workflow는 `feature/phase-2-1-docker-integration` push 및 PR 이벤트를 �
 
 ### 최종 상태
 
-완료: 승인 커밋 push와 SHA 일치, 기본 CI 성공, Docker workflow 실패 원인 확인, 검사 예외 없는 오탐 데이터 정리 및 단발성 soak 실행 경로 구성.
+완료: 승인 커밋 push와 SHA 일치, 기본 CI 성공, Gitleaks 오탐의 공식 출처 확인, Trivy JSON 원본/치환본 비교, 단발성 soak 조건 구성.
 
 미완료: 후속 수정의 push 및 해당 SHA의 전체 GitHub Actions, 격리 daemon 실측 통합 테스트, runtime/collector Trivy와 SBOM, 승인된 full soak, 성능 및 SQLite 실측, 집계/보관 전체 회귀 증거. 이 보고 갱신 시점에는 이 결과를 성공으로 표시하지 않는다.
 
@@ -106,7 +107,18 @@ CI workflow는 `feature/phase-2-1-docker-integration` push 및 PR 이벤트를 �
 
 Phase 3 진입: 불가. 최신 수정 SHA의 CI 전체 성공, High/Critical 0건, 격리 통합 및 승인된 90분 soak 증거를 확인한 뒤 별도 검토가 필요하다.
 
-로컬 후속 수정 확인 (아직 commit/push 전): 수정된 tracked snapshot에서 Gitleaks 8.30.1은 `no leaks found`를 반환했다. 전체 workspace 스캔은 기존 ignored 임시 인증정보/검증 scratch 파일 때문에 2건을 탐지했으며, 이 파일들은 읽거나 출력·재사용·삭제하지 않았다. runtime/test 이미지 빌드, test 이미지 내 pytest(41 passed), Ruff 및 runtime/dev pip-audit가 통과했다. Python 3.11 환경에서 직접 실행한 pytest/Ruff/pip-audit 결과는 의존성이 설치되지 않아 유효 검증이 아니며, Docker test 이미지의 Python 3.13 검증 결과를 사용한다. compileall 및 모든 Compose profile 구성 확인도 통과했다. 기존 서비스에 연결하지 않는 이미지 build만 실행했으며 container daemon 통합은 Windows에서 실행하지 않았다. Trivy와 SBOM은 CI가 아직 실행하지 않았다.
+로컬 후속 수정 확인 (커밋 `9414e501241ce70c3f990abc304ab3c86f74b266`, push 전): 수정된 tracked snapshot에서 Gitleaks 8.30.1은 `no leaks found`를 반환했다. 전체 workspace 스캔은 기존 ignored 임시 인증정보/검증 scratch 파일 때문에 2건을 탐지했으며, 이 파일들은 읽거나 출력·재사용·삭제하지 않았다. runtime/test 이미지 빌드, test 이미지 내 pytest(41 passed), Ruff 및 runtime/dev pip-audit가 통과했다. Python 3.11 환경에서 직접 실행한 pytest/Ruff/pip-audit 결과는 의존성이 설치되지 않아 유효 검증이 아니며, Docker test 이미지의 Python 3.13 검증 결과를 사용한다. compileall 및 모든 Compose profile 구성 확인도 통과했다. 기존 서비스에 연결하지 않는 이미지 build만 실행했으며 container daemon 통합은 Windows에서 실행하지 않았다. Trivy와 SBOM은 CI가 아직 실행하지 않았다.
+
+### SHA 88f450a CI 확인
+
+- `88f450a9f87bb72fb3999e1bc59dab5147d5d570`을 push한 후 로컬 및 원격 branch SHA가 일치했다.
+- 기본 CI [run 50740987473](https://github.com/bangcepslabs/HomePilot/actions/runs/50740987473)은 성공했다. pytest, Ruff, runtime/dev pip-audit, Compose 검사, runtime 빌드 및 Trivy High/Critical 정책 단계가 모두 성공했다.
+- Docker integration/security [run 50740987637](https://github.com/bangcepslabs/HomePilot/actions/runs/50740987637)은 Gitleaks 통과 후 격리 runner의 Docker 통합 검사에서 실패했다. 실패 지점은 test 컨테이너가 Docker Health `HEALTHY`가 되기 전 첫 projection을 취득한 뒤 즉시 `HEALTHY`를 assert한 부분이었다. Docker Engine의 `starting` 상태에서 실행된 race로 판단한다. Trivy runtime/Collector 두 단계와 이 run의 SBOM 생성 단계는 실행되지 않았다.
+- Gitleaks 결과 artifact `docker-integration-evidence/gitleaks-redacted.json`은 빈 finding 목록이었다. 해당 run에는 기존 저장소의 `verification/` 및 `sbom/` 파일도 artifact로 포함되었으나, Docker workflow의 Trivy/SBOM 생성 단계는 위 실패로 skip되었으므로 이 파일들을 새 SHA의 검사 결과로 간주하지 않는다.
+- `full-soak-once` job은 `needs: docker-integration` 조건 때문에 skip되었다. Full soak은 시작하지 않았고, 이번 run의 runner 시간은 통상 표준 Linux 분당 USD 0.006 기준 job별 분 단위 올림(각 job 약 2분) 시 compute 약 USD 0.024 이내다. 실제 청구와 포함 사용량은 계정 billing 조회 불가로 확정하지 못한다. Full soak의 120분 상한은 compute USD 0.72이며, 추가 artifact 비용을 포함한 USD 1 이내라는 사용자는 승인했지만 smoke 성공 전제는 아직 충족되지 않았다.
+- 다음 로컬 수정은 테스트를 준비 상태가 될 때까지 기다리게 하고 실패 evidence JSON도 항상 저장하도록 한다. 이 수정은 아직 push되지 않았다. 최신 run의 redacted Gitleaks JSON은 run 50740987637의 `docker-integration-evidence` Artifact에 보존되어 있다.
+
+Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따른 Trivy/SBOM 및 승인된 full soak 결과를 확인해야 한다.
 
 ### 추가 검증 결과 정정
 
