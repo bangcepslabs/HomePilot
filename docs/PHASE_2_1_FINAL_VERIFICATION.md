@@ -160,6 +160,36 @@ Phase 3 진입은 계속 불가하다. 격리 Docker integration과 그에 따�
 
 Phase 3 진입 불가. Docker 통합의 stop/recovery 이후 경로, Trivy 두 이미지, CycloneDX SBOM 및 Full Soak 결과가 미완료다.
 
+### SHA 8c47eb4 최종 검증 결과 (2026-12-21)
+
+- 대상 검증 SHA는 `8c47eb4ba5556f21942d5c4a4526d4f28ad7fe2d`이며 로컬 branch와 `origin/feature/phase-2-1-docker-integration`이 일치한다. main 및 이전 Phase branch는 변경하지 않았다.
+- 기본 CI [run 50752189387](https://github.com/bangcepslabs/HomePilot/actions/runs/50752189387)은 성공했다. pytest, Ruff, runtime/dev pip-audit, 기본/test Compose 구성, runtime image build 및 runtime Trivy 정책 단계가 성공했다.
+- Docker/security [run 50752189458](https://github.com/bangcepslabs/HomePilot/actions/runs/50752189458)의 `docker-integration`, `security-audit`, `image-security`는 모두 성공했다. Gitleaks 8.30.1은 `no leaks found`; runtime 및 dev pip-audit는 각각 `No known vulnerabilities found`를 반환했다. Runtime/Collector Trivy v0.77.0 OS 및 library High/Critical 단계가 성공했고 CycloneDX SBOM 두 파일 생성 및 Artifact 업로드가 성공했다. 검사 예외는 추가하지 않았다.
+- 이 Trivy 실행 로그에서 Alpine 3.25.1과 OS 패키지 29개 탐지는 확인된다. Actions 로그에는 Trivy vulnerability DB revision 및 명시적 High/Critical 건수 요약이 보존되지 않아 revision/수치는 별도 증거로 확정할 수 없다. 정책 단계의 성공은 확인했으나 이를 DB 버전 또는 상세 건수 측정으로 확대 해석하지 않는다.
+- 격리 Docker 통합 테스트는 이 SHA에서 성공했다. 이전 `50748332209` 실패의 수정인 `all=1` stopped 컨테이너 투영과 `STOPPED`/`NOT_RUNNING`, 재시작 및 삭제 처리, Collector 연결 복구, 민감정보 투영 제거가 테스트 경로에 포함되어 있다. 운영 daemon의 권한 경계 검증으로 해석하지 않는다.
+
+#### 승인된 Full Soak 1회 실행
+
+- 같은 push에서 시작된 [Full Soak job](https://github.com/bangcepslabs/HomePilot/actions/runs/50752189458/job/156612062920)은 승인된 단 1회이며 약 29초 만에 실패했다. 5개/10개/30개 구간 중 어느 구간도 측정하지 못했고, 실제 측정 시간은 90분 미만이다. 재실행하지 않는다.
+- 실패 위치는 `scripts/soak_test.py:209`의 `len(items) == target_count` 단언이다. 바로 앞 HomePilot `/api/v1/docker/containers` 요청은 8,044 ms 후 HTTP 200을 반환했다. API route의 Collector 호출 제한은 8초이며 시간 초과/Collector 불가 상태는 HTTP 200의 `source=UNAVAILABLE`, 빈 `items` projection으로 매핑된다. 따라서 이 실패는 Docker 후보 개수 기대가 틀렸다고 입증한 것이 아니라, Collector projection이 API 제한 시간 안에 반환되지 않은 실행 실패다. 로그에 API 응답 본문이나 `source` 값은 남지 않아 timeout 원인은 강하게 시사되지만 직접 관측 증거는 없다.
+- 이 경로에서 Collector는 Docker 목록의 각 실행 컨테이너에 대해 inspect와 stats를 순차 호출한다. Soak 실패는 해당 수집 경로의 초기 응답 지연/가용성 문제로 기록한다. 단순 timeout 증가나 assertion 완화는 하지 않았고, 병렬화 등 변경도 이번 종료 작업에서 수행하지 않았다.
+- 스크립트는 최종 JSON/Markdown 기록에 도달하기 전에 예외가 발생해 `homepilot-full-soak-evidence` Artifact가 생성되지 않았다. 따라서 CPU/RAM/API percentiles, 저장 행 예상/실측, 누락/중복, Collector 오류 누계, DB/WAL 크기, checkpoint 및 restart persistence는 이번 run에서 확보되지 않았다. 90분 성능 결과로 대체하거나 추정하지 않는다.
+- 5개/10개/30개 구성의 계획 시간은 각각 15/15/60분(합계 90분)이며, 첫 API 관측에서 실패해 계획된 phase 측정값은 수집되지 않았다. Soak 전체 CPU/RAM/API/DB 증가량은 미측정이다. Docker integration 자체에서는 라이프사이클 및 projection 검증을 통과했지만 Full Soak의 장기 데이터 보존 검증은 미완료다.
+
+#### 실행 비용 및 종료 판단
+
+- run `50752189387` 기본 CI와 run `50752189458`의 병렬 세 job 및 실패한 Soak job은 표준 Linux runner 기준 job별 실행 분 올림으로 합계 약 8 runner-minutes, 요율 USD 0.006/min 적용 시 이번 실행 예상 compute 비용은 약 USD 0.048이다. 실제 결제/무료 포함량은 저장소 billing 권한으로 확인하지 못했다.
+- 앞선 검증 회차의 기존 보고서 추정치 약 USD 0.20에 이번 예상치를 더한 누적 계획 추정은 약 USD 0.248이다. 계정 청구액이나 사용량을 조회한 실측치가 아니다. 이번 Soak은 약 29초 후 중단되어 90분 실행 비용은 발생하지 않았다.
+- 최종 검증 보고서 반영을 위한 문서 전용 커밋은 본 작업 허용 최대 3회 중 세 번째다. 새 기능 또는 Collector 구현 변경은 없다. 최신 기능/보안 증거는 SHA `8c47eb4`에 대한 위 Actions run에서 온다.
+
+완료: 기본 CI, Docker 통합, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy 정책 단계 및 CycloneDX SBOM 생성. 원격/로컬 SHA 동기화.
+
+미완료: Full Soak 90분, CPU/RAM/API 및 SQLite/WAL 장기 실측, Full Soak 재시작 뒤 DB 보존 증거, Trivy DB revision 및 상세 취약점 건수의 별도 기록. Soak 실패를 검증 성공으로 표시하지 않는다.
+
+운영 적용 보류: 운영 Collector 기본 비활성화를 유지한다. HomePilot API에는 Docker Socket을 제공하지 않으며, 격리 Collector 자체 침해 시 daemon 권한 위험은 잔존한다. daemon 수준 권한 경계는 Phase 8 이관 항목이다. 기존 임시 인증정보의 수동 정리 여부는 확인되지 않았고 재사용하지 않았다.
+
+Phase 3 개발 준비: **미완료**. 기본 CI, 최신 보안 검사, API 응답 계약 및 격리 Docker 상태 전이 검증은 확인했지만, API 응답 지연으로 Full Soak 초기 단계가 실패했고 승인된 90분 검증의 증거가 없다. 이번 실패는 실제 테스트 실패로 남긴다. Phase 3는 별도 사용자 승인 전 시작하지 않는다.
+
 ## 재개 작업 (기준 3df1fab, 2026-12-21)
 
 ### run 50748332209 근본 원인
