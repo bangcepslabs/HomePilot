@@ -57,6 +57,6 @@ Docker socket 접근은 여전히 daemon 전체 권한에 가까운 민감 권�
 
 ## 7. Phase 2-1 판정
 
-현재 변경은 opt-in Collector projection, batched retention cleanup, delete preview, 보안/계약 문서입니다. Aggregate 요구사항과 실 daemon/soak 검증이 미완료여서 Phase 2-1 완료 또는 Phase 3 진입 가능으로 판정하지 않습니다. 수정 파일과 커밋은 최종 검증 뒤 갱신합니다. 이 브랜치 push는 승인받지 않았으며 로컬 커밋까지만 수행합니다. Phase 3는 시작하지 않습니다.
+현재 변경은 opt-in Collector projection, batched retention cleanup, delete preview, 보안/계약 문서입니다. Aggregate 요구사항과 실 daemon/soak 검증이 미완료여서 Phase 2-1 완료 또는 Phase 3 진입 가능으로 판정하지 않습니다. 검증을 마친 변경은 이 브랜치에 로컬 커밋했으며 push는 승인받지 않아 진행하지 않았습니다. Phase 3는 시작하지 않습니다.
 
 Gitleaks scan용 staged source 사본(`artifacts/verification/gitleaks-staged/`)은 도구의 자동 삭제 검토가 차단되어 로컬에 남아 있습니다. 이 경로는 `.gitignore` 처리되어 커밋에 들어가지 않습니다. 자동 승인 정책을 우회하지 않았습니다.
