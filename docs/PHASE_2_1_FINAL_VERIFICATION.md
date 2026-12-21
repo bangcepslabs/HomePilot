@@ -248,3 +248,21 @@ Phase 3 개발 준비: **미완료**. 기본 CI, 최신 보안 검사, API 응�
 - 실제 Docker 관제 운영: 불가/미승인. Collector는 기본 비활성이고 운영 Docker Authorization Plugin 권한경계 검증이 Phase 8 이관 항목이다.
 - 전체 운영 배포: 미승인. Ubuntu 실제 호스트 수집 범위, 운영 collector 보안 경계, Full Soak 장기 성능과 복구는 운영 전 별도 검증해야 한다.
 - 최신 Trivy에서 앞서 확인한 표시는 OS Alpine 3.25.1, 29 OS packages/image였다. HIGH/CRITICAL gate는 통과했지만 OS/library별 결과 분리 및 Trivy DB revision은 workflow 로그/Artifact에 없어 확인할 수 없다. 후속 CI에서도 확인되지 않으면 미확인으로 유지한다.
+
+### 격리 runner 단기 검증 결과 (코드 SHA `8f616a60a47fadb70bbbc126238928bff2797e4d`)
+
+- 기본 CI [run 50757643505](https://github.com/bangcepslabs/HomePilot/actions/runs/50757643505)와 Docker 통합/보안 [run 50757643424](https://github.com/bangcepslabs/HomePilot/actions/runs/50757643424)은 모두 성공했다. pytest, Ruff, runtime/dev pip-audit, Compose, runtime image build, Gitleaks, runtime/Collector Trivy 정책 단계 및 CycloneDX SBOM 생성이 성공했고 별도 검사 예외는 없다.
+- Collector가 첫 Docker snapshot을 완료하고 `/ready`가 200이 되기까지 2,044.349ms였다. 첫 HomePilot API 후보 요청은 25.785ms였다. API 제한은 기존 8초를 유지했다.
+- [격리 Docker Artifact](https://github.com/bangcepslabs/HomePilot/actions/runs/50757643424)에서 실제 API 응답 latency는 다음과 같다. 5개: 평균 7.656ms / p95 8.370ms / 최대 9.789ms, 10개: 평균 8.659ms / p95 13.290ms / 최대 16.009ms, 30개: 평균 8.357ms / p95 9.076ms / 최대 15.644ms. 단계별 관측 후보 누락 0, logical ID 중복 0이다. 마지막 30개 응답은 HTTP 200, `DOCKER_COLLECTOR`/`OBSERVED`, 23,410 bytes였다.
+- Collector는 격리 Docker daemon에서 RUNNING/HEALTHY 및 메트릭 필드 schema를 반환했다. STOPPED 상태 보존, 복구, Collector 연결 중단/복구, 삭제 후 후보 제거, 재생성 뒤 논리 식별자 보존도 통과했다. 이 short test는 CPU/RAM 사용률 또는 90분 동안의 데이터 누락을 측정하지 않았다.
+- Failure Artifact는 응답 상태, latency, source/quality, 후보 개수, byte 수 및 예외 유형만 기록한다. 원본 Docker inspect, 인증 값, 임의 label/environment 값과 전체 응답 본문은 기록하지 않는다. 이 실행 결과는 `passed`이며 응답 본문은 Artifact에 저장되지 않았다.
+- 최신 Trivy v0.77.0은 두 이미지에서 Alpine 3.25.1 및 OS package 29개를 탐지했고 OS+library의 HIGH/CRITICAL 검사 단계가 성공했다. 이에 따라 검사 조건상 각 이미지에서 HIGH/CRITICAL finding은 0건이다. 로그에는 OS와 library별 분리 건수 및 vulnerability DB revision이 없어 해당 값은 미확인이다. CycloneDX runtime/Collector SBOM 생성과 업로드는 성공했다.
+- 이 commit에서 실행된 workflow의 job별 분 올림 합계는 8 runner-minutes, 표준 Linux 요율 USD 0.006/min 적용 예상 compute 비용은 약 USD 0.048이다. 실제 청구액과 포함 사용량은 확인하지 못했다.
+
+### Phase 3 준비도 최종 구분
+
+- **A. 프론트엔드 개발: 가능.** Collector 기본 비활성화 상태에서도 기존 host metrics, service status, event, aggregation API 계약으로 UI 개발을 진행할 수 있다. MOCK과 실측 출처는 구분해야 하며 Collector/API response quality `UNKNOWN`/`STALE`도 화면에 나타내야 한다. 이는 Phase 3 착수 승인 자체를 뜻하지 않는다.
+- **B. Docker 관제 운영: 불가/보류.** 짧은 격리 runner의 read-only projection만 검증했다. 운영 Collector는 기본 비활성화 상태를 유지하고 daemon 권한 경계는 Phase 8로 이관한다.
+- **C. 전체 운영 배포: 미준비.** Ubuntu 실서버 호스트 수집과 운영 환경 확인이 미완료이며 Full Soak 90분 실행은 여전히 실패/미완료다. 새 cache/parallel 변경이 전체 장시간 workload에서 충분히 버텼다고 표시하지 않는다.
+
+Full Soak은 이 작업에서 재실행하지 않았다. 운영 배포 전 Ubuntu 호스트에서 read-only 수집 범위 확인, Docker Authorization Plugin 또는 동등 daemon 권한 경계 검토/승인, 별도 승인된 90분 soak 및 SQLite/WAL/재시작 증거 수집이 필수다. Phase 3는 사용자가 별도로 승인하기 전 시작하지 않는다.
