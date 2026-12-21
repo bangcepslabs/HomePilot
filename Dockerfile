@@ -1,3 +1,10 @@
+FROM node:24.19.0-alpine3.23@sha256:244cc2b53f46f9e876304391d17682b0ddae9ac33491f4857e25e35a36ba7995 AS frontend-build
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.13.18-alpine3.25@sha256:8451adc2cf05f2fb0c76ef80e3a9f9b6866b1d20137f6d39e9dc955c41cb7f56 AS python-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -28,6 +35,7 @@ RUN rm -rf \
     /usr/local/lib/python3.13/ensurepip \
     /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13
 COPY --chown=10001:10001 backend/ ./backend/
+COPY --from=frontend-build --chown=10001:10001 /web/dist ./frontend-dist
 COPY --chown=10001:10001 alembic/ ./alembic/
 COPY --chown=10001:10001 alembic.ini pyproject.toml ./
 ENV PYTHONPATH=/app/backend

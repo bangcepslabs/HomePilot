@@ -24,6 +24,10 @@ node_modules/
 dist/
 build/
 .vite/
+playwright-report/
+test-results/
+test-results-soak/
+artifacts/verification/phase3/
 
 # Runtime data, databases, and logs
 *.db

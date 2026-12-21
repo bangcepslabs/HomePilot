@@ -1,8 +1,8 @@
-name: homepilot-phase2-1
+name: homepilot-phase3
 
 services:
   app:
-    image: homepilot:phase2-1
+    image: homepilot:phase3
     build:
       context: .
       target: runtime
@@ -63,7 +63,7 @@ services:
       retries: 3
 
   docker-collector:
-    image: homepilot:phase2-1
+    image: homepilot:phase3
     build:
       context: .
       target: runtime
@@ -110,7 +110,7 @@ services:
       retries: 3
 
   tests:
-    image: homepilot-test:phase2-1
+    image: homepilot-test:phase3
     build:
       context: .
       target: test

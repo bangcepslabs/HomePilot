@@ -1,0 +1,21 @@
+export function bytes(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "확인 불가";
+  if (value < 1024) return `${value} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let amount = value / 1024; let index = 0;
+  while (amount >= 1024 && index < units.length - 1) { amount /= 1024; index += 1; }
+  return `${amount.toFixed(1)} ${units[index]}`;
+}
+export function percent(value: number | null | undefined): string { return value == null ? "확인 불가" : `${value.toFixed(1)}%`; }
+export function when(value: string | null | undefined): string {
+  if (!value) return "관측 기록 없음";
+  const date = new Date(value);
+  const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("homepilot-timezone");
+  const timezone = ["Asia/Seoul", "UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/London"].includes(stored ?? "") ? stored! : "Asia/Seoul";
+  return Number.isNaN(date.valueOf()) ? "시간 정보 없음" : new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "medium", timeZone: timezone }).format(date);
+}
+export function compactDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return "확인 불가";
+  const d = Math.floor(seconds / 86400); const h = Math.floor(seconds % 86400 / 3600); const m = Math.floor(seconds % 3600 / 60);
+  return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m}분` : `${m}분`;
+}

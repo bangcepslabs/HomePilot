@@ -4,7 +4,7 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 2-1에서는 Docker socket을 별도 opt-in Collector로 분리하고 sanitized discovery projection을 추가합니다. 이는 daemon 권한을 좁히는 완전한 sandbox가 아니며, 기본 실행에서는 Collector가 꺼져 있습니다. 운영 daemon에서 활성화하기 전 격리 daemon 테스트가 필요합니다. 실제 BlogPilot/PublicHub/Immich 작업 상태 Adapter, 집계 테이블, React 대시보드, 애니메이션, 서비스 제어 및 Ubuntu 운영 배포는 아직 포함하지 않습니다.
+Phase 3에서는 기존 관제 API를 사용하는 React/TypeScript 대시보드를 추가합니다. 관리자 로그인, 호스트 메트릭, 서비스 상태, Docker 발견, 이벤트를 확인할 수 있습니다. Docker Collector는 기본적으로 꺼져 있고, 읽기 전용 UI는 미구성 상태를 실제 컨테이너가 없는 상태로 바꾸어 표시하지 않습니다. 서비스 런타임 제어, 캐릭터 애니메이션, Ubuntu 운영 배포는 포함하지 않습니다.
 
 ## 운영 원칙
 
@@ -38,10 +38,15 @@ Phase 2-1에서는 Docker socket을 별도 opt-in Collector로 분리하고 sani
 - [이벤트 엔진](docs/EVENT_ENGINE.md)
 - [Phase 2 보고서](docs/PHASE_2_REPORT.md)
 - [개발자 지침](AGENTS.md)
+- [프런트엔드 구조](docs/FRONTEND_ARCHITECTURE.md)
+- [UI 디자인 시스템](docs/UI_DESIGN_SYSTEM.md)
+- [대시보드 사용 안내](docs/DASHBOARD_GUIDE.md)
+- [프런트엔드 검증](docs/FRONTEND_TESTING.md)
+- [Phase 3 보고서](docs/PHASE_3_REPORT.md)
 
 ## 후보 기술
 
-Backend는 Python 3.13.18, FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, SQLite를 사용합니다. Python 패키지는 잠금 파일로 고정하고 Docker 런타임은 Python 3.13.18 Alpine 3.25.1 공식 이미지 digest에 고정했습니다. Frontend는 후속 단계 후보입니다. 선택 근거는 [아키텍처 문서](docs/ARCHITECTURE.md)를 참고하세요.
+Backend는 Python 3.13.18, FastAPI/Pydantic, SQLAlchemy/Alembic, psutil, SQLite를 사용합니다. Python 패키지는 잠금 파일로 고정하고 Docker 런타임은 Python 3.13.18 Alpine 3.25.1 공식 이미지 digest에 고정했습니다. Frontend는 Node 24.19.0 빌드 단계에서 정적 파일을 만들며 Node 런타임은 배포 이미지에 포함하지 않습니다. React/TypeScript와 Vite 버전 및 선택 근거는 [프런트엔드 아키텍처](docs/FRONTEND_ARCHITECTURE.md)를 참고하세요.
 
 ## 로컬 실행
 
@@ -53,6 +58,6 @@ docker compose up --build -d
 docker compose run --rm app python -m homepilot.cli bootstrap-admin --username admin
 ```
 
-관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. Phase 2 개발 Compose는 기본적으로 `127.0.0.1:8094`에 바인딩합니다. 8093은 기존 BlogPilot이 사용하므로 변경하지 않습니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
+관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. Compose는 `127.0.0.1:8094`에 바인딩합니다. Vite 개발 화면은 `http://127.0.0.1:5173`에서 열고 API를 8094로 proxy합니다. 8093은 기존 BlogPilot 용도로 유지합니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
 
 운영 설정을 적용할 때는 TLS를 제공하는 로컬 reverse proxy가 준비된 뒤 `compose.production.yaml` overlay를 사용합니다. Ubuntu의 포트 가용성, host agent 연동 및 재부팅 동작은 아직 검증되지 않았습니다.

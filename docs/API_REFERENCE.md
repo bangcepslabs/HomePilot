@@ -1,6 +1,6 @@
 # API 참조
 
-API base path는 `/api/v1`입니다. JSON의 `*_utc` 시간은 UTC이며 응답의 `*_local` 시간은 설정된 `HOMEPILOT_DISPLAY_TIMEZONE`(기본 `Asia/Seoul`) 기준입니다. Compose 기본 host origin은 `http://127.0.0.1:8093`입니다.
+API base path는 `/api/v1`입니다. JSON의 `*_utc` 시간은 UTC이며 응답의 `*_local` 시간은 설정된 `HOMEPILOT_DISPLAY_TIMEZONE`(기본 `Asia/Seoul`) 기준입니다. Compose 기본 host origin은 `http://127.0.0.1:8094`입니다. Phase 3 Vite 개발 서버는 `http://127.0.0.1:5173`에만 바인딩하고 same-origin API 경로를 backend 8094로 proxy합니다. Production runtime은 Vite 빌드 정적 파일과 API를 8094 same-origin에서 제공합니다.
 
 ## 공개 상태 경로
 
@@ -24,10 +24,10 @@ CLI가 암호를 두 번 입력받습니다. 암호는 12자 이상이며 명령
 같은 브라우저 origin에서 로그인합니다. 아래 값은 사용자가 프롬프트에서 직접 입력하며 실제 인증정보 예시가 아닙니다.
 
 ```sh
-curl -i -c cookies.txt -H 'Origin: http://127.0.0.1:8093' \
+curl -i -c cookies.txt -H 'Origin: http://127.0.0.1:8094' \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"<관리자 암호를 입력>"}' \
-  http://127.0.0.1:8093/api/v1/auth/login
+  http://127.0.0.1:8094/api/v1/auth/login
 ```
 
 서버는 HttpOnly, SameSite=Strict, 만료시간이 있는 세션 쿠키를 발급하고 token 해시만 SQLite에 저장합니다. 로그인 실패 횟수가 설정 임계값에 도달하면 잠금 기간 동안 `429`와 `Retry-After`를 반환합니다. 암호 재설정은 컨테이너에서 `python -m homepilot.cli reset-password --username admin`을 실행합니다. 이는 기존 세션을 폐기합니다.
@@ -61,6 +61,7 @@ curl -i -c cookies.txt -H 'Origin: http://127.0.0.1:8093' \
 - `GET /api/v1/host/info`: 호스트 식별/OS/kernel/CPU/core/메모리/boot time 및 collection mode/scope/quality/미지원 이유.
 - `GET /api/v1/host/metrics/current`: 최근 측정의 CPU 및 코어별 CPU, 메모리, swap, disk, 누적 network, uptime, 온도, 관측 시각, freshness, 품질 및 null 이유.
 - `GET /api/v1/host/metrics/history`: 저장된 60초 기본 간격 이력을 반환합니다.
+- `GET /api/v1/host/metrics/aggregates`: 5분/1시간/1일 집계 이력을 조회하며 `resolution=auto|5m|1h|1d`, `start`, `end`, `limit`을 지원합니다. `auto`는 기간 길이에 따라 해상도를 선택합니다. 응답은 표본 수와 누락 수를 포함합니다.
 
 History query:
 
@@ -72,9 +73,11 @@ History query:
 
 시간 역전, retention 초과 및 잘못된 query는 `422`입니다. 저장 상한을 넘어 자른 경우 `truncated=true`입니다. CPU/메모리 등 gauge는 평균으로 집계하고, 누적 네트워크 카운터는 bucket의 마지막 관측값을 사용합니다.
 
+대시보드 기간 선택은 최근 1시간에 60초 원본 bucket, 24시간/7일에 5분 aggregate, 30일에 1시간 aggregate를 사용합니다. 페이지는 이 API 상한 내에서만 데이터를 요청하고 빠진 표본을 0으로 채우지 않습니다.
+
 ```sh
-curl -b cookies.txt 'http://127.0.0.1:8093/api/v1/host/metrics/current'
-curl -b cookies.txt 'http://127.0.0.1:8093/api/v1/host/metrics/history?limit=120&bucket_seconds=300'
+curl -b cookies.txt 'http://127.0.0.1:8094/api/v1/host/metrics/current'
+curl -b cookies.txt 'http://127.0.0.1:8094/api/v1/host/metrics/history?limit=120&bucket_seconds=300'
 ```
 
 ## 오류 형식

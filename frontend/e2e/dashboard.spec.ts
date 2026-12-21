@@ -1,0 +1,84 @@
+import { expect, test } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+async function signedIn(page: import("@playwright/test").Page) {
+  await page.route("**/api/v1/auth/me", async (route) => {
+    if (route.request().method() === "GET") await route.fulfill({ status: 200, json: { username: "테스트 관리자" } });
+    else await route.continue();
+  });
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.3.0", environment: "test-fixture", started_at_utc: "2026-12-21T00:00:00Z", uptime_seconds: 2400, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: "2026-12-21T00:00:00Z", consecutive_failures: 0, database_size_bytes: 65536, database_wal_size_bytes: 0 } }));
+  await page.route("**/api/v1/dashboard/summary", (route) => route.fulfill({ json: { services: { total: 1, enabled: 1, health: { UNKNOWN: 0, HEALTHY: 1, DEGRADED: 0, UNHEALTHY: 0, OFFLINE: 0, STALE: 0 } }, events_last_24h: {}, docker: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED" } } }));
+  await page.route("**/api/v1/host/metrics/current", (route) => route.fulfill({ json: { host_id: "fixture-host", measured_at_utc: "2026-12-21T00:00:00Z", freshness: "FRESH", collection_mode: "MOCK", observed_scope: "synthetic test fixture", collection_state: "RUNNING", quality: "MOCK", quality_reason: null, cpu_percent: 31.4, cpu_per_core_percent: [31.4], memory_total_bytes: 8_589_934_592, memory_available_bytes: 4_294_967_296, memory_used_bytes: 4_294_967_296, memory_percent: 50, swap_total_bytes: null, swap_used_bytes: null, swap_percent: null, disk_total_bytes: null, disk_used_bytes: null, disk_free_bytes: null, disk_percent: null, network_bytes_sent: 1024, network_bytes_received: 2048, uptime_seconds: 3600, temperatures_celsius: {}, unsupported: {} } }));
+  await page.route("**/api/v1/host/metrics/history?**", (route) => route.fulfill({ json: { host_id: "fixture-host", start_utc: "2026-12-20T23:00:00Z", end_utc: "2026-12-21T00:00:00Z", bucket_seconds: null, points: [], truncated: false } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 8, offset: 0 } }));
+  await page.route("**/api/v1/events/summary", (route) => route.fulfill({ json: { window_start_utc: "2026-12-20T00:00:00Z", counts: {} } }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /좋은 하루예요/ })).toBeVisible();
+}
+
+test("dashboard distinguishes fixture metrics and unknown data without fabricating missing values", async ({ page }) => {
+  await signedIn(page);
+  await expect(page.getByText("MOCK", { exact: true })).toBeVisible();
+  await expect(page.getByText("확인 불가").first()).toBeVisible();
+  if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  mkdirSync("../artifacts/verification/phase3", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/phase3/dashboard-${test.info().project.name}.png`, fullPage: true });
+});
+
+test("docker screen shows not configured and does not fabricate containers", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: /Docker 발견/ }).click();
+  await expect(page.getByRole("heading", { name: "Docker Collector가 구성되지 않았습니다" })).toBeVisible();
+  await expect(page.getByText("실제 컨테이너 데이터를 표시하지 않고 미구성 상태를 유지합니다.")).toBeVisible();
+});
+
+test("unauthenticated sessions are directed to the administrator login", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthorized", message: "Authentication required" } } }));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "다시 오셨군요" })).toBeVisible();
+});
+
+test("login failure is visible without exposing credentials", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthorized", message: "Authentication required" } } }));
+  await page.route("**/api/v1/auth/login", (route) => route.fulfill({ status: 429, headers: { "Retry-After": "20" }, json: { error: { code: "login_locked", message: "Login temporarily unavailable" } } }));
+  await page.goto("/login");
+  await page.getByLabel("사용자 이름").fill("fixture-user");
+  await page.getByLabel("비밀번호").fill("not-a-real-secret");
+  await page.getByRole("button", { name: "안전하게 로그인" }).click();
+  await expect(page.getByRole("alert")).toContainText("Login temporarily unavailable");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("service list, events and local theme controls stay usable", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { items: [{ id: "sample-service", name: "Sample service", service_type: "HTTP", description: null, host_id: "fixture-host", adapter_type: "HTTP", enabled: true, execution_state: "UNKNOWN", health_state: "UNKNOWN", task_state: "UNKNOWN", task_name: null, source: "NONE", quality: "UNOBSERVED", last_observed_at: null, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null }], total: 1, limit: 100, offset: 0 } }));
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: /^서비스$/ }).click();
+  await expect(page.getByText("Sample service")).toBeVisible();
+  await page.getByRole("button", { name: "테마 전환" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: "이벤트" }).click();
+  await expect(page.getByRole("heading", { name: "상태 변경 이력" })).toBeVisible();
+});
+
+test("service registration and settings use only the existing same-origin registry API", async ({ page }) => {
+  await signedIn(page);
+  const created = { id: "fixture-http", name: "Fixture HTTP", service_type: "HTTP", description: "synthetic fixture", host_id: "fixture-host", adapter_type: "HTTP", target_url: "http://127.0.0.1:18081/health", check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2, enabled: true, registered_at: "2026-12-21T00:00:00Z", modified_at: "2026-12-21T00:00:00Z", last_observed_at: null, execution_state: "UNKNOWN", health_state: "UNKNOWN", task_state: "UNKNOWN", task_name: null, error_type: null, source: "NONE", quality: "UNOBSERVED", http_status: null, response_ms: null, consecutive_successes: 0, consecutive_failures: 0, last_success_at: null, last_failure_at: null };
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { items: [created], total: 1, limit: 100, offset: 0 } }));
+  let postBody: Record<string, unknown> | undefined; let postOrigin: string | undefined;
+  await page.route("**/api/v1/services", async (route) => { postBody = route.request().postDataJSON() as Record<string, unknown>; postOrigin = route.request().headers()["origin"]; await route.fulfill({ status: 201, json: created }); });
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: /^서비스$/ }).click();
+  await page.getByRole("button", { name: "서비스 등록" }).click();
+  await page.getByLabel("표시 이름").fill("Fixture HTTP"); await page.getByLabel("고유 ID").fill("fixture-http");
+  await page.getByLabel("Health URL").fill("http://127.0.0.1:18081/health");
+  await page.getByRole("button", { name: "등록", exact: true }).click();
+  await expect(page.getByText("Fixture HTTP").first()).toBeVisible();
+  expect(postBody?.check_interval_seconds).toBe(30);
+  expect(postBody?.timeout_seconds).toBe(3);
+  expect(postOrigin).toBe("http://127.0.0.1:5173");
+});

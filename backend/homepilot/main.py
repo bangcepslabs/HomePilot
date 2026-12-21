@@ -4,10 +4,11 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
@@ -212,6 +213,16 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
             )
             raise
         response.headers["X-Request-ID"] = request_id
+        if settings.environment.value == "production":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+                "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            )
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=()"
         logger.info(
             "request completed",
             extra={
@@ -251,6 +262,26 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.include_router(public_router)
     app.include_router(api_router)
     app.include_router(service_router)
+
+    # Serve the built SPA from the same origin in runtime images. In development,
+    # Vite serves the frontend separately and proxies API requests to port 8094.
+    static_root = Path(__file__).resolve().parents[2] / "frontend-dist"
+    index_file = static_root / "index.html"
+    if index_file.is_file():
+        @app.get("/{frontend_path:path}", include_in_schema=False)
+        async def frontend_files(frontend_path: str):
+            reserved_paths = ("api/", "health", "ready", "docs", "openapi.json", "redoc")
+            if frontend_path.startswith(reserved_paths):
+                raise StarletteHTTPException(status_code=404, detail="Not found")
+            requested = (static_root / frontend_path).resolve()
+            try:
+                requested.relative_to(static_root.resolve())
+            except ValueError as exc:
+                raise StarletteHTTPException(status_code=404, detail="Not found") from exc
+            if frontend_path and requested.is_file():
+                return FileResponse(requested)
+            return FileResponse(index_file)
+
     return app
 
 

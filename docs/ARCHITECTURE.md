@@ -59,6 +59,10 @@ Phase 2는 서비스 registry, bounded HTTP health scheduler, 상태 transition/
 - [React](https://react.dev/learn), [Vite](https://vite.dev/guide/), [PixiJS](https://pixijs.com/)
 - [Docker Compose](https://docs.docker.com/compose/), [Prometheus](https://prometheus.io/docs/introduction/overview/)
 - [Discord Webhook](https://discord.com/developers/docs/resources/webhook), [Telegram Bot API](https://core.telegram.org/bots/api)
+# Phase 3 프런트엔드 추가
+
+React 19.3.1 + TypeScript 5.9.3 + Vite 8.4.5 SPA가 기존 API 계약을 사용합니다. 로컬 개발에서는 Vite가 127.0.0.1:5173에 bind하고 8094 backend로 same-origin 경로를 proxy합니다. Docker runtime은 Node 24.19.0 pinned build stage에서 static assets를 만들고 기존 Python runtime digest로 복사합니다. FastAPI가 기존 API route 이후 static UI fallback을 제공합니다. 자세한 내용은 [프런트엔드 아키텍처](FRONTEND_ARCHITECTURE.md)를 참고하세요.
+
 # Phase 2-1 update
 
 An opt-in Docker Collector is separated from the API container. It alone mounts the Docker socket and emits a fixed projection over an internal-only Compose network. The API never receives inspect payloads. Collector reads are disabled by default; see [DOCKER_AGENT.md](DOCKER_AGENT.md) for the residual daemon privilege and activation guard. No container control endpoint is implemented.

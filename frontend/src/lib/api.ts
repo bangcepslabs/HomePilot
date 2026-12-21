@@ -1,0 +1,111 @@
+export type Health = "UNKNOWN" | "HEALTHY" | "DEGRADED" | "UNHEALTHY" | "OFFLINE" | "STALE";
+export type Service = {
+  id: string; name: string; service_type: string; description: string | null; target_url: string | null;
+  host_id: string; adapter_type: string; enabled: boolean; execution_state: string; health_state: Health;
+  task_state: string; task_name: string | null; source: string; quality: string;
+  last_observed_at: string | null; response_ms: number | null; error_type: string | null;
+  last_success_at: string | null; last_failure_at: string | null;
+  check_interval_seconds: number; timeout_seconds: number; failure_threshold: number; recovery_threshold: number;
+};
+export type ServiceList = { items: Service[]; total: number; limit: number; offset: number };
+export type DockerContainer = {
+  container_name: string | null; image: string | null; execution_state: string; health_state: Health;
+  compose_project: string | null; compose_service: string | null; metrics_state: string;
+  cpu_percent: number | null; memory_usage_bytes: number | null; memory_limit_bytes: number | null;
+  network_rx_bytes: number | null; network_tx_bytes: number | null; block_read_bytes: number | null;
+  block_write_bytes: number | null; restart_count: number | null; quality: string;
+};
+export type HostInfo = {
+  host_id: string; host_name: string | null; operating_system: string | null;
+  kernel_version: string | null; cpu_model: string | null; logical_cores: number | null;
+  physical_cores: number | null; memory_total_bytes: number | null; boot_time_utc: string | null;
+  collection_mode: string; observed_scope: string; quality: string;
+  unsupported: Record<string, string>;
+};
+export type Metrics = {
+  host_id: string; measured_at_utc: string | null; freshness: string; collection_mode: string;
+  observed_scope: string; collection_state: string; quality: string; quality_reason: string | null;
+  cpu_percent: number | null; cpu_per_core_percent: Array<number | null>;
+  memory_total_bytes: number | null; memory_available_bytes: number | null; memory_used_bytes: number | null;
+  memory_percent: number | null; swap_total_bytes: number | null; swap_used_bytes: number | null;
+  swap_percent: number | null; disk_total_bytes: number | null; disk_used_bytes: number | null;
+  disk_free_bytes: number | null; disk_percent: number | null; network_bytes_sent: number | null;
+  network_bytes_received: number | null; uptime_seconds: number | null;
+  temperatures_celsius: Record<string, number | null>; unsupported: Record<string, string>;
+};
+export type Event = {
+  id: string; service_id: string | null; event_type: string; previous_state: string | null;
+  new_state: string | null; occurred_at: string; source: string; error_type: string | null;
+};
+export type DockerList = {
+  source: "UNAVAILABLE" | "DOCKER_COLLECTOR"; quality: "NOT_CONFIGURED" | "UNKNOWN" | "STALE" | "OBSERVED";
+  observed_at?: string | null; items: DockerContainer[]; registered_services: Service[];
+  total: number; limit: number; offset: number;
+};
+export type SystemStatus = {
+  version: string; environment: string; started_at_utc: string; uptime_seconds: number;
+  collector_state: string; collection_mode: string; last_success_at_utc: string | null;
+  consecutive_failures: number; database_size_bytes: number; database_wal_size_bytes: number;
+};
+export type EventList = { items: Event[]; total: number; limit: number; offset: number };
+export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null };
+export type Range = "1h" | "24h" | "7d" | "30d";
+export type ChartPoint = { measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples: number; missing_samples: number };
+export type DashboardSummary = {
+  services: { total: number; enabled: number; health: Record<Health, number> };
+  events_last_24h: Record<string, number>; docker: { source: string; quality: string };
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, credentials: "include", headers: { "Content-Type": "application/json", ...init?.headers } });
+  if (!response.ok) {
+    if (response.status === 401 && !path.endsWith("/auth/login") && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("homepilot:session-expired"));
+    }
+    let message = `요청 실패 (${response.status})`;
+    try { const body = await response.json() as { error?: { message?: string } }; message = body.error?.message ?? message; } catch { /* keep safe fallback */ }
+    throw new ApiError(response.status, message);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  me: () => request<{ username: string }>("/api/v1/auth/me"),
+  login: (username: string, password: string) => request<{ username: string }>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  logout: () => request<void>("/api/v1/auth/logout", { method: "POST" }),
+  system: () => request<SystemStatus>("/api/v1/system/status"),
+  host: () => request<HostInfo>("/api/v1/host/info"),
+  metrics: () => request<Metrics>("/api/v1/host/metrics/current"),
+  history: (limit = 60) => request<{ points: Array<{ measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples?: number }> }>(`/api/v1/host/metrics/history?limit=${limit}`),
+  hostHistory: async (range: Range, memoryTotal: number | null, diskTotal: number | null): Promise<ChartPoint[]> => {
+    const end = new Date(); const span = range === "1h" ? 60 * 60_000 : range === "24h" ? 24 * 60 * 60_000 : range === "7d" ? 7 * 24 * 60 * 60_000 : 30 * 24 * 60 * 60_000;
+    const start = new Date(end.getTime() - span).toISOString(); const endIso = end.toISOString();
+    if (range === "1h") {
+      const raw = await request<{ points: Array<{ measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples: number }> }>(`/api/v1/host/metrics/history?start=${encodeURIComponent(start)}&end=${encodeURIComponent(endIso)}&limit=1000&bucket_seconds=60`);
+  return raw.points.map((point) => ({ ...point, missing_samples: 0 }));
+    }
+    const resolution = range === "30d" ? "1h" : "5m";
+    const aggregates = await request<{ items: Array<{ measured_at_utc: string; observed_samples: number; missing_samples: number; cpu_avg: number | null; memory_avg_bytes: number | null; disk_avg_bytes: number | null }> }>(`/api/v1/host/metrics/aggregates?start=${encodeURIComponent(start)}&end=${encodeURIComponent(endIso)}&resolution=${resolution}&limit=1000`);
+    return aggregates.items.map((point) => ({ measured_at_utc: point.measured_at_utc, cpu_percent: point.cpu_avg, memory_percent: memoryTotal == null || point.memory_avg_bytes == null ? null : point.memory_avg_bytes / memoryTotal * 100, disk_percent: diskTotal == null || point.disk_avg_bytes == null ? null : point.disk_avg_bytes / diskTotal * 100, samples: point.observed_samples, missing_samples: point.missing_samples }));
+  },
+  services: (limit = 100, offset = 0) => request<ServiceList>(`/api/v1/services?limit=${limit}&offset=${offset}`),
+  service: (id: string) => request<Service>(`/api/v1/services/${encodeURIComponent(id)}`),
+  serviceSummary: () => request<DashboardSummary["services"]>("/api/v1/services/summary"),
+  serviceHistory: (id: string, limit = 100) => request<Array<{ checked_at: string; result: Health; http_status: number | null; response_ms: number | null; error_type: string | null }>>(`/api/v1/services/${encodeURIComponent(id)}/history?limit=${limit}`),
+  events: (limit = 8, offset = 0, options?: { start?: string; end?: string; serviceId?: string }) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (options?.start) params.set("start", options.start); if (options?.end) params.set("end", options.end); if (options?.serviceId) params.set("service_id", options.serviceId);
+    return request<EventList>(`/api/v1/events?${params.toString()}`);
+  },
+  eventSummary: () => request<{ counts: Record<string, number> }>("/api/v1/events/summary"),
+  docker: (limit = 100) => request<DockerList>(`/api/v1/docker/containers?limit=${limit}&offset=0`),
+  dashboard: () => request<DashboardSummary>("/api/v1/dashboard/summary"),
+  characterStates: () => request<CharacterState[]>("/api/v1/characters/states"),
+  createService: (value: { id: string; name: string; service_type: "HTTP" | "APPLICATION"; adapter_type: "HTTP" | "BLOGPILOT" | "PUBLICHUB" | "IMMICH"; target_url: string; description?: string; check_interval_seconds: number; timeout_seconds: number; failure_threshold: number; recovery_threshold: number }) => request<Service>("/api/v1/services", { method: "POST", body: JSON.stringify(value) }),
+  patchService: (id: string, value: { name?: string; description?: string; enabled?: boolean; target_url?: string; check_interval_seconds?: number; timeout_seconds?: number; failure_threshold?: number; recovery_threshold?: number }) => request<Service>(`/api/v1/services/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(value) }),
+};
