@@ -99,6 +99,43 @@ class HostMetric(Base):
     host: Mapped[Host] = relationship(back_populates="metrics")
 
 
+class HostMetricAggregate(Base):
+    __tablename__ = "host_metric_aggregates"
+    __table_args__ = (
+        Index("ix_host_metric_aggregates_query", "host_id", "resolution", "bucket_start"),
+    )
+
+    host_id: Mapped[str] = mapped_column(
+        ForeignKey("hosts.id", ondelete="CASCADE"), primary_key=True
+    )
+    resolution: Mapped[str] = mapped_column(String(8), primary_key=True)
+    bucket_start: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    observed_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    expected_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    missing_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    quality: Mapped[str] = mapped_column(String(24), nullable=False)
+    cpu_valid_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    cpu_avg: Mapped[float | None] = mapped_column(Float)
+    cpu_min: Mapped[float | None] = mapped_column(Float)
+    cpu_max: Mapped[float | None] = mapped_column(Float)
+    memory_valid_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    memory_avg_bytes: Mapped[float | None] = mapped_column(Float)
+    memory_min_bytes: Mapped[int | None] = mapped_column(Integer)
+    memory_max_bytes: Mapped[int | None] = mapped_column(Integer)
+    swap_valid_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    swap_avg_bytes: Mapped[float | None] = mapped_column(Float)
+    swap_min_bytes: Mapped[int | None] = mapped_column(Integer)
+    swap_max_bytes: Mapped[int | None] = mapped_column(Integer)
+    disk_valid_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    disk_avg_bytes: Mapped[float | None] = mapped_column(Float)
+    disk_min_bytes: Mapped[int | None] = mapped_column(Integer)
+    disk_max_bytes: Mapped[int | None] = mapped_column(Integer)
+    counter_valid_samples: Mapped[int] = mapped_column(Integer, nullable=False)
+    counter_reset_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    network_sent_delta_bytes: Mapped[int | None] = mapped_column(Integer)
+    network_received_delta_bytes: Mapped[int | None] = mapped_column(Integer)
+
+
 class Admin(Base):
     __tablename__ = "admins"
 

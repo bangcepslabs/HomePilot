@@ -10,7 +10,7 @@
 
 ## 2. Docker Collector
 
-별도 opt-in 프로세스, 내부 전용 네트워크, HomePilot API와의 socket 분리를 구현했습니다. 고정된 Docker GET 경로 목록에서 컨테이너 목록을 가져오고 inspect/stats를 투영합니다. Env, raw inspect, 임의 label, 경로, command, health log는 응답에서 제거됩니다. 제어 메서드는 제공하지 않습니다. 기본 상태는 collector 미설정이며 `UNAVAILABLE` / `NOT_CONFIGURED`입니다. 후보 조회는 사용자 동의 없는 등록을 하지 않습니다. Compose project/service가 제공되면 logical ID가 이 조합에 기반합니다.
+별도 opt-in 프로세스, 내부 전용 네트워크, HomePilot API와의 socket 분리를 구현했습니다. Collector는 non-root와 bearer-token 인증을 사용하며 고정된 Docker GET 경로 목록에서 컨테이너 목록을 가져오고 inspect/stats를 투영합니다. Env, raw inspect, 임의 label, 경로, command, health log는 응답에서 제거됩니다. 제어 메서드는 제공하지 않습니다. 기본 상태는 collector 미설정이며 `UNAVAILABLE` / `NOT_CONFIGURED`입니다. 후보 조회는 사용자 동의 없는 등록을 하지 않습니다. Compose project/service가 제공되면 logical ID가 이 조합에 기반합니다.
 
 Docker socket 접근은 여전히 daemon 전체 권한에 가까운 민감 권한입니다. `read_only` mount는 API 권한 제한이 아닙니다. 개발 Docker daemon에 운영 프로젝트 컨테이너가 있어 실 daemon 연동 테스트를 실행하지 않았습니다. 격리 Linux daemon에서 보안 경계 및 runtime 결과를 검증하기 전에는 실 collector를 운영에 활성화할 수 없습니다.
 

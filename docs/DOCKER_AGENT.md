@@ -10,8 +10,8 @@ Collector는 기본 Compose 실행에서 비활성입니다. Linux에서 `--prof
 
 ## 투영 계약
 
-Collector API는 내부망의 `GET /v1/containers`와 자체 `/health`만 제공합니다. POST, PUT, DELETE는 405이고 다른 GET은 404입니다. Docker daemon에 전달되는 경로는 코드 안의 고정 경로뿐이며 사용자 입력은 container ID 정규식 검증과 URL 인코딩을 거칩니다. 수집 실패 시 503/`UNAVAILABLE`/`NOT_CONFIGURED`를 유지합니다. Container 후보 조회 endpoint는 인증이 필요한 HomePilot service API 아래 있습니다.
+Collector API는 내부망의 `GET /v1/containers`와 자체 `/health`만 제공합니다. Projection 요청에는 최소 32자 bearer token이 필요하며 API는 고정 Compose hostname에만 접속합니다. POST, PUT, DELETE는 405이고 다른 GET은 404입니다. Docker daemon에 전달되는 경로는 코드 안의 고정 경로뿐이며 사용자 입력은 container ID 정규식 검증과 URL 인코딩을 거칩니다. 수집 실패 시 503/`UNAVAILABLE`/`NOT_CONFIGURED`를 유지합니다. 후보 조회 API는 관리자 인증이 필요하고 등록은 별도 동작입니다.
 
 ## 검증 경계
 
-단위 부정 테스트는 비밀 Env, 임의 label, 경로가 출력에서 제외되는지와 제어 메서드 거부를 확인합니다. 실제 daemon 연동은 개발 Docker Desktop에 다른 운영 프로젝트의 컨테이너가 있어 실행하지 않습니다. 검증하려면 운영 프로젝트가 없는 격리 Linux VM/daemon에서만 opt-in Compose를 실행하고 허용 경로/차단 경로를 확인해야 합니다.
+Collector는 non-root UID 10001, socket GID supplementary group, 모든 capability 제거, read-only rootfs와 no-new-privileges로 설정합니다. socket group ID가 다른 시스템에서는 해당 호스트의 socket GID로 설정해야 합니다. 단위 부정 테스트는 인증 없는 요청, 제어 메서드, secret Env, 임의 label 및 경로 제거를 확인합니다. 실제 daemon 연동은 개발 Docker Desktop에 다른 운영 프로젝트의 컨테이너가 있어 실행하지 않습니다. 검증하려면 운영 프로젝트가 없는 격리 Linux VM/daemon에서만 opt-in Compose를 실행하고 허용 경로/차단 경로를 확인해야 합니다.

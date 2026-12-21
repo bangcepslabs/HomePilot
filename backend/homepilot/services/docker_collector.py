@@ -8,6 +8,7 @@ payloads or labels other than two Compose identity labels.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -24,6 +25,7 @@ MAX_CONTAINERS = 200
 ID_PATTERN = re.compile(r"^[a-fA-F0-9]{12,64}$")
 COMPOSE_PROJECT = "com.docker.compose.project"
 COMPOSE_SERVICE = "com.docker.compose.service"
+COLLECTOR_TOKEN = os.environ.get("DOCKER_COLLECTOR_TOKEN", "")
 
 
 class DockerSocketConnection(HTTPConnection):
@@ -50,7 +52,7 @@ def safe_projection(summary: dict) -> dict:
     if not ID_PATTERN.fullmatch(container_id):
         raise ValueError("invalid_container_id")
     inspect = docker_get(f"/containers/{quote(container_id, safe='')}/json")
-    labels = ((inspect.get("Config") or {}).get("Labels") or {})
+    labels = (inspect.get("Config") or {}).get("Labels") or {}
     source = dict(inspect)
     source["Names"] = [inspect.get("Name", "")]
     item = parse_docker_container(source)
@@ -105,6 +107,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/health":
             self._respond(200, {"status": "ok"})
         elif self.path == "/v1/containers":
+            provided = self.headers.get("Authorization", "").removeprefix("Bearer ")
+            if len(COLLECTOR_TOKEN) < 32 or not hmac.compare_digest(provided, COLLECTOR_TOKEN):
+                self._respond(401, {"error": "unauthorized"})
+                return
             try:
                 self._respond(200, {"source": "DOCKER_COLLECTOR", "items": get_projection()})
             except Exception:

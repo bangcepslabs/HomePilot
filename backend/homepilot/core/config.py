@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     history_retention_days: int = Field(default=7, ge=1, le=3650)
     history_max_rows: int = Field(default=1000, ge=1, le=10000)
     history_default_hours: int = Field(default=24, ge=1, le=168)
+    aggregate_5m_retention_days: int = Field(default=30, ge=1, le=365)
+    aggregate_1h_retention_days: int = Field(default=365, ge=1, le=1095)
+    aggregate_1d_retention_days: int = Field(default=1095, ge=1, le=3650)
     metrics_enabled: bool = True
     session_ttl_hours: int = Field(default=12, ge=1, le=168)
     login_failure_limit: int = Field(default=5, ge=1, le=20)
@@ -58,6 +61,7 @@ class Settings(BaseSettings):
     service_history_retention_days: int = Field(default=7, ge=1, le=365)
     event_retention_days: int = Field(default=365, ge=1, le=3650)
     docker_collector_url: str | None = None
+    docker_collector_token: SecretStr | None = None
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
@@ -88,6 +92,15 @@ class Settings(BaseSettings):
         if value.rstrip("/") != "http://docker-collector:8765":
             raise ValueError("Docker collector URL must use the private Compose service name")
         return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def require_collector_token_when_enabled(self) -> Self:
+        if self.docker_collector_url and (
+            self.docker_collector_token is None
+            or len(self.docker_collector_token.get_secret_value()) < 32
+        ):
+            raise ValueError("Docker collector requires a token of at least 32 characters")
+        return self
 
     @model_validator(mode="after")
     def validate_security_settings(self) -> Self:

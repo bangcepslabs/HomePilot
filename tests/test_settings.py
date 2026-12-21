@@ -8,6 +8,10 @@ def test_default_server_binding_stays_localhost() -> None:
 
     assert settings.bind_host == "127.0.0.1"
     assert settings.port == 8094
+    assert settings.history_retention_days == 7
+    assert settings.aggregate_5m_retention_days == 30
+    assert settings.aggregate_1h_retention_days == 365
+    assert settings.aggregate_1d_retention_days == 1095
 
 
 def test_non_loopback_binding_is_rejected() -> None:
@@ -21,7 +25,19 @@ def test_collection_mode_rejects_unknown_values() -> None:
 
 
 def test_docker_collector_url_is_fixed_to_private_compose_service() -> None:
-    settings = Settings(_env_file=None, docker_collector_url="http://docker-collector:8765/")
-    assert settings.docker_collector_url == "http://docker-collector:8765"
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, docker_collector_url="http://127.0.0.1:2375")
+        Settings(_env_file=None, docker_collector_url="http://docker-collector:8765/")
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            docker_collector_url="http://127.0.0.1:2375",
+            docker_collector_token="t" * 40,
+        )
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, docker_collector_url="http://docker-collector:8765")
+    enabled = Settings(
+        _env_file=None,
+        docker_collector_url="http://docker-collector:8765",
+        docker_collector_token="t" * 40,
+    )
+    assert enabled.docker_collector_url == "http://docker-collector:8765"

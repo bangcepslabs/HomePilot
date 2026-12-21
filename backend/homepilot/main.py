@@ -23,6 +23,7 @@ from homepilot.db.database import (
     prepare_sqlite_directory,
 )
 from homepilot.db.models import Base
+from homepilot.services.aggregation import aggregate_host_metrics
 from homepilot.services.engine import service_monitor_loop
 
 logger = logging.getLogger("homepilot")
@@ -60,7 +61,7 @@ async def _collect_loop(app: FastAPI) -> None:
                     logger.error(
                         "metric persistence failed", extra={"error_type": type(exc).__name__}
                     )
-            if loop_started - last_cleanup >= 3600:
+            if loop_started - last_cleanup >= 300:
                 try:
                     await asyncio.to_thread(_cleanup_expired, app)
                     last_cleanup = loop_started
@@ -84,9 +85,12 @@ async def _collect_loop(app: FastAPI) -> None:
 def _cleanup_expired(app: FastAPI) -> None:
     from datetime import timedelta
 
-    from homepilot.db.models import AuthSession, HostMetric, utc_now
+    from homepilot.db.models import AuthSession, HostMetric, HostMetricAggregate, utc_now
 
-    cutoff = utc_now() - timedelta(days=app.state.settings.history_retention_days)
+    settings = app.state.settings
+    now = utc_now()
+    aggregate_host_metrics(app.state.session_factory, settings, now)
+    cutoff = now - timedelta(days=settings.history_retention_days)
     with app.state.session_factory.begin() as session:
         _delete_batched(session, HostMetric, HostMetric.id, HostMetric.measured_at < cutoff)
         _delete_batched(
@@ -95,15 +99,35 @@ def _cleanup_expired(app: FastAPI) -> None:
             AuthSession.token_hash,
             AuthSession.expires_at < utc_now(),
         )
+        aggregate_keys = (
+            HostMetricAggregate.host_id,
+            HostMetricAggregate.resolution,
+            HostMetricAggregate.bucket_start,
+        )
+        for resolution, retention_days in (
+            ("5m", settings.aggregate_5m_retention_days),
+            ("1h", settings.aggregate_1h_retention_days),
+            ("1d", settings.aggregate_1d_retention_days),
+        ):
+            predicate = (
+                HostMetricAggregate.resolution == resolution,
+                HostMetricAggregate.bucket_start < now - timedelta(days=retention_days),
+            )
+            _delete_batched(session, HostMetricAggregate, aggregate_keys, predicate)
 
 
 def _delete_batched(session, model, primary_key, predicate, batch_size: int = 500) -> int:
-    from sqlalchemy import delete, select
+    from sqlalchemy import delete, select, tuple_
 
     total = 0
     while True:
-        ids = select(primary_key).where(predicate).limit(batch_size)
-        deleted = session.execute(delete(model).where(primary_key.in_(ids))).rowcount or 0
+        if isinstance(primary_key, tuple):
+            ids = select(*primary_key).where(*predicate).limit(batch_size)
+            condition = tuple_(*primary_key).in_(ids)
+        else:
+            ids = select(primary_key).where(predicate).limit(batch_size)
+            condition = primary_key.in_(ids)
+        deleted = session.execute(delete(model).where(condition)).rowcount or 0
         total += deleted
         if deleted < batch_size:
             return total

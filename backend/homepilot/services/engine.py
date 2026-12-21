@@ -312,14 +312,21 @@ def cleanup_service_history(session_factory, settings: Settings) -> None:
         services = session.scalars(select(Service.id))
         for service_id in services:
             while True:
-                latest_ids = select(ServiceObservation.id).where(
-                    ServiceObservation.service_id == service_id
-                ).order_by(ServiceObservation.observed_at.desc()).limit(1)
-                older_ids = select(ServiceObservation.id).where(
-                    ServiceObservation.service_id == service_id,
-                    ServiceObservation.observed_at < cutoff,
-                    ServiceObservation.id.not_in(latest_ids),
-                ).limit(500)
+                latest_ids = (
+                    select(ServiceObservation.id)
+                    .where(ServiceObservation.service_id == service_id)
+                    .order_by(ServiceObservation.observed_at.desc())
+                    .limit(1)
+                )
+                older_ids = (
+                    select(ServiceObservation.id)
+                    .where(
+                        ServiceObservation.service_id == service_id,
+                        ServiceObservation.observed_at < cutoff,
+                        ServiceObservation.id.not_in(latest_ids),
+                    )
+                    .limit(500)
+                )
                 deleted = session.execute(
                     delete(ServiceObservation).where(ServiceObservation.id.in_(older_ids))
                 ).rowcount

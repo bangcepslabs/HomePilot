@@ -59,9 +59,12 @@ def test_compose_label_with_path_or_secret_like_value_is_dropped(monkeypatch):
                 {
                     "Id": "b" * 64,
                     "Name": "/safe",
-                    "Config": {"Image": "safe:latest", "Labels": {
-                        "com.docker.compose.project": "../../private",
-                    }},
+                    "Config": {
+                        "Image": "safe:latest",
+                        "Labels": {
+                            "com.docker.compose.project": "../../private",
+                        },
+                    },
                     "State": {"Status": "running"},
                 }
                 if path.endswith("/json")
@@ -97,6 +100,34 @@ def test_collector_http_surface_rejects_control_methods():
             assert error.code == 405
         else:
             raise AssertionError("collector accepted a control request")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_collector_projection_requires_internal_bearer_token(monkeypatch):
+    from http.server import ThreadingHTTPServer
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    monkeypatch.setattr(docker_collector, "COLLECTOR_TOKEN", "x" * 40)
+    monkeypatch.setattr(docker_collector, "get_projection", lambda: [])
+    server = ThreadingHTTPServer(("127.0.0.1", 0), docker_collector.Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/v1/containers"
+        try:
+            urlopen(url)
+        except HTTPError as error:
+            assert error.code == 401
+        else:
+            raise AssertionError("collector accepted an unauthenticated request")
+        request = Request(url, headers={"Authorization": f"Bearer {'x' * 40}"})
+        with urlopen(request) as response:
+            assert response.status == 200
     finally:
         server.shutdown()
         server.server_close()

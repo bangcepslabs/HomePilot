@@ -111,6 +111,42 @@ class HistoryResponse(BaseModel):
     truncated: bool
 
 
+class AggregateHistoryPoint(BaseModel):
+    measured_at_utc: datetime
+    measured_at_local: datetime
+    resolution: str
+    observed_samples: int
+    expected_samples: int
+    missing_samples: int
+    quality: str
+    cpu_avg: float | None
+    cpu_min: float | None
+    cpu_max: float | None
+    memory_avg_bytes: float | None
+    memory_min_bytes: int | None
+    memory_max_bytes: int | None
+    swap_avg_bytes: float | None
+    swap_min_bytes: int | None
+    swap_max_bytes: int | None
+    disk_avg_bytes: float | None
+    disk_min_bytes: int | None
+    disk_max_bytes: int | None
+    network_sent_delta_bytes: int | None
+    network_received_delta_bytes: int | None
+    counter_valid_samples: int
+    counter_reset_count: int
+
+
+class AggregateHistoryResponse(BaseModel):
+    host_id: str
+    start_utc: datetime
+    end_utc: datetime
+    resolution: str
+    total: int
+    items: list[AggregateHistoryPoint]
+    truncated: bool
+
+
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=1024)

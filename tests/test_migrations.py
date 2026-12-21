@@ -28,6 +28,7 @@ def test_initial_migration_creates_and_drops_phase_one_schema(tmp_path) -> None:
             "health_check_history",
             "service_events",
             "container_metrics",
+            "host_metric_aggregates",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -67,7 +68,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "c71e6d9a32b1"
+                == "e83bf92a6d41"
             )
     finally:
         engine.dispose()

@@ -5,11 +5,14 @@ on:
     branches:
       - feature/phase-1-host-monitoring
       - feature/phase-2-service-monitoring
+      - feature/phase-2-1-docker-integration
   pull_request:
     branches:
       - main
       - feature/phase-0-initialization
       - feature/phase-1-host-monitoring
+      - feature/phase-2-service-monitoring
+      - feature/phase-2-1-docker-integration
 
 permissions:
   contents: read

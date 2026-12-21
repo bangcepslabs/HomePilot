@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from urllib.error import URLError
+from urllib.request import Request as URLRequest
 from urllib.request import urlopen
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -24,6 +25,7 @@ from homepilot.core.config import Settings
 from homepilot.db.models import (
     HealthCheckHistory,
     HostMetric,
+    HostMetricAggregate,
     Service,
     ServiceEvent,
     ServiceObservation,
@@ -322,7 +324,12 @@ def docker_containers(
     collector_url = request.app.state.settings.docker_collector_url
     if collector_url:
         try:
-            with urlopen(f"{collector_url.rstrip('/')}/v1/containers", timeout=8) as response:
+            token = request.app.state.settings.docker_collector_token.get_secret_value()
+            collector_request = URLRequest(
+                f"{collector_url.rstrip('/')}/v1/containers",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            with urlopen(collector_request, timeout=8) as response:
                 payload = json.loads(response.read(2 * 1024 * 1024))
             if payload.get("source") != "DOCKER_COLLECTOR" or not isinstance(
                 payload.get("items"), list
@@ -381,24 +388,40 @@ def retention_preview(request: Request, session: Session = Depends(get_session))
     }
     eligible = {
         "raw_metrics": session.scalar(
-            select(func.count()).select_from(HostMetric).where(
-                HostMetric.measured_at < cutoffs["raw_metrics"]
-            )
+            select(func.count())
+            .select_from(HostMetric)
+            .where(HostMetric.measured_at < cutoffs["raw_metrics"])
         )
         or 0,
         "health_history": session.scalar(
-            select(func.count()).select_from(HealthCheckHistory).where(
-                HealthCheckHistory.checked_at < cutoffs["health_history"]
-            )
+            select(func.count())
+            .select_from(HealthCheckHistory)
+            .where(HealthCheckHistory.checked_at < cutoffs["health_history"])
         )
         or 0,
         "events": session.scalar(
-            select(func.count()).select_from(ServiceEvent).where(
-                ServiceEvent.occurred_at < cutoffs["events"]
-            )
+            select(func.count())
+            .select_from(ServiceEvent)
+            .where(ServiceEvent.occurred_at < cutoffs["events"])
         )
         or 0,
     }
+    for resolution, retention_days in (
+        ("5m", settings.aggregate_5m_retention_days),
+        ("1h", settings.aggregate_1h_retention_days),
+        ("1d", settings.aggregate_1d_retention_days),
+    ):
+        eligible[f"aggregate_{resolution}"] = (
+            session.scalar(
+                select(func.count())
+                .select_from(HostMetricAggregate)
+                .where(
+                    HostMetricAggregate.resolution == resolution,
+                    HostMetricAggregate.bucket_start < now - timedelta(days=retention_days),
+                )
+            )
+            or 0
+        )
     return {
         "as_of": now,
         "eligible_row_counts": eligible,
@@ -407,6 +430,9 @@ def retention_preview(request: Request, session: Session = Depends(get_session))
             "raw_metrics": settings.history_retention_days,
             "health_history": settings.service_history_retention_days,
             "events": settings.event_retention_days,
+            "aggregate_5m": settings.aggregate_5m_retention_days,
+            "aggregate_1h": settings.aggregate_1h_retention_days,
+            "aggregate_1d": settings.aggregate_1d_retention_days,
         },
         "deletes_data": False,
     }

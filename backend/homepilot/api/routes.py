@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from homepilot import __version__
 from homepilot.api.schemas import (
     AdminResponse,
+    AggregateHistoryPoint,
+    AggregateHistoryResponse,
     CollectorState,
     CurrentMetricsResponse,
     HealthResponse,
@@ -33,7 +35,15 @@ from homepilot.core.auth import (
     verify_password,
 )
 from homepilot.db.database import sqlite_file_sizes
-from homepilot.db.models import Admin, AuthSession, Host, HostMetric, LoginThrottle, utc_now
+from homepilot.db.models import (
+    Admin,
+    AuthSession,
+    Host,
+    HostMetric,
+    HostMetricAggregate,
+    LoginThrottle,
+    utc_now,
+)
 
 logger = logging.getLogger(__name__)
 public_router = APIRouter()
@@ -336,6 +346,87 @@ def metrics_history(
         end_utc=end_at,
         bucket_seconds=bucket_seconds,
         points=points,
+        truncated=truncated,
+    )
+
+
+@api_router.get("/host/metrics/aggregates", response_model=AggregateHistoryResponse)
+def metric_aggregates(
+    request: Request,
+    start: datetime | None = Query(default=None),
+    end: datetime | None = Query(default=None),
+    resolution: str = Query(default="auto", pattern=r"^(auto|5m|1h|1d)$"),
+    limit: int = Query(default=1000, ge=1, le=5000),
+    session: Session = Depends(get_session),
+) -> AggregateHistoryResponse:
+    settings = request.app.state.settings
+    end_at = _as_utc(end) if end else utc_now()
+    start_at = _as_utc(start) if start else end_at - timedelta(days=1)
+    if start_at >= end_at:
+        raise HTTPException(status_code=422, detail="start must be earlier than end")
+    span = end_at - start_at
+    if resolution == "auto":
+        resolution = (
+            "5m"
+            if span <= timedelta(days=settings.aggregate_5m_retention_days)
+            else ("1h" if span <= timedelta(days=settings.aggregate_1h_retention_days) else "1d")
+        )
+    retention = {
+        "5m": settings.aggregate_5m_retention_days,
+        "1h": settings.aggregate_1h_retention_days,
+        "1d": settings.aggregate_1d_retention_days,
+    }[resolution]
+    if span > timedelta(days=retention):
+        raise HTTPException(status_code=422, detail="time range exceeds aggregate retention")
+    query = (
+        select(HostMetricAggregate)
+        .where(
+            HostMetricAggregate.host_id == settings.host_id,
+            HostMetricAggregate.resolution == resolution,
+            HostMetricAggregate.bucket_start >= start_at,
+            HostMetricAggregate.bucket_start <= end_at,
+        )
+        .order_by(HostMetricAggregate.bucket_start.asc())
+        .limit(limit + 1)
+    )
+    rows = list(session.scalars(query))
+    truncated = len(rows) > limit
+    rows = rows[:limit]
+    items = [
+        AggregateHistoryPoint(
+            measured_at_utc=row.bucket_start,
+            measured_at_local=_local_time(request, row.bucket_start),
+            resolution=row.resolution,
+            observed_samples=row.observed_samples,
+            expected_samples=row.expected_samples,
+            missing_samples=row.missing_samples,
+            quality=row.quality,
+            cpu_avg=row.cpu_avg,
+            cpu_min=row.cpu_min,
+            cpu_max=row.cpu_max,
+            memory_avg_bytes=row.memory_avg_bytes,
+            memory_min_bytes=row.memory_min_bytes,
+            memory_max_bytes=row.memory_max_bytes,
+            swap_avg_bytes=row.swap_avg_bytes,
+            swap_min_bytes=row.swap_min_bytes,
+            swap_max_bytes=row.swap_max_bytes,
+            disk_avg_bytes=row.disk_avg_bytes,
+            disk_min_bytes=row.disk_min_bytes,
+            disk_max_bytes=row.disk_max_bytes,
+            network_sent_delta_bytes=row.network_sent_delta_bytes,
+            network_received_delta_bytes=row.network_received_delta_bytes,
+            counter_valid_samples=row.counter_valid_samples,
+            counter_reset_count=row.counter_reset_count,
+        )
+        for row in rows
+    ]
+    return AggregateHistoryResponse(
+        host_id=settings.host_id,
+        start_utc=start_at,
+        end_utc=end_at,
+        resolution=resolution,
+        total=len(rows),
+        items=items,
         truncated=truncated,
     )
 
