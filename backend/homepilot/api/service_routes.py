@@ -45,6 +45,16 @@ def _latest(session: Session, service_id: str) -> ServiceObservation | None:
     )
 
 
+def _project_health(service: Service, latest: ServiceObservation | None) -> HealthState:
+    if not service.enabled or latest is None:
+        return HealthState.UNKNOWN
+    if (utc_now() - latest.observed_at).total_seconds() > max(
+        60, service.check_interval_seconds * 3
+    ):
+        return HealthState.STALE
+    return HealthState(latest.health_state)
+
+
 def _serialize(service: Service, latest: ServiceObservation | None) -> ServiceResponse:
     data = {
         key: getattr(service, key)
@@ -89,6 +99,7 @@ def _serialize(service: Service, latest: ServiceObservation | None) -> ServiceRe
                 )
             }
         )
+    data["health_state"] = _project_health(service, latest)
     return ServiceResponse(**data)
 
 
@@ -156,14 +167,7 @@ def services_summary(session: Session = Depends(get_session)) -> dict:
     for service in rows:
         enabled += int(service.enabled)
         latest = _latest(session, service.id)
-        state = "UNKNOWN" if latest is None or not service.enabled else latest.health_state
-        if (
-            latest
-            and service.enabled
-            and (utc_now() - latest.observed_at).total_seconds()
-            > max(60, service.check_interval_seconds * 3)
-        ):
-            state = "STALE"
+        state = _project_health(service, latest).value
         result[state] += 1
     return {"total": len(rows), "enabled": enabled, "health": result}
 
@@ -242,19 +246,8 @@ def service_health(service_id: str, session: Session = Depends(get_session)) -> 
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found")
     latest = _latest(session, service.id)
-    stale = latest is None or (utc_now() - latest.observed_at).total_seconds() > max(
-        60, service.check_interval_seconds * 3
-    )
-    health_state = (
-        HealthState.STALE
-        if stale and latest
-        else HealthState.UNKNOWN
-        if stale
-        else HealthState(latest.health_state)
-    )
     return (
         _serialize(service, latest)
-        .model_copy(update={"health_state": health_state})
         .model_dump(mode="json")
     )
 

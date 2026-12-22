@@ -277,6 +277,62 @@ def test_stale_event_is_emitted_once_and_recovery_is_recorded(tmp_path) -> None:
         assert [event.event_type for event in events].count("SERVICE_RECOVERED") == 1
 
 
+def test_service_api_projects_stale_and_disabled_health_consistently(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'service-projection.db'}",
+        collection_mode="MOCK",
+    )
+    app = create_app(settings, initialize_schema=True)
+    old_time = datetime.now(UTC) - timedelta(minutes=10)
+    with TestClient(app) as client:
+        with app.state.session_factory.begin() as session:
+            session.add(
+                Admin(username="admin", password_hash=hash_password("correct horse battery staple"))
+            )
+            for service_id, enabled in (("stale", True), ("disabled", False)):
+                session.add(
+                    Service(
+                        id=service_id,
+                        name=service_id.title(),
+                        service_type="CUSTOM",
+                        adapter_type="MOCK",
+                        host_id="local",
+                        enabled=enabled,
+                        registered_at=old_time,
+                        modified_at=old_time,
+                        check_interval_seconds=30,
+                    )
+                )
+                session.add(
+                    ServiceObservation(
+                        service_id=service_id,
+                        observed_at=old_time,
+                        execution_state="UNKNOWN",
+                        health_state="HEALTHY",
+                        task_state="UNKNOWN",
+                        source="MOCK",
+                        quality="OBSERVED",
+                    )
+                )
+
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"username": "admin", "password": "correct horse battery staple"},
+            headers={"origin": "http://testserver"},
+        )
+        assert login.status_code == 200
+
+        items = {item["id"]: item for item in client.get("/api/v1/services").json()["items"]}
+        assert items["stale"]["health_state"] == "STALE"
+        assert items["disabled"]["health_state"] == "UNKNOWN"
+        assert client.get("/api/v1/services/stale").json()["health_state"] == "STALE"
+        assert client.get("/api/v1/services/stale/health").json()["health_state"] == "STALE"
+        summary = client.get("/api/v1/services/summary").json()["health"]
+        assert summary["STALE"] == 1
+        assert summary["UNKNOWN"] == 1
+
+
 def test_service_history_cleanup_respects_retention_and_caps_observations(tmp_path) -> None:
     from homepilot.db.models import utc_now
     from homepilot.services.engine import cleanup_service_history
