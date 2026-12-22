@@ -9,6 +9,7 @@ import { Badge, Card, CardHeading, Empty, ErrorState, Loading, Progress } from "
 
 const MetricChart = lazy(() => import("./components/MetricChart"));
 const VirtualOfficePage = lazy(() => import("./components/virtual-office/VirtualOfficePage"));
+const AlertsPage = lazy(() => import("./components/AlertsPage"));
 
 const HEALTH_STATES: Health[] = ["HEALTHY", "DEGRADED", "UNHEALTHY", "OFFLINE", "STALE", "UNKNOWN"];
 const nav = [
@@ -17,7 +18,8 @@ const nav = [
   { to: "/services", label: "서비스", icon: Waypoints },
   { to: "/office", label: "가상 사무실", icon: Building2 },
   { to: "/docker", label: "Docker 발견", icon: Database },
-  { to: "/events", label: "이벤트", icon: Bell },
+  { to: "/alerts", label: "알림센터", icon: Bell },
+  { to: "/events", label: "이벤트", icon: Activity },
   { to: "/preferences", label: "환경 설정", icon: Settings2 },
 ];
 
@@ -25,7 +27,7 @@ export function App() {
   const { theme, toggle } = useTheme();
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   return <Routes><Route path="/login" element={<Login />} /><Route element={<AuthGate />}><Route element={<Shell onTheme={toggle} theme={theme} />}>
-    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
+    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="alerts" element={<Suspense fallback={<div className="auth-loading"><Loading label="알림센터 준비 중" /></div>}><AlertsPage /></Suspense>} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
   </Route></Route><Route path="*" element={<Navigate to="/" replace />} /></Routes>;
 }
 
@@ -45,15 +47,16 @@ function Shell({ onTheme, theme }: { onTheme: () => void; theme: "light" | "dark
   const client = useQueryClient(); const navigate = useNavigate();
   const logout = useMutation({ mutationFn: api.logout, onSuccess: () => { client.clear(); navigate("/login", { replace: true }); } });
   const system = useQuery({ queryKey: ["system"], queryFn: api.system, refetchInterval: 15_000 });
+  const notificationSummary = useQuery({ queryKey: ["notifications"], queryFn: () => api.notifications(true, 1), refetchInterval: 15_000 });
   return <div className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "open" : ""}`}>
       <Link className="brand" to="/" onClick={() => setMobileOpen(false)}><span className="brand-mark">H</span><span><strong>HomePilot</strong><small>HOME LAB CONTROL</small></span></Link>
       <div className="nav-caption">WORKSPACE</div>
-      <nav aria-label="주 메뉴">{nav.map((item) => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>{item.to === "/events" && <span className="nav-dot" />}</NavLink>; })}</nav>
+      <nav aria-label="주 메뉴">{nav.map((item) => { const Icon = item.icon; return <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}><Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>{item.to === "/alerts" && (notificationSummary.data?.unread_count ?? 0) > 0 && <span className="alert-nav-count">{notificationSummary.data?.unread_count}</span>}</NavLink>; })}</nav>
       <div className="sidebar-foot"><div className="privacy-note"><ShieldCheck size={16} /><span>읽기 전용 관제<br /><small>서비스 제어 기능 꺼짐</small></span></div><div className="sidebar-system"><span className={`tiny-indicator ${system.data?.collector_state === "RUNNING" ? "green" : "amber"}`} />수집기 {system.data?.collector_state ? collectorLabel(system.data.collector_state) : "연결 확인 중"}</div></div>
     </aside>
     {mobileOpen && <button className="scrim" aria-label="메뉴 닫기" onClick={() => setMobileOpen(false)} />}
-    <div className="main-wrap"><header className="topbar"><button className="icon-button menu-toggle" onClick={() => setMobileOpen(!mobileOpen)} aria-label="메뉴 열기">{mobileOpen ? <X size={20} /> : <Menu size={20} />}</button><div className="breadcrumb"><span>HomePilot</span><span>/</span><strong>{nav.find((n) => n.to === location.pathname)?.label ?? (location.pathname.startsWith("/services/") ? "서비스 상세" : "관제")}</strong></div><div className="top-actions"><span className="server-pill"><span className="tiny-indicator green" />로컬 서버</span><button className="icon-button" aria-label="테마 전환" onClick={onTheme}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button><div className="user-chip"><span className="avatar">{username.slice(0, 1).toUpperCase()}</span><span>{username}</span><button aria-label="로그아웃" title="로그아웃" className="icon-button small" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={16} /></button></div></div></header><main className="page"><Outlet context={{ theme, onTheme }} /></main><footer className="app-footer"><span>HomePilot · 읽기 전용 관제</span><span>모든 시간은 Asia/Seoul 기준으로 표시됩니다</span></footer></div>
+    <div className="main-wrap"><header className="topbar"><button className="icon-button menu-toggle" onClick={() => setMobileOpen(!mobileOpen)} aria-label="메뉴 열기">{mobileOpen ? <X size={20} /> : <Menu size={20} />}</button><div className="breadcrumb"><span>HomePilot</span><span>/</span><strong>{nav.find((n) => n.to === location.pathname)?.label ?? (location.pathname.startsWith("/services/") ? "서비스 상세" : "관제")}</strong></div><div className="top-actions"><span className="server-pill"><span className="tiny-indicator green" />로컬 서버</span><Link className="icon-button alert-bell" to="/alerts" aria-label={`알림센터, 미확인 ${notificationSummary.data?.unread_count ?? 0}건`}><Bell size={17} />{(notificationSummary.data?.unread_count ?? 0) > 0 && <span>{notificationSummary.data?.unread_count}</span>}</Link><button className="icon-button" aria-label="테마 전환" onClick={onTheme}>{theme === "light" ? <Moon size={17} /> : <Sun size={17} />}</button><div className="user-chip"><span className="avatar">{username.slice(0, 1).toUpperCase()}</span><span>{username}</span><button aria-label="로그아웃" title="로그아웃" className="icon-button small" onClick={() => logout.mutate()} disabled={logout.isPending}><LogOut size={16} /></button></div></div></header><main className="page"><Outlet context={{ theme, onTheme }} /></main><footer className="app-footer"><span>HomePilot · 읽기 전용 관제</span><span>모든 시간은 Asia/Seoul 기준으로 표시됩니다</span></footer></div>
   </div>;
 }
 

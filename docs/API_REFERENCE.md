@@ -132,3 +132,47 @@ HTTP 검사 target은 관리자가 `HOMEPILOT_HEALTH_ALLOWED_TARGETS` JSON 배�
 `GET /api/v1/docker/containers` remains behind administrator authentication. With collector unset or unreachable it returns `source: UNAVAILABLE`, `quality: NOT_CONFIGURED` and an empty candidate list. Before the Collector completes its first Docker observation it returns `source: UNAVAILABLE`, `quality: UNKNOWN`; cached observations older than 15 seconds return `quality: STALE`. The Collector refreshes snapshots in the background every 5 seconds and API requests do not perform Docker daemon calls. If an opt-in collector is reachable, it returns sanitized candidate records and source `DOCKER_COLLECTOR`. Listing a candidate never creates a service. Candidate projections omit env, arbitrary labels, mount/source paths, commands, health log contents, and raw inspect data. The collector profile is not enabled by the default Compose invocation.
 
 When the opt-in Collector is connected, Docker listing uses Engine `all=1`: a stopped but existing container remains a candidate with `execution_state: STOPPED`. Runtime metrics are `null` with `metrics_state: NOT_RUNNING`; no stats request is made for a stopped container. After removal it is absent from the candidate list. Collector unavailable remains `UNAVAILABLE` / `NOT_CONFIGURED`.
+# Phase 5 알림 API
+
+모든 `/api/v1` endpoint는 기존 관리자 세션을 요구한다. POST/PUT/PATCH/DELETE에는 동일 Origin 검증을 적용한다. 목록은 `limit` 1–100, `offset` 0 이상을 지원한다. 시각은 UTC로 저장하고 기존 API 시간 직렬화 정책을 따른다.
+
+| Method | Path | 설명 |
+| --- | --- | --- |
+| GET, POST | `/api/v1/alert-rules` | 규칙 목록과 생성 |
+| PUT, DELETE | `/api/v1/alert-rules/{rule_id}` | 전체 규칙 변경, 삭제(이전 incident 보존) |
+| GET | `/api/v1/incidents?status=&severity=&target_id=&limit=&offset=` | 장애 사건 필터 및 페이지네이션 |
+| GET | `/api/v1/incidents/{incident_id}` | 장애 사건 상세 |
+| POST | `/api/v1/incidents/{incident_id}/acknowledge` | 확인 메모 저장. 복구를 수행하지 않음 |
+| GET | `/api/v1/notifications?unread_only=&limit=&offset=` | 알림 목록, 전체/미확인 건수 |
+| POST | `/api/v1/notifications/{notification_id}/read` | 개별 읽음 처리 |
+| POST | `/api/v1/notifications/read-all` | 미확인 알림을 일괄 읽음 처리 |
+| GET, POST | `/api/v1/notification-channels` | 채널 조회/생성 |
+| PUT, DELETE | `/api/v1/notification-channels/{channel_id}` | 채널 변경/비활성화 |
+| POST | `/api/v1/notification-channels/{channel_id}/test` | 테스트 전달을 outbox에 등록 |
+| GET | `/api/v1/notification-deliveries?limit=&offset=` | 전달 시도 이력 |
+
+규칙 유형은 CPU, MEMORY, DISK, SERVICE_HEALTH, SERVICE_EXECUTION, RESPONSE_TIME, TASK_FAILURE, COLLECTOR, DATA_FRESHNESS다. 규칙 입력에는 `name`, `rule_type`, `target_type`, `target_id`, `enabled`, `warning_threshold`, `critical_threshold`, `duration_seconds`, `critical_duration_seconds`, `consecutive_failures`, `recovery_successes`, `cooldown_seconds`, `channel_ids`가 포함된다. 두 metric threshold는 경고값이 장애값보다 클 수 없다.
+
+ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원문은 가린다. Telegram token/chat ID는 API 모델에 포함하지 않는다. 실제 외부 발송은 채널 활성화 및 안전한 서버 환경변수 설정이 필요하다.
+
+예시:
+
+```json
+{
+  "name": "호스트 CPU 사용률",
+  "rule_type": "CPU",
+  "target_type": "HOST",
+  "target_id": null,
+  "enabled": true,
+  "warning_threshold": 80,
+  "critical_threshold": 95,
+  "duration_seconds": 300,
+  "critical_duration_seconds": 180,
+  "consecutive_failures": 1,
+  "recovery_successes": 2,
+  "cooldown_seconds": 300,
+  "channel_ids": []
+}
+```
+
+빈 `channel_ids`는 내장 HomePilot 알림만 사용한다.

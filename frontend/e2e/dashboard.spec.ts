@@ -83,6 +83,25 @@ test("service registration and settings use only the existing same-origin regist
   expect(postOrigin).toBe("http://127.0.0.1:5173");
 });
 
+test("alert center renders notification and incident states from explicit API fixtures", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/v1/notifications?**", (route) => route.fulfill({ json: { items: [{ id: "notification-fixture", incident_id: "incident-fixture", notification_type: "TRIGGERED", severity: "CRITICAL", title: "Fixture CPU alert", message: "Synthetic fixture threshold breach", created_at: "2026-12-22T00:00:00Z", read_at: null }], total: 1, unread_count: 1, limit: 50, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [{ id: "incident-fixture", rule_id: "rule-fixture", rule_name: "CPU fixture", target_type: "HOST", target_id: null, status: "OPEN", severity: "CRITICAL", first_seen_at: "2026-12-22T00:00:00Z", last_observed_at: "2026-12-22T00:01:00Z", resolved_at: null, observed_value: 96, cause: "Synthetic threshold breach", acknowledgement_note: null, closure_reason: null }], total: 1, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/alert-rules", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/notification-channels", (route) => route.fulfill({ json: [{ id: "in-app", name: "HomePilot internal", channel_type: "IN_APP", enabled: true, config: {}, created_at: "2026-12-22T00:00:00Z", updated_at: "2026-12-22T00:00:00Z" }] }));
+  await page.route("**/api/v1/notification-deliveries?**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 100, offset: 0 } }));
+
+  await page.getByRole("link", { name: /^알림센터, 미확인 \d+건$/ }).click();
+  await expect(page.getByRole("heading", { name: "알림센터" })).toBeVisible();
+  await expect(page.getByText("Fixture CPU alert")).toBeVisible();
+  await expect(page.getByText("미확인 1건")).toBeVisible();
+  await page.getByRole("tab", { name: "장애 사건" }).click();
+  await expect(page.getByText("Synthetic threshold breach")).toBeVisible();
+  mkdirSync("../artifacts/verification/phase5", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/phase5/alerts-${test.info().project.name}.png`, fullPage: true });
+});
+
 
 test("virtual office shows registered services, keeps stale separate, and provides a text list", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-fixture" } }));

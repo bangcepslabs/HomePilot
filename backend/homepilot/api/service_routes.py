@@ -23,6 +23,7 @@ from homepilot.api.service_schemas import (
 from homepilot.core.auth import get_session, require_admin
 from homepilot.core.config import Settings
 from homepilot.db.models import (
+    AlertRule,
     HealthCheckHistory,
     HostMetric,
     HostMetricAggregate,
@@ -195,6 +196,20 @@ def create_service(
             source="REGISTRY",
         )
     )
+    if service.enabled:
+        session.add(
+            AlertRule(
+                name=f"{service.name} Health 상태",
+                rule_type="SERVICE_HEALTH",
+                target_type="SERVICE",
+                target_id=service.id,
+                enabled=True,
+                consecutive_failures=service.failure_threshold,
+                recovery_successes=service.recovery_threshold,
+                cooldown_seconds=300,
+                channel_ids=[],
+            )
+        )
     try:
         session.commit()
     except IntegrityError as exc:
@@ -246,10 +261,7 @@ def service_health(service_id: str, session: Session = Depends(get_session)) -> 
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found")
     latest = _latest(session, service.id)
-    return (
-        _serialize(service, latest)
-        .model_dump(mode="json")
-    )
+    return _serialize(service, latest).model_dump(mode="json")
 
 
 @router.get("/services/{service_id}/history", response_model=list[HealthHistoryItem])

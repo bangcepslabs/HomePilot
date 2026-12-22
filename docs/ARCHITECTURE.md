@@ -66,3 +66,12 @@ React 19.3.1 + TypeScript 5.9.3 + Vite 8.4.5 SPA가 기존 API 계약을 사용�
 # Phase 2-1 update
 
 An opt-in Docker Collector is separated from the API container. It alone mounts the Docker socket and emits a fixed projection over an internal-only Compose network. The API never receives inspect payloads. Collector reads are disabled by default; see [DOCKER_AGENT.md](DOCKER_AGENT.md) for the residual daemon privilege and activation guard. No container control endpoint is implemented.
+# Phase 5 알림 구성요소
+
+알림 엔진은 FastAPI lifespan에서 단일 백그라운드 작업으로 시작하며 2초마다 새로운 저장 표본만 평가한다. 수집 및 HTTP Health Check는 기존 collector/adapter가 소유하고, alert engine은 저장된 `HostMetric`과 `ServiceObservation`을 읽는다. 이 방식은 관측값 중복 수집을 피한다.
+
+규칙 상태(`AlertRuleState`), 현재 장애(`Incident`), 알림(`Notification`), 채널(`NotificationChannel`), 전송 outbox(`NotificationDelivery`)는 기존 SQLAlchemy/SQLite DB에 추가한다. 사건 중복은 SQLite partial unique index로 제한한다. delivery 작업은 별도 thread에서 외부 HTTP 요청을 처리해 메트릭 loop 및 API가 외부 채널 timeout을 기다리지 않게 한다.
+
+내부 알림은 기본 제공하며 Telegram과 ntfy는 비활성 상태로 등록할 수 있다. token은 Settings SecretStr 환경변수로만 받고 저장/API 응답에 포함하지 않는다. ntfy host allowlist 및 SSRF 보호 정책은 `SECURITY.md`, `NOTIFICATION_CHANNELS.md`를 따른다.
+
+현재 SQLite 단일 프로세스 구조를 유지한다. 외부 채널의 정확히 한 번 전송은 보장하지 않으며, 재시작 복구로 SENDING 행을 재시도할 수 있다. 운영 Docker Collector와 서비스 제어를 활성화하지 않는다.

@@ -56,6 +56,33 @@ export type DashboardSummary = {
   events_last_24h: Record<string, number>; docker: { source: string; quality: string };
 };
 
+export type AlertRule = {
+  id: string; name: string; rule_type: string; target_type: "HOST" | "SERVICE"; target_id: string | null;
+  enabled: boolean; warning_threshold: number | null; critical_threshold: number | null;
+  duration_seconds: number; critical_duration_seconds: number; consecutive_failures: number;
+  recovery_successes: number; cooldown_seconds: number; channel_ids: string[];
+  created_at: string; updated_at: string;
+};
+export type Incident = {
+  id: string; rule_id: string | null; rule_name: string; target_type: string; target_id: string | null;
+  status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED"; severity: "INFO" | "WARNING" | "CRITICAL";
+  first_seen_at: string; last_observed_at: string; resolved_at: string | null; observed_value: number | null;
+  cause: string; acknowledgement_note: string | null; closure_reason: string | null;
+};
+export type NotificationItem = {
+  id: string; incident_id: string | null; notification_type: string; severity: string;
+  title: string; message: string; created_at: string; read_at: string | null;
+};
+export type NotificationChannel = {
+  id: string; name: string; channel_type: "IN_APP" | "TELEGRAM" | "NTFY"; enabled: boolean;
+  config: { server_url?: string | null; topic_configured?: boolean }; created_at: string; updated_at: string;
+};
+export type NotificationDelivery = {
+  id: string; notification_id: string; channel_id: string; status: "PENDING" | "SENDING" | "SENT" | "FAILED";
+  attempts: number; next_attempt_at: string; last_error: string | null; sent_at: string | null; created_at: string;
+};
+export type AlertRuleInput = Omit<AlertRule, "id" | "created_at" | "updated_at">;
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
 }
@@ -108,4 +135,22 @@ export const api = {
   characterStates: () => request<CharacterState[]>("/api/v1/characters/states"),
   createService: (value: { id: string; name: string; service_type: "HTTP" | "APPLICATION"; adapter_type: "HTTP" | "BLOGPILOT" | "PUBLICHUB" | "IMMICH"; target_url: string; description?: string; check_interval_seconds: number; timeout_seconds: number; failure_threshold: number; recovery_threshold: number }) => request<Service>("/api/v1/services", { method: "POST", body: JSON.stringify(value) }),
   patchService: (id: string, value: { name?: string; description?: string; enabled?: boolean; target_url?: string; check_interval_seconds?: number; timeout_seconds?: number; failure_threshold?: number; recovery_threshold?: number }) => request<Service>(`/api/v1/services/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(value) }),
+  alertRules: () => request<AlertRule[]>("/api/v1/alert-rules"),
+  createAlertRule: (value: AlertRuleInput) => request<AlertRule>("/api/v1/alert-rules", { method: "POST", body: JSON.stringify(value) }),
+  updateAlertRule: (id: string, value: AlertRuleInput) => request<AlertRule>(`/api/v1/alert-rules/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(value) }),
+  deleteAlertRule: (id: string) => request<void>(`/api/v1/alert-rules/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  incidents: (options: { status?: string; severity?: string; targetId?: string; limit?: number; offset?: number } = {}) => {
+    const params = new URLSearchParams(); if (options.status) params.set("status", options.status); if (options.severity) params.set("severity", options.severity); if (options.targetId) params.set("target_id", options.targetId); params.set("limit", String(options.limit ?? 50)); params.set("offset", String(options.offset ?? 0));
+    return request<{ items: Incident[]; total: number; limit: number; offset: number }>(`/api/v1/incidents?${params}`);
+  },
+  acknowledgeIncident: (id: string, note?: string) => request<Incident>(`/api/v1/incidents/${encodeURIComponent(id)}/acknowledge`, { method: "POST", body: JSON.stringify({ note: note || null }) }),
+  notifications: (unreadOnly = false, limit = 50, offset = 0) => request<{ items: NotificationItem[]; total: number; unread_count: number; limit: number; offset: number }>(`/api/v1/notifications?unread_only=${unreadOnly}&limit=${limit}&offset=${offset}`),
+  markNotificationRead: (id: string) => request<NotificationItem>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "POST" }),
+  markAllNotificationsRead: () => request<{ updated: number }>("/api/v1/notifications/read-all", { method: "POST" }),
+  notificationChannels: () => request<NotificationChannel[]>("/api/v1/notification-channels"),
+  createNotificationChannel: (value: { name: string; channel_type: "TELEGRAM" | "NTFY"; enabled: boolean; server_url?: string; topic?: string }) => request<NotificationChannel>("/api/v1/notification-channels", { method: "POST", body: JSON.stringify(value) }),
+  updateNotificationChannel: (id: string, value: { name: string; channel_type: "TELEGRAM" | "NTFY"; enabled: boolean; server_url?: string; topic?: string }) => request<NotificationChannel>(`/api/v1/notification-channels/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(value) }),
+  deleteNotificationChannel: (id: string) => request<void>(`/api/v1/notification-channels/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  testNotificationChannel: (id: string) => request<{ status: string; notification_id: string }>(`/api/v1/notification-channels/${encodeURIComponent(id)}/test`, { method: "POST" }),
+  notificationDeliveries: () => request<NotificationDelivery[]>("/api/v1/notification-deliveries?limit=100"),
 };

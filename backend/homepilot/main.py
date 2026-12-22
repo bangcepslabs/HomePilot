@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
+from homepilot.api.alert_routes import router as alert_router
 from homepilot.api.routes import api_router, persist_snapshot, public_router
 from homepilot.api.service_routes import router as service_router
 from homepilot.collectors.host import HostMetricsCollector
@@ -25,6 +26,12 @@ from homepilot.db.database import (
 )
 from homepilot.db.models import Base
 from homepilot.services.aggregation import aggregate_host_metrics
+from homepilot.services.alerting import (
+    alert_loop,
+    ensure_default_channels,
+    ensure_default_rules,
+    recover_inflight_deliveries,
+)
 from homepilot.services.engine import service_monitor_loop
 
 logger = logging.getLogger("homepilot")
@@ -86,7 +93,17 @@ async def _collect_loop(app: FastAPI) -> None:
 def _cleanup_expired(app: FastAPI) -> None:
     from datetime import timedelta
 
-    from homepilot.db.models import AuthSession, HostMetric, HostMetricAggregate, utc_now
+    from sqlalchemy import and_
+
+    from homepilot.db.models import (
+        AuthSession,
+        HostMetric,
+        HostMetricAggregate,
+        Incident,
+        Notification,
+        NotificationDelivery,
+        utc_now,
+    )
 
     settings = app.state.settings
     now = utc_now()
@@ -99,6 +116,29 @@ def _cleanup_expired(app: FastAPI) -> None:
             AuthSession,
             AuthSession.token_hash,
             AuthSession.expires_at < utc_now(),
+        )
+        _delete_batched(
+            session,
+            NotificationDelivery,
+            NotificationDelivery.id,
+            NotificationDelivery.created_at
+            < now - timedelta(days=settings.delivery_retention_days),
+        )
+        _delete_batched(
+            session,
+            Notification,
+            Notification.id,
+            Notification.created_at < now - timedelta(days=settings.notification_retention_days),
+        )
+        _delete_batched(
+            session,
+            Incident,
+            Incident.id,
+            and_(
+                Incident.status == "RESOLVED",
+                Incident.resolved_at
+                < now - timedelta(days=settings.resolved_incident_retention_days),
+            ),
         )
         aggregate_keys = (
             HostMetricAggregate.host_id,
@@ -152,17 +192,23 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.storage_error_type = None
         app.state.database_ready = False
         app.state.service_monitor_task = None
+        app.state.alert_task = None
         try:
             prepare_sqlite_directory(settings.database_url)
             if initialize_schema:
                 await asyncio.to_thread(Base.metadata.create_all, engine)
             app.state.database_ready = await asyncio.to_thread(check_database, engine)
+            if app.state.database_ready:
+                await asyncio.to_thread(ensure_default_channels, session_factory)
+                await asyncio.to_thread(ensure_default_rules, session_factory)
+                await asyncio.to_thread(recover_inflight_deliveries, session_factory)
         except Exception as exc:
             logger.error("database initialization failed", extra={"error_type": type(exc).__name__})
         collector.prime()
         app.state.service_monitor_task = asyncio.create_task(
             service_monitor_loop(app), name="service-monitor"
         )
+        app.state.alert_task = asyncio.create_task(alert_loop(app), name="alert-engine")
         app.state.collector_task = asyncio.create_task(
             _collect_loop(app), name="host-metrics-collector"
         )
@@ -178,6 +224,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 app.state.service_monitor_task.cancel()
                 try:
                     await app.state.service_monitor_task
+                except asyncio.CancelledError:
+                    pass
+            if app.state.alert_task is not None:
+                app.state.alert_task.cancel()
+                try:
+                    await app.state.alert_task
                 except asyncio.CancelledError:
                     pass
             await asyncio.to_thread(engine.dispose)
@@ -262,12 +314,14 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.include_router(public_router)
     app.include_router(api_router)
     app.include_router(service_router)
+    app.include_router(alert_router)
 
     # Serve the built SPA from the same origin in runtime images. In development,
     # Vite serves the frontend separately and proxies API requests to port 8094.
     static_root = Path(__file__).resolve().parents[2] / "frontend-dist"
     index_file = static_root / "index.html"
     if index_file.is_file():
+
         @app.get("/{frontend_path:path}", include_in_schema=False)
         async def frontend_files(frontend_path: str):
             reserved_paths = ("api/", "health", "ready", "docs", "openapi.json", "redoc")

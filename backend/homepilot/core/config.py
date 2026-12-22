@@ -61,12 +61,37 @@ class Settings(BaseSettings):
     service_max_count: int = Field(default=100, ge=1, le=1000)
     service_history_retention_days: int = Field(default=7, ge=1, le=365)
     event_retention_days: int = Field(default=365, ge=1, le=3650)
+    notification_retention_days: int = Field(default=365, ge=1, le=3650)
+    resolved_incident_retention_days: int = Field(default=365, ge=1, le=3650)
+    delivery_retention_days: int = Field(default=90, ge=1, le=3650)
+    notification_global_limit_per_minute: int = Field(default=30, ge=1, le=600)
+    notification_channel_limit_per_minute: int = Field(default=10, ge=1, le=300)
+    external_notifications_enabled: bool = False
     docker_collector_url: str | None = None
     docker_collector_token: SecretStr | None = None
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: SecretStr | None = None
+    ntfy_token: SecretStr | None = None
+    notification_allowed_hosts: list[str] = Field(default_factory=list)
+    notification_allowed_private_hosts: list[str] = Field(default_factory=list)
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
     def parse_health_targets(cls, value):
+        if isinstance(value, str):
+            return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
+        return [str(entry).strip().casefold() for entry in value]
+
+    @field_validator("notification_allowed_hosts", mode="before")
+    @classmethod
+    def parse_notification_hosts(cls, value):
+        if isinstance(value, str):
+            return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
+        return [str(entry).strip().casefold() for entry in value]
+
+    @field_validator("notification_allowed_private_hosts", mode="before")
+    @classmethod
+    def parse_private_notification_hosts(cls, value):
         if isinstance(value, str):
             return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
         return [str(entry).strip().casefold() for entry in value]

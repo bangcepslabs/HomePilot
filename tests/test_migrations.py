@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, inspect
 from alembic import command
 
 
-def test_initial_migration_creates_and_drops_phase_one_schema(tmp_path) -> None:
+def test_migrations_create_and_drop_current_schema(tmp_path) -> None:
     database_url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"
     root = Path(__file__).resolve().parents[1]
     config = Config(str(root / "alembic.ini"))
@@ -29,6 +29,12 @@ def test_initial_migration_creates_and_drops_phase_one_schema(tmp_path) -> None:
             "service_events",
             "container_metrics",
             "host_metric_aggregates",
+            "alert_rules",
+            "alert_rule_states",
+            "incidents",
+            "notification_channels",
+            "notifications",
+            "notification_deliveries",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -68,7 +74,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "e83bf92a6d41"
+                == "f15a9c6e2d71"
             )
     finally:
         engine.dispose()

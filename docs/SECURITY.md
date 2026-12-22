@@ -16,3 +16,13 @@ HomePilot API는 Docker socket을 마운트하지 않는다. Docker Collector는
 - 개발 포트는 127.0.0.1:5173, backend port는 127.0.0.1:8094입니다. 외부 바인딩 및 TLS 종료 변경은 하지 않습니다.
 - 서비스 등록 target URL은 backend 허용 host/port 설정을 통과해야 합니다. UI를 SSRF 제어의 대체로 간주하지 않습니다.
 - Docker Collector는 기본 비활성화입니다. 실제 Docker daemon 권한 경계는 Phase 8 전까지 운영 적용 보류입니다.
+# Phase 5 알림 보안 경계
+
+- 규칙/사건/채널/알림 API는 기존 관리자 세션과 CSRF same-origin 검증을 따른다. UI에는 token 조회 필드가 없다.
+- Telegram token/chat ID와 ntfy optional token은 환경변수 SecretStr로만 읽는다. DB에는 채널 이름/유형/활성 및 비밀값 없는 설정만 넣는다. ntfy Topic도 API response에서 숨긴다.
+- generic webhook URL은 제공하지 않는다. Telegram은 고정 HTTPS API만 사용한다. ntfy는 관리자 exact-host allowlist, TLS 검증, request timeout, redirect 차단, body 제한, DNS resolution 검사 및 검증 IP pinning을 적용한다. 사설망은 별도 allowlist가 있어야 하며 localhost, link-local, metadata 주소는 거부한다.
+- 응답 본문, Authorization, token, 원본 HTTP exception은 DB/log에 기록하지 않는다. 실패 이력에는 error type/status만 둔다.
+- Outbox 재시도는 최대 5회, per-channel/global 제한과 cooldown을 적용한다. 429 `Retry-After`를 제한 시간 내 반영한다. 원격 exactly-once는 보장하지 않는다.
+- 알림 API는 서비스 상태 변경/제어를 제공하지 않는다. 장애 acknowledgement는 incident 상태만 바꾸며 서비스 복구/재시작은 Phase 6 승인 범위다.
+- Telegram/ntfy 실제 계정 발송은 이번 Phase에 수행하지 않는다. 외부 채널은 기본 비활성이다.
+- 외부 발송은 `HOMEPILOT_EXTERNAL_NOTIFICATIONS_ENABLED` 기본값 false gate로 차단한다. 환경변수 설정만으로 secret이 존재하더라도 gate 승인 없이는 전송하지 않는다.

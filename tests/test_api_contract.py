@@ -8,7 +8,7 @@ from homepilot.collectors.base import CollectionMode
 from homepilot.collectors.host import HostMetricsCollector
 from homepilot.core.auth import hash_password, token_digest
 from homepilot.core.config import Settings
-from homepilot.db.models import Admin, AuthSession, HostMetric, utc_now
+from homepilot.db.models import Admin, AuthSession, HostMetric, Incident, Notification, utc_now
 from homepilot.main import _cleanup_expired, create_app
 from sqlalchemy import select
 
@@ -35,6 +35,114 @@ def test_system_details_require_admin_session(tmp_path) -> None:
         response = client.get("/api/v1/system/status")
 
     assert response.status_code == 401
+
+
+def test_alert_api_requires_admin_and_csrf_and_keeps_channel_secret_out_of_responses(
+    tmp_path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=f"sqlite:///{tmp_path / 'alerts-api.db'}",
+        notification_allowed_hosts=["notify.example"],
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/alert-rules").status_code == 401
+        _create_admin(app)
+        _login(client)
+        payload = {
+            "name": "CPU fixture",
+            "rule_type": "CPU",
+            "target_type": "HOST",
+            "warning_threshold": 80,
+            "critical_threshold": 95,
+            "duration_seconds": 300,
+            "critical_duration_seconds": 180,
+            "consecutive_failures": 1,
+            "recovery_successes": 2,
+            "cooldown_seconds": 300,
+            "channel_ids": [],
+        }
+        denied = client.post(
+            "/api/v1/alert-rules", json=payload, headers={"Origin": "https://attacker.invalid"}
+        )
+        created = client.post(
+            "/api/v1/alert-rules", json=payload, headers={"Origin": "http://testserver"}
+        )
+        channel = client.post(
+            "/api/v1/notification-channels",
+            json={"name": "fixture telegram", "channel_type": "TELEGRAM", "enabled": False},
+            headers={"Origin": "http://testserver"},
+        )
+        ntfy = client.post(
+            "/api/v1/notification-channels",
+            json={
+                "name": "fixture ntfy",
+                "channel_type": "NTFY",
+                "enabled": False,
+                "server_url": "https://notify.example",
+                "topic": "private-topic-fixture",
+            },
+            headers={"Origin": "http://testserver"},
+        )
+        listed = client.get("/api/v1/notification-channels")
+    assert denied.status_code == 403
+    assert created.status_code == 201
+    assert created.json()["critical_duration_seconds"] == 180
+    assert channel.status_code == 201
+    assert ntfy.status_code == 201
+    assert "private-topic-fixture" not in ntfy.text
+    assert "token" not in listed.text.casefold()
+    assert "chat_id" not in listed.text.casefold()
+    assert "private-topic-fixture" not in listed.text
+
+
+def test_incident_and_notification_list_api_serializes_orm_rows(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=f"sqlite:///{tmp_path / 'alert-list-api.db'}",
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        now = utc_now()
+        with app.state.session_factory.begin() as session:
+            incident = Incident(
+                id="incident-fixture",
+                rule_name="CPU fixture",
+                target_type="HOST",
+                target_key="HOST:local",
+                status="OPEN",
+                severity="CRITICAL",
+                first_seen_at=now,
+                last_observed_at=now,
+                observed_value=96.0,
+                cause="synthetic threshold breach",
+            )
+            session.add(incident)
+            session.add(
+                Notification(
+                    id="notification-fixture",
+                    incident_id=incident.id,
+                    notification_type="FIRING",
+                    severity="CRITICAL",
+                    title="CPU fixture",
+                    message="synthetic notification",
+                )
+            )
+
+        incidents = client.get("/api/v1/incidents?limit=5")
+        notifications = client.get("/api/v1/notifications?limit=5")
+        detail = client.get("/api/v1/incidents/incident-fixture")
+
+    assert incidents.status_code == 200
+    assert incidents.json()["items"][0]["id"] == "incident-fixture"
+    assert notifications.status_code == 200
+    assert notifications.json()["items"][0]["id"] == "notification-fixture"
+    assert detail.status_code == 200
 
 
 def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monkeypatch) -> None:

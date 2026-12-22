@@ -4,7 +4,9 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 3에서는 기존 관제 API를 사용하는 React/TypeScript 대시보드를 추가합니다. 관리자 로그인, 호스트 메트릭, 서비스 상태, Docker 발견, 이벤트를 확인할 수 있습니다. Docker Collector는 기본적으로 꺼져 있고, 읽기 전용 UI는 미구성 상태를 실제 컨테이너가 없는 상태로 바꾸어 표시하지 않습니다. 서비스 런타임 제어, 캐릭터 애니메이션, Ubuntu 운영 배포는 포함하지 않습니다.
+Phase 5에서는 기존 호스트 메트릭과 서비스 관측을 재사용하는 알림 규칙, 장애 사건, 내부 알림 및 선택형 외부 채널 outbox를 추가합니다. Telegram/ntfy는 기본 비활성이고 실제 계정에 메시지를 발송하지 않습니다. Docker Collector는 계속 기본 비활성입니다. 서비스 자동 재시작, Ubuntu 운영 배포 및 운영 Docker 권한 설정은 포함하지 않습니다.
+
+알림 사건은 OPEN, ACKNOWLEDGED, RESOLVED 상태로 관리합니다. 확인 표시는 실제 복구와 별개이며, 근거가 있는 정상 관측 표본만 복구로 기록합니다. 채널 secret은 환경변수로 관리하고, ntfy는 명시된 host allowlist가 없으면 요청하지 않습니다.
 
 ## 운영 원칙
 
