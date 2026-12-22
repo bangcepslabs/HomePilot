@@ -88,3 +88,14 @@ Phase 3 기준과 비교한 production bundle은 다음과 같습니다.
 Phase 4의 기능 및 CI 검증은 완료했습니다. 실 API polling, frontend matrix, backend 회귀, 보안 CI, 현재 파일 및 전체 이력 Gitleaks를 구분해 증거를 확보했습니다. Renderer 내부 texture 수, 전체 브라우저 process 자원, context-lost 해제 이벤트, 실제 GPU와 저사양 실물 device 검증은 남아 있습니다. 따라서 Phase 5 개발 준비는 **가능**하지만 이 미측정 graphics 항목은 제품 배포 sign-off로 간주하지 않습니다. Phase 5는 별도 사용자 승인 전 시작하지 않습니다.
 
 기존 운영 서비스/설정, 네트워크/볼륨, Docker daemon, Ubuntu 서버에는 접근하거나 변경하지 않았습니다. Collector 기본 비활성화를 유지했습니다. Phase 2-1 Full Soak은 재실행하지 않았습니다.
+
+## 최신 SHA 최종 CI 확인 (2026-12-22)
+
+검증 대상 `1822f33a2fc1c827beb2b26194d50affe07980fc`에서 실행한 두 workflow가 모두 성공했습니다.
+
+- [기본 CI run 50972803732](https://github.com/bangcepslabs/HomePilot/actions/runs/50972803732): backend pytest 48 passed, Ruff, runtime/dev pip-audit, Compose 기본 및 test profile, runtime 이미지 빌드와 Trivy, frontend typecheck/ESLint/Vitest, production build, Playwright, npm audit 모두 성공.
+- [Docker 통합 및 보안 run 50972803905](https://github.com/bangcepslabs/HomePilot/actions/runs/50972803905): Gitleaks 현재 checkout 0건, runtime/dev pip-audit, runtime/Collector 이미지 Trivy, CycloneDX SBOM 생성, Compose 전체 profile, 격리 daemon 통합/부정 테스트 모두 성공. 5/10/30 fixture 테스트에서 상태/metrics projection, stop/recovery/deletion/recreation, 후보 검색 검증이 통과했습니다. Full soak job은 이 push가 1회 soak 승인 trigger가 아니므로 실행되지 않았습니다.
+- Trivy 두 이미지 모두 `HIGH,CRITICAL` 검사에서 성공했으며, 해당 기준에서 High/Critical 0건입니다. CycloneDX 1.7 SBOM은 runtime 및 Collector 각각 979 components를 포함합니다.
+- 두 workflow의 run head SHA는 모두 위 `1822f33...`와 일치합니다. CI run 링크와 결과는 이 보고서 갱신 커밋보다 한 단계 앞선 검증 대상 SHA의 증거이며, 뒤따르는 보고서 전용 커밋에는 별도 CI가 실행됩니다.
+
+저장소는 private로 확인했습니다. 현재 GitHub 공식 Linux 표준 runner 단가 USD 0.006/분을 적용하고 job별 분 단위 올림을 반영한 이번 검증 workflow 두 쌍의 예상 compute 비용은 누적 약 **USD 0.12**입니다. 계정의 포함 사용량 및 실제 청구 잔액은 확인할 수 없어 실제 청구액은 미확인입니다. 이 산정은 USD 0.30 상한 아래이며 결제 설정은 변경하지 않았습니다.
