@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { CharacterState, Service } from "../../lib/api";
+import { combineOfficeServices, officeLayout, officeState, serviceRole } from "./model";
+
+const service = (patch: Partial<Service> = {}): Service => ({
+  id: "sample", name: "Sample", service_type: "APPLICATION", description: null, target_url: null,
+  host_id: "local", adapter_type: "HTTP", enabled: true, execution_state: "RUNNING", health_state: "HEALTHY",
+  task_state: "IDLE", task_name: null, source: "HTTP", quality: "OBSERVED", last_observed_at: null,
+  response_ms: null, error_type: null, last_success_at: null, last_failure_at: null,
+  check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2, ...patch,
+});
+const character = (state: CharacterState["state"]): CharacterState => ({ service_id: "sample", state, reason: "API confirmed", observed_at: null, task_completed_at: null });
+
+describe("virtual office status mapping", () => {
+  it("uses only API character state and never infers work from a running service", () => {
+    expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
+    expect(officeState(service(), character("WORKING"))).toBe("WORKING");
+    expect(officeState(service(), character("IDLE"))).toBe("IDLE");
+  });
+  it("clears stale task animation and keeps health separate", () => {
+    expect(officeState(service({ health_state: "STALE" }), character("WORKING"))).toBe("UNKNOWN");
+  });
+  it("joins only registered services and lays out the requested slots", () => {
+    const joined = combineOfficeServices([service()], [character("SUCCESS"), { ...character("ERROR"), service_id: "unregistered" }]);
+    expect(joined).toHaveLength(1);
+    expect(joined[0]?.state).toBe("SUCCESS");
+    expect(officeLayout(30)).toHaveLength(30);
+    expect(officeLayout(30)[29]).toEqual({ index: 29, x: 826, y: 772 });
+  });
+  it("uses stable identifiers for named service roles", () => {
+    expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");
+    expect(serviceRole(service({ id: "homepilot-main" }))).toBe("관제실 관리자");
+    expect(serviceRole(service({ id: "publichub-main" }))).toBe("데이터 분석가");
+    expect(serviceRole(service({ id: "immich-main" }))).toBe("사진 관리자");
+    expect(serviceRole(service({ id: "docker-collector" }))).toBe("서버 엔지니어");
+    expect(serviceRole(service({ id: "custom" }))).toBe("기본 캐릭터");
+  });
+});

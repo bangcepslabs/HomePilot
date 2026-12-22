@@ -61,3 +61,11 @@ docker compose run --rm app python -m homepilot.cli bootstrap-admin --username a
 관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. Compose는 `127.0.0.1:8094`에 바인딩합니다. Vite 개발 화면은 `http://127.0.0.1:5173`에서 열고 API를 8094로 proxy합니다. 8093은 기존 BlogPilot 용도로 유지합니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
 
 운영 설정을 적용할 때는 TLS를 제공하는 로컬 reverse proxy가 준비된 뒤 `compose.production.yaml` overlay를 사용합니다. Ubuntu의 포트 가용성, host agent 연동 및 재부팅 동작은 아직 검증되지 않았습니다.
+## Phase 4: 가상 사무실
+
+등록된 서비스의 실제 API 상태를 2D 가상 사무실과 접근 가능한 HTML 목록으로 확인할 수 있습니다. PixiJS 화면은 `/office` 경로에서만 지연 로딩됩니다. Health와 작업 상태를 별도로 표시하며, 오래된 관측을 작업 중으로 표현하지 않습니다. Docker Collector는 계속 기본 비활성 상태입니다.
+
+- [가상 사무실 아키텍처](docs/VIRTUAL_OFFICE_ARCHITECTURE.md)
+- [캐릭터 상태 매핑](docs/CHARACTER_STATE_MAPPING.md)
+- [에셋 및 라이선스](docs/ASSET_LICENSES.md)
+- [Phase 4 보고서](docs/PHASE_4_REPORT.md)

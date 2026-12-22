@@ -2,9 +2,9 @@ name: Docker integration and security
 
 on:
   push:
-    branches: [feature/phase-2-1-docker-integration, feature/phase-3-dashboard]
+    branches: [feature/phase-2-1-docker-integration, feature/phase-3-dashboard, feature/phase-4-virtual-office]
   pull_request:
-    branches: [feature/phase-2-1-docker-integration, feature/phase-3-dashboard]
+    branches: [feature/phase-2-1-docker-integration, feature/phase-3-dashboard, feature/phase-4-virtual-office]
 
 permissions:
   contents: read

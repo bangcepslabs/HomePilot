@@ -1,0 +1,48 @@
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, Minus, Plus, RotateCcw, ShieldCheck } from "lucide-react";
+import { Link } from "react-router";
+import { api } from "../../lib/api";
+import { when } from "../../lib/format";
+import { useTheme } from "../../lib/theme";
+import { Badge, Card, CardHeading, Empty, ErrorState, Loading } from "../ui";
+import { combineOfficeServices, serviceRole } from "./model";
+
+const OfficeCanvas = lazy(() => import("./OfficeCanvas"));
+const stateLabels: Record<string, string> = { UNKNOWN: "상태 확인 중", IDLE: "휴식 중", WORKING: "확인된 작업 중", SUCCESS: "최근 작업 완료", WARNING: "주의 필요", ERROR: "작업 실패", OFFLINE: "자리 비움" };
+
+export default function VirtualOfficePage() {
+  const refreshSeconds = useTheme((state) => state.refreshSeconds);
+  const theme = useTheme((state) => state.theme);
+  const servicesQuery = useQuery({ queryKey: ["services", 0], queryFn: () => api.services(100, 0), refetchInterval: refreshSeconds * 1000 });
+  const statesQuery = useQuery({ queryKey: ["characters"], queryFn: api.characterStates, refetchInterval: refreshSeconds * 1000 });
+  const docker = useQuery({ queryKey: ["docker", 100], queryFn: () => api.docker(100), refetchInterval: refreshSeconds * 1000 });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [canvasReady, setCanvasReady] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const services = useMemo(() => combineOfficeServices(servicesQuery.data?.items ?? [], statesQuery.data ?? []), [servicesQuery.data, statesQuery.data]);
+  const selected = services.find((item) => item.service.id === selectedId) ?? services[0];
+  const events = useQuery({ queryKey: ["events", 5, 0, selected?.service.id], queryFn: () => api.events(5, 0, { serviceId: selected?.service.id }), enabled: Boolean(selected), refetchInterval: refreshSeconds * 2_000 });
+  const unavailable = servicesQuery.isError || statesQuery.isError;
+
+  return <>
+    <div className="page-title office-title"><div><div className="eyebrow">HomePilot / 가상 공간</div><h1 data-testid="office-page-title">가상 사무실</h1><p>등록된 서비스 상태를 캐릭터와 작업 공간으로 보여줍니다. 작업 상태는 확인된 API 결과만 표시합니다.</p></div><div className="office-live"><span className="pulse" />{refreshSeconds}초마다 갱신</div></div>
+    <div className="office-summary" aria-label="가상 사무실 요약"><span><strong>{services.length}</strong> 등록 서비스</span><span><strong>{services.filter((item) => item.state === "WORKING").length}</strong> 확인된 작업</span><span><strong>{services.filter((item) => item.service.health_state === "STALE").length}</strong> 오래된 관측</span><span className="office-docker"><ShieldCheck size={16} /> Docker Collector · {docker.data?.quality ?? (docker.isError ? "확인 불가" : "확인 중")}</span></div>
+    {unavailable && <ErrorState detail="서비스 또는 캐릭터 상태를 불러오지 못했습니다. 아래에 마지막으로 확인 가능한 서비스 목록을 표시합니다." />}
+    <div className="office-layout">
+      <Card className="office-scene-card"><div className="office-scene-heading"><CardHeading eyebrow="2D 서비스 공간" title="관측된 서비스" /><div className="office-controls"><button className="button subtle-button" aria-label="축소" onClick={() => setZoom((value) => Math.max(0.65, +(value - 0.15).toFixed(2)))}><Minus size={15} /></button><span aria-live="polite">{Math.round(zoom * 100)}%</span><button className="button subtle-button" aria-label="확대" data-testid="office-zoom-in" onClick={() => setZoom((value) => Math.min(1.6, +(value + 0.15).toFixed(2)))}><Plus size={15} /></button><button className="button subtle-button" aria-label="화면 맞춤" onClick={() => setZoom(1)}><RotateCcw size={15} /></button></div></div>
+        <label className="office-motion"><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> 애니메이션 줄이기</label>
+        {servicesQuery.isPending ? <Loading label="등록된 서비스를 불러오는 중" /> : services.length ? canvasReady ? <Suspense fallback={<div className="office-canvas-loading" data-testid="office-canvas-loading"><Loading label="사무실 화면 준비 중" /></div>}><OfficeCanvas services={services} theme={theme} zoom={zoom} reducedMotion={reducedMotion} onReady={setCanvasReady} /></Suspense> : <div className="office-canvas-fallback" data-testid="office-canvas-fallback" role="status">이 브라우저에서 2D 화면을 시작하지 못했습니다. 서비스 목록은 계속 사용할 수 있습니다.</div> : servicesQuery.isError ? <Empty title="서비스 정보를 확인할 수 없습니다" detail="연결 상태를 확인한 뒤 다시 시도해 주세요." /> : <Empty title="등록된 서비스가 없습니다" detail="서비스를 등록하면 이 공간에 관측 상태가 표시됩니다." />}
+        <p className="office-canvas-note">화면에는 서비스 레지스트리에 등록된 항목만 나타납니다. Docker 발견 후보는 동의 전까지 이곳에 등록되지 않습니다.</p>
+      </Card>
+      <Card className="office-detail-card"><CardHeading eyebrow="서비스 정보" title={selected?.service.name ?? "서비스 선택"} action={selected && <Link to={`/services/${encodeURIComponent(selected.service.id)}`} className="text-link">상세 <ArrowUpRight size={14} /></Link>} />
+        {selected ? <><div className="office-character-state"><span className={`office-state-orb ${selected.state.toLowerCase()}`} aria-hidden="true" /><div><strong data-testid="office-character-state">{stateLabels[selected.state]}</strong><small>{serviceRole(selected.service)} · {selected.character?.reason ?? "캐릭터 상태 미확인"}</small></div><span className="office-selected-label">선택됨</span></div>
+          <dl className="office-facts"><div><dt>서비스 상태</dt><dd><Badge value={selected.service.health_state} label={selected.service.health_state === "STALE" ? "오래된 관측" : undefined} /></dd></div><div><dt>실행 상태</dt><dd>{selected.service.execution_state}</dd></div><div><dt>작업 상태</dt><dd>{selected.service.health_state === "STALE" ? "STALE · 마지막 값만 확인됨" : selected.service.task_state}</dd></div><div><dt>확인된 작업</dt><dd>{selected.service.health_state === "STALE" ? "현재 작업 확인 불가" : selected.service.task_name ?? "확인된 작업 없음"}</dd></div><div><dt>작업 완료</dt><dd>{when(selected.character?.task_completed_at)}</dd></div><div><dt>마지막 관측</dt><dd>{when(selected.service.last_observed_at)}</dd></div><div><dt>최근 성공</dt><dd>{when(selected.service.last_success_at)}</dd></div><div><dt>최근 실패</dt><dd>{when(selected.service.last_failure_at)}</dd></div><div><dt>관측 출처</dt><dd>{selected.service.source} · {selected.service.quality}</dd></div><div><dt>응답 시간</dt><dd>{selected.service.response_ms == null ? "확인 불가" : `${selected.service.response_ms} ms`}</dd></div></dl>
+          <div className="office-recent"><strong>최근 상태 이벤트</strong>{events.isPending ? <Loading label="이벤트 확인 중" /> : events.isError ? <span>이벤트를 불러오지 못했습니다.</span> : events.data.items.length ? events.data.items.map((event) => <div key={event.id}><span>{event.event_type}</span><time>{when(event.occurred_at)}</time></div>) : <span>표시할 이벤트가 없습니다.</span>}</div>
+        </> : <Empty title="서비스를 선택해 주세요" detail="등록된 서비스 상태와 최근 이벤트를 이곳에서 확인할 수 있습니다." />}
+      </Card>
+    </div>
+    <Card className="office-service-list"><CardHeading eyebrow="접근성 대체 목록" title="서비스 상태 목록" /><ul>{services.map((item) => <li key={item.service.id}><button className={selected?.service.id === item.service.id ? "selected" : ""} onClick={() => setSelectedId(item.service.id)}><span className="office-list-name"><strong>{item.service.name}</strong><small>{item.service.id}</small></span><span className="office-list-state">{stateLabels[item.state]}</span><Badge value={item.service.health_state} /></button></li>)}</ul>{!services.length && !servicesQuery.isPending && <p className="office-canvas-note">등록된 서비스가 없습니다.</p>}</Card>
+  </>;
+}

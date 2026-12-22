@@ -7,6 +7,7 @@ on:
       - feature/phase-2-service-monitoring
       - feature/phase-2-1-docker-integration
       - feature/phase-3-dashboard
+      - feature/phase-4-virtual-office
   pull_request:
     branches:
       - main
@@ -15,6 +16,7 @@ on:
       - feature/phase-2-service-monitoring
       - feature/phase-2-1-docker-integration
       - feature/phase-3-dashboard
+      - feature/phase-4-virtual-office
 
 permissions:
   contents: read
@@ -78,6 +80,7 @@ jobs:
           name: phase-3-browser-evidence
           path: |
             artifacts/verification/phase3/
+            artifacts/verification/phase4/screenshots/
             frontend/playwright-report/
           if-no-files-found: ignore
           retention-days: 14

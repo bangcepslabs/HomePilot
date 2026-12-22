@@ -28,6 +28,7 @@ playwright-report/
 test-results/
 test-results-soak/
 artifacts/verification/phase3/
+artifacts/verification/phase4/
 
 # Runtime data, databases, and logs
 *.db

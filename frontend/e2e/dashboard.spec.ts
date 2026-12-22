@@ -82,3 +82,43 @@ test("service registration and settings use only the existing same-origin regist
   expect(postBody?.timeout_seconds).toBe(3);
   expect(postOrigin).toBe("http://127.0.0.1:5173");
 });
+
+
+test("virtual office shows registered services, keeps stale separate, and provides a text list", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-fixture" } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: 1, limit: 100, offset: 0, items: [{ id: "blogpilot-fixture", name: "BlogPilot fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "BLOGPILOT", enabled: true, execution_state: "RUNNING", health_state: "STALE", task_state: "RUNNING", task_name: "fixture task", source: "MOCK", quality: "MOCK", last_observed_at: "2026-12-21T00:00:00Z", response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }] } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: "blogpilot-fixture", state: "WORKING", reason: "fixture only", observed_at: "2026-12-21T00:00:00Z", task_completed_at: null }] }));
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.goto("/office");
+  await expect(page.getByTestId("office-page-title")).toBeVisible();
+  await expect(page.getByText("BlogPilot fixture").first()).toBeVisible();
+  await expect(page.getByTestId("office-character-state")).toHaveText("상태 확인 중");
+  await expect(page.getByText("오래된 관측").first()).toBeVisible();
+  await expect(page.getByText("확인된 작업 중")).toHaveCount(0);
+  await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
+  await page.getByTestId("office-zoom-in").click();
+  await expect(page.getByText("115%")).toBeVisible();
+  mkdirSync("../artifacts/verification/phase4/screenshots", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/phase4/screenshots/office-fixture-${test.info().project.name}.png`, fullPage: true });
+  if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "character-fixture" } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
+  const states = ["UNKNOWN", "IDLE", "WORKING", "SUCCESS", "WARNING", "ERROR", "OFFLINE"] as const;
+  const now = new Date().toISOString();
+  const services = states.map((state) => ({ id: `state-${state.toLowerCase()}`, name: `${state} fixture`, service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "HTTP", enabled: true, execution_state: "UNKNOWN", health_state: "HEALTHY", task_state: "UNKNOWN", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: states.map((state) => ({ service_id: `state-${state.toLowerCase()}`, state, reason: "fixture only", observed_at: now, task_completed_at: null })) }));
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.goto("/office");
+  await expect(page.getByTestId("office-page-title")).toBeVisible();
+  await expect(page.locator(".office-service-list li")).toHaveCount(7);
+  await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
+  mkdirSync("../artifacts/verification/phase4/screenshots", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/phase4/screenshots/office-character-states-${test.info().project.name}.png`, fullPage: true });
+});

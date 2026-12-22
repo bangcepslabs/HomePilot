@@ -40,3 +40,12 @@ Phase 4 연결을 위해 backend `/api/v1/characters/states` 응답 타입을 �
 응답 타입은 backend 계약과 일치합니다. `null` 수치는 “확인 불가”로 표시하고 0으로 치환하지 않습니다. `UNKNOWN`, `STALE`, `NOT_CONFIGURED`, `MOCK` 및 실제 collector 관측 출처를 별도로 표시합니다. Docker Collector가 없으면 빈 실제 컨테이너 표를 만들지 않고 미구성 안내를 표시합니다.
 
 모든 날짜 표시는 브라우저 `Intl`을 사용해 `Asia/Seoul`로 변환합니다. API 및 내부 UTC 값은 원본으로 보존합니다.
+## Phase 4 가상 사무실
+
+`/office` 경로는 React Router의 `React.lazy`/`Suspense`로 분리하며, 가상 사무실에 진입한 뒤 PixiJS 캔버스를 별도 청크로 불러옵니다. 초기 dashboard JavaScript bundle에는 PixiJS 렌더러가 들어가지 않습니다. 서비스 및 캐릭터 데이터는 각각 기존 `services`와 `characters` TanStack Query cache key를 사용해 기존 polling과 결합합니다. 서비스 상태 외에 선택 서비스 이벤트를 기존 events endpoint에서 요청합니다.
+
+실제 등록 서비스만 화면에 넣고 `service_id`로 API 상태를 결합합니다. 캐릭터 API 응답이 없으면 `UNKNOWN`, 서비스 Health가 `STALE`이면 이전 작업 상태와 무관하게 `UNKNOWN`으로 그립니다. 상태 목록, 서비스 상세 및 장애 표시는 Pixi canvas 바깥의 React/HTML입니다. WebGL이 시작되지 않아도 텍스트 목록을 사용할 수 있습니다.
+
+PixiJS `8.24.0`은 exact version으로 고정했습니다. 최대 30 FPS, 문서 hidden/offscreen 시 ticker 중지, reduced motion 지원과 경로 해제 시 Application/observer/listener 정리를 구현했습니다. 새 경로의 설계 및 상태 규칙은 [가상 사무실 아키텍처](VIRTUAL_OFFICE_ARCHITECTURE.md)와 [캐릭터 상태 매핑](CHARACTER_STATE_MAPPING.md)을 참조합니다.
+
+Vite 개발 proxy는 API 요청의 `Origin`을 `http://127.0.0.1:8094`로 고정 전달합니다. 이 설정은 개발 proxy의 upstream 요청에만 적용하며 FastAPI의 same-origin 검사 조건은 그대로 유지합니다.
