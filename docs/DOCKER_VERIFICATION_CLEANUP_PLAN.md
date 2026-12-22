@@ -55,3 +55,52 @@ BuildKit은 전역 공유 캐시입니다. `docker builder du --verbose`에는 �
 ## 결론
 
 8개 project에 실행 중인 컨테이너는 없었습니다. 종료된 컨테이너 writable layer는 매우 작고, 과거 프로젝트에서 측정 가능한 안전 후보는 주로 data volume과 이미지 unique layer입니다. 그러나 검증 증거, 공유 image, unresolved temp credential 및 Compose 밖 volume의 소유 불확실성 때문에 이번에는 리소스를 하나도 지우지 않았습니다. 큰 BuildKit cache는 프로젝트별 산정이 불가하여 제외했습니다. 삭제 승인은 이후 정확한 목록·예상 공간 회수량과 함께 별도로 받아야 합니다.
+
+## 승인된 정리 결과
+
+정리 승인 후 삭제 직전 상태를 다시 확인했습니다. `homepilot-phase4-verification` Compose project와 앱 컨테이너는 `exited(1)` / `Exited (143)`였고, 해당 SHA의 기본 CI와 Docker 통합 workflow도 모두 완료 상태였습니다. 따라서 현재 실행 중인 Phase 4 검증은 없었지만 Phase 4 컨테이너·이미지·볼륨·네트워크는 계속 보호했습니다.
+
+삭제 직전에는 승인 대상 7개 Compose project의 컨테이너가 이미 모두 사라져 있었습니다. Phase 2 health fixture 3개도 존재하지 않았습니다. 이 컨테이너들은 이번 정리 명령으로 제거하지 않았으며, 언제/누가 제거했는지는 확인할 수 없습니다. 보존된 Phase 4 앱이 현재 전체 목록에서 유일한 HomePilot 컨테이너였습니다.
+
+확인 후 삭제한 리소스:
+
+- project label과 mount 참조가 없는 named volume 7개: `homepilot-phase11_data`, `homepilot-phase2_data`, `homepilot-phase2-soak_data`, `homepilot-phase2-final_data`, `homepilot-phase2-soak-final_data`, `homepilot-phase2-1_data`, `homepilot-phase3_data`
+- 참조가 0인 이름 기반 volume 2개: `homepilot-phase11-old-db-copy`, `homepilot-phase2-1-trivy-cache`
+- Compose project label이 승인 대상과 일치하고 endpoint가 0인 전용 network 9개: phase11 private, phase2 private, phase2-soak private, phase2-final private, phase2-soak-final private, phase2-1 observer/private, phase3 observer/private
+- 컨테이너 참조가 없고 Phase 4 image가 아닌 image tag 14개: `homepilot:phase11-alpine-test`, `homepilot:phase11-alpine`, `homepilot:phase11-bookworm`, `homepilot:phase11-trixie`, `homepilot:phase1-alpine-secured`, `homepilot:phase2`, `homepilot-test:phase2`, `homepilot:phase2-1`, `homepilot-test:phase2-1`, `homepilot:phase21-final-local`, `homepilot-collector:phase21-final-local`, `homepilot-test:phase21-final-local`, `homepilot-test:phase21-resume-local`, `homepilot-test:phase3`. `phase21-final-local` 앱/Collector 두 tag는 같은 image ID여서 image object 13개가 제거됐습니다. 다른 tag가 참조하는 공통 layer는 남겼습니다.
+
+`homepilot-phase2-soak-final_data`는 read-only 검사에서 파일 2개(총 503,840 bytes), SQLite DB 1개와 `.phase2-test-credential` 32-byte 파일이 확인됐습니다. 파일 내용은 출력하거나 재사용하지 않았습니다. 이 볼륨은 이름과 Compose label상 격리 테스트 데이터였고 검증 JSON/스크린샷은 별도 `artifacts/verification/phase4/` 경로에 존재해 볼륨을 삭제했습니다. 이에 해당 local test 계정 DB 및 파일 credential은 함께 폐기됐습니다. 이 파일이 별도 위치에 복사되었는지 여부는 검사하거나 단정할 수 없습니다.
+
+`homepilot-phase11-old-db-copy`는 Compose project label이 없었습니다. HomePilot Phase 11 old DB copy라는 volume 이름, 내부 파일이 SQLite 110,592 bytes 하나뿐인 점, refs 0 및 모든 container mount 참조 0을 근거로 과거 test copy로 분류해 삭제했습니다. 이 DB의 row 값은 읽지 않았습니다. `homepilot-phase2-1-trivy-cache`도 refs 0이었습니다. read-only mount에서 `db/trivy.db`(2,017,984,512 bytes), `db/metadata.json`(153 bytes), `fanal/fanal.db`(524,288 bytes) 세 파일만 확인되어 재생성 가능한 취약점 DB cache로 판정해 삭제했습니다.
+
+보호된 리소스와 증거:
+
+- `homepilot-phase4-verification` app, `_data` volume, observer/private network, `homepilot:phase3` runtime image와 `homepilot:phase4-verification-local` image tag는 유지했습니다. Phase 4 app의 `_data` volume ref는 1로 확인됐습니다.
+- Phase 4 실제 API polling JSON이 존재하고 스크린샷 15개가 남아 있음을 확인했습니다. 다른 Phase 4 JSON, CI logs, SBOM, Gitleaks 결과와 video도 기존 경로에 그대로 두었습니다.
+- `blogpilot_app`은 healthy 상태, PublicHub test Maven/DB는 실행 중, `mssql-new`는 실행 중이었습니다. 정리 전후 동일한 상태였습니다. 중지된 PublicHub 컨테이너도 변경하지 않았습니다.
+- 대상 image 외의 `homepilot:phase1`, phase1 test/remediated/local image 등은 이 승인된 대상과의 소유 관계를 입증하지 못해 유지했습니다.
+
+## 정리 전후 실제 측정
+
+`docker system df` 즉시 삭제 직전 값과 정리 후 값입니다. GB/MB는 Docker CLI 표기입니다.
+
+| 항목 | 삭제 직전 | 정리 후 | 변화 |
+|---|---:|---:|---:|
+| Images | 96개, 35.85 GB; reclaimable 15.58 GB | 83개, 35.30 GB; reclaimable 15.35 GB | image object 13개 감소, 약 0.55 GB 감소 |
+| Containers | 7개, 224.6 MB | 7개, 224.6 MB | 변동 없음. 승인 대상 과거 container는 정리 전 이미 없음 |
+| Local volumes | 32개, 12.17 GB; reclaimable 9.428 GB | 23개, 10.15 GB; reclaimable 7.407 GB | volume 9개 감소, 약 2.02 GB 감소 |
+| Build cache | 670개, 16.65 GB; reclaimable 10.22 GB | 670개, 16.65 GB; reclaimable 10.45 GB | cache layer 제거 없음. reclaimable 표시만 변동 |
+
+Windows G: 여유 공간은 정리 직전 318,336,167,936 bytes, 정리 후 318,336,516,096 bytes로 약 348,160 bytes(0.33 MiB) 늘었습니다. Docker Desktop Linux VM 내부 Docker accounting에서는 약 2.57 GB가 감소했지만 호스트 파일 시스템 여유 공간에는 거의 반영되지 않았습니다. Docker Desktop backing disk가 sparse/가상 디스크로 관리되는 영향으로 보이나, 이 실행에서 원인까지 입증하지는 않았습니다. backing disk를 직접 compact/delete하지 않았습니다.
+
+이 정리 작업 전 최초 조사 중 Docker accounting이 Images 44.75 GB / Build Cache 27.87 GB였으나, 삭제 직전 스냅샷은 Images 35.85 GB / Build Cache 16.65 GB였습니다. 이 차이는 명시적 cleanup 명령 실행 전에 나타났고 원인을 확인하지 못했습니다. 이 문서의 정리 전후 수치는 바로 삭제 직전과 직후 스냅샷만 비교하며, 앞선 변화는 이번 승인 정리 결과로 귀속하지 않습니다.
+
+정리 전후 실행 중 서비스는 `blogpilot_app` healthy, PublicHub test Maven 및 DB Up, `mssql-new` Up으로 동일했습니다. Compose 목록에서도 `homepilot-phase4-verification`은 exited 상태로 남아 있고 BlogPilot/PublicHub 상태는 변경되지 않았습니다.
+
+## BuildKit 캐시 조사 결과와 향후 안전한 방법
+
+현재 Docker Desktop Buildx builder(`desktop-linux`)에서 `docker buildx du`는 670개 cache record를 표시했습니다: `regular` 626개, `source.local` 43개, `frontend` 1개. 모든 record는 Buildx에서 reclaimable로 표시됐고 192개는 `shared=true`였습니다. 최종 조사 당시 last-use는 약 11분 전부터 약 3개월 전까지 분포했습니다. 두 builder instance(`default`, `desktop-linux`)는 실행 상태였고, BuildKit 작업의 실행 중 여부는 Docker system df의 `Build Cache ACTIVE 0` 외에 별도 확인되지 않았습니다. cache descriptions와 최근 활동에는 여러 프로젝트의 build command 흔적이 있어 project 전용으로 안전하게 분리할 수 없습니다.
+
+이전 조사에서 global reclaimable은 21.44 GB였지만 이번 cleanup 직전에는 10.22 GB, 직후 10.45 GB로 표시됐습니다. `docker buildx du` record 수와 전체 cache 크기는 정리 전후 동일했고 Build cache 삭제는 실행하지 않았습니다. 최초 조사와 정리 직전 사이의 감소 원인은 확인되지 않았으므로 이 차이를 이번 cleanup의 확보량으로 계산하지 않습니다.
+
+Docker 문서상 `docker buildx prune`의 `until` filter는 선택한 builder에서 지정 기간보다 오래 사용되지 않은 record에 적용되고 builder를 지정할 수 있습니다. 다만 현재 builder cache는 여러 프로젝트가 공유하고 project 소유 label이 없으므로 `until=30d` 같은 기간 필터도 다른 프로젝트의 오래된 재사용 cache를 지울 수 있습니다. 따라서 현재 shared builder에서는 기간 기반 prune이 안전한 정리 방법으로 입증되지 않았고 이번에는 실행하지 않았습니다. 향후 별도 승인 후 격리 전용 builder를 만들고, 그 builder의 `docker buildx du` 및 사용 주체를 확인한 다음 보존기간 filter를 적용하는 방법이 안전한 후보입니다. [Buildx prune filter](https://docs.docker.com/reference/cli/docker/buildx/prune/), [BuildKit garbage collection](https://docs.docker.com/build/cache/garbage-collection/)
