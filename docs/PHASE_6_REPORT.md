@@ -77,4 +77,4 @@ CPU/RSS는 Windows Python soak 프로세스 전체 값이며 HomePilot 컨테이
 
 ## Git 상태
 
-마지막 실행한 backend/frontend/soak/E2E 검증을 반영한 뒤 로컬 커밋을 만들었습니다. 최종 SHA는 commit 후 기록합니다. 이 브랜치는 사용자 push 승인 전까지 로컬 전용입니다. Phase 7은 시작하지 않습니다.
+검증 기준 구현 커밋은 `efb08ce` (`Phase 6 복구 관리 기능과 검증 추가`)입니다. 이 보고서의 최종 보완 변경도 `feature/phase-6-recovery`에 로컬 커밋합니다. 원격 push는 하지 않았고 branch upstream은 설정하지 않았습니다. Phase 7은 시작하지 않습니다.
