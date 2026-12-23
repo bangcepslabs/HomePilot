@@ -176,3 +176,25 @@ ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원�
 ```
 
 빈 `channel_ids`는 내장 HomePilot 알림만 사용한다.
+
+## Phase 6 복구
+
+모든 경로는 관리자 세션이 필요합니다. 정책 변경, 요청/승인/거부/취소, 유지보수 변경에는 same-origin 검증과 최근 재인증이 추가됩니다.
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET, PUT | `/api/v1/recovery/policies[/{service_id}]` | 정책 조회/서비스별 갱신 |
+| POST | `/api/v1/recovery/dry-run` | 관측 및 정책 판정. 외부 동작 없음 |
+| POST, GET | `/api/v1/recovery/actions` | idempotency key로 승인 요청 생성 / 요청 목록 |
+| GET | `/api/v1/recovery/actions/{id}` | 요청 상세 |
+| GET | `/api/v1/recovery/actions/{id}/attempts` | 시도 이력 |
+| POST | `/api/v1/recovery/actions/{id}/approve` | 관리자 승인 및 단일 사용 승인 생성 |
+| POST | `/api/v1/recovery/actions/{id}/reject` | 요청 거부 |
+| POST | `/api/v1/recovery/actions/{id}/cancel` | 요청 취소 |
+| POST | `/api/v1/recovery/actions/{id}/execute` | 테스트 환경 전용 Mock 실행 |
+| POST | `/api/v1/recovery/actions/{id}/reconcile` | 불확실 결과에 대한 최신 관측 기록 |
+| GET, POST | `/api/v1/recovery/maintenance` | 유지보수 목록/생성 (`service_id` query 필수) |
+| DELETE | `/api/v1/recovery/maintenance/{id}` | 유지보수 구간 비활성화 |
+| GET | `/api/v1/recovery/audit` | 복구 감사 기록 |
+
+`POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. API 반환 `SIMULATED`는 실제 제어 성공을 의미하지 않습니다.

@@ -169,6 +169,7 @@ class AuthSession(Base):
     )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_reauthenticated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class Service(Base):
@@ -400,3 +401,165 @@ class NotificationDelivery(Base):
     last_error: Mapped[str | None] = mapped_column(String(128))
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+class RecoveryPolicy(Base):
+    __tablename__ = "recovery_policies"
+    __table_args__ = (
+        UniqueConstraint("service_id", name="uq_recovery_policy_service"),
+        Index("ix_recovery_policies_enabled", "enabled"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    allowed_actions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    allowed_incident_types: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    minimum_consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    minimum_incident_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    maximum_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=900)
+    execution_timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    verification_timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
+    hourly_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    daily_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    circuit_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    circuit_opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class ActionRequest(Base):
+    __tablename__ = "action_requests"
+    __table_args__ = (
+        Index("ix_action_requests_service_created", "service_id", "requested_at"),
+        Index("ix_action_requests_status_created", "status", "requested_at"),
+        Index(
+            "uq_action_requests_active_service",
+            "service_id",
+            unique=True,
+            sqlite_where=text(
+                "status IN ('AWAITING_APPROVAL','APPROVED','QUEUED','RUNNING',"
+                "'VERIFYING','UNKNOWN_OUTCOME')"
+            ),
+        ),
+        UniqueConstraint("idempotency_key", name="uq_action_request_idempotency"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), nullable=False
+    )
+    target_snapshot: Mapped[str] = mapped_column(String(64), nullable=False)
+    action_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    execution_mode: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="REQUESTED")
+    policy_id: Mapped[str | None] = mapped_column(
+        ForeignKey("recovery_policies.id", ondelete="SET NULL")
+    )
+    policy_version: Mapped[int | None] = mapped_column(Integer)
+    incident_id: Mapped[str | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"))
+    request_admin_id: Mapped[str] = mapped_column(
+        ForeignKey("admins.id", ondelete="RESTRICT"), nullable=False
+    )
+    approver_admin_id: Mapped[str | None] = mapped_column(
+        ForeignKey("admins.id", ondelete="RESTRICT")
+    )
+    requested_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    approval_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    result_code: Mapped[str | None] = mapped_column(String(64))
+    result_summary: Mapped[str | None] = mapped_column(String(500))
+    verification_state: Mapped[str | None] = mapped_column(String(24))
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
+class ActionApproval(Base):
+    __tablename__ = "action_approvals"
+    __table_args__ = (UniqueConstraint("action_request_id", name="uq_action_approval_request"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    action_request_id: Mapped[str] = mapped_column(
+        ForeignKey("action_requests.id", ondelete="CASCADE"), nullable=False
+    )
+    admin_id: Mapped[str] = mapped_column(
+        ForeignKey("admins.id", ondelete="RESTRICT"), nullable=False
+    )
+    approved_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    action_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ActionAttempt(Base):
+    __tablename__ = "action_attempts"
+    __table_args__ = (
+        UniqueConstraint("action_request_id", "attempt_number", name="uq_action_attempt_number"),
+        Index("ix_action_attempts_service_started", "service_id", "started_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    action_request_id: Mapped[str] = mapped_column(
+        ForeignKey("action_requests.id", ondelete="CASCADE"), nullable=False
+    )
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="RESTRICT"), nullable=False
+    )
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    result_code: Mapped[str | None] = mapped_column(String(64))
+    verification_state: Mapped[str | None] = mapped_column(String(24))
+
+
+class MaintenanceWindow(Base):
+    __tablename__ = "maintenance_windows"
+    __table_args__ = (
+        Index("ix_maintenance_windows_service_time", "service_id", "starts_at", "ends_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_by_admin_id: Mapped[str] = mapped_column(
+        ForeignKey("admins.id", ondelete="RESTRICT"), nullable=False
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    suppress_alerts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("ix_audit_logs_occurred", "occurred_at"),
+        Index("ix_audit_logs_target_time", "service_id", "occurred_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    actor_admin_id: Mapped[str | None] = mapped_column(ForeignKey("admins.id", ondelete="SET NULL"))
+    action_request_id: Mapped[str | None] = mapped_column(
+        ForeignKey("action_requests.id", ondelete="SET NULL")
+    )
+    service_id: Mapped[str | None] = mapped_column(String(64))
+    target_snapshot: Mapped[str | None] = mapped_column(String(64))
+    action_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    policy_version: Mapped[int | None] = mapped_column(Integer)
+    incident_id: Mapped[str | None] = mapped_column(String(36))
+    execution_mode: Mapped[str | None] = mapped_column(String(24))
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason_code: Mapped[str | None] = mapped_column(String(64))
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)

@@ -136,3 +136,5 @@ class CharacterState(BaseModel):
     reason: str
     observed_at: datetime | None
     task_completed_at: datetime | None
+    recovery_action: str | None = None
+    recovery_status: str | None = None

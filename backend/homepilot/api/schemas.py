@@ -8,6 +8,10 @@ class HealthResponse(BaseModel):
     status: str
 
 
+class PasswordConfirmRequest(BaseModel):
+    password: str
+
+
 class CollectorState(StrEnum):
     RUNNING = "RUNNING"
     WARMING_UP = "WARMING_UP"

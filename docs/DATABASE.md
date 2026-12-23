@@ -36,3 +36,6 @@ Phase 2 schema revision `c71e6d9a32b1`은 Phase 1 revision 다음에 추가됩�
 # Phase 2-1 retention and file maintenance
 
 Configured host raw metrics currently retain the established seven-day default; SQLite uses WAL and a 30-second busy timeout. Target retention horizons and gaps are documented in [DATA_RETENTION.md](DATA_RETENTION.md). Multi-resolution aggregate tables are not implemented in this phase-2-1 change, so do not interpret configured event/service history as satisfying the complete target policy. No migration was added; existing schema/data remains compatible. Measure the database main file and `-wal` independently.
+# Phase 6 스키마
+
+Alembic revision `138d874eb9a8`은 recovery_policies, action_requests, action_approvals, action_attempts, maintenance_windows, audit_logs를 추가하고 auth_sessions에 최근 재인증 시각을 추가합니다. 정책별 서비스 고유성, 요청 idempotency, 요청별 단일 승인/attempt 번호와 활성 서비스 요청의 SQLite partial unique index를 둡니다. Mock 실행은 시도와 감사 결과를 저장하지만 서비스 상태 데이터를 바꾸지 않습니다.

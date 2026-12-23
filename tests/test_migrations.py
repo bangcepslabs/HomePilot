@@ -35,6 +35,12 @@ def test_migrations_create_and_drop_current_schema(tmp_path) -> None:
             "notification_channels",
             "notifications",
             "notification_deliveries",
+            "recovery_policies",
+            "action_requests",
+            "action_approvals",
+            "action_attempts",
+            "maintenance_windows",
+            "audit_logs",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -74,7 +80,11 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "f15a9c6e2d71"
+                == "138d874eb9a8"
             )
+            columns = {
+                column["name"] for column in inspect(connection).get_columns("auth_sessions")
+            }
+            assert "last_reauthenticated_at" in columns
     finally:
         engine.dispose()

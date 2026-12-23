@@ -21,6 +21,11 @@ class CollectionMode(StrEnum):
     HOST_AGENT = "HOST_AGENT"
 
 
+class RecoveryExecutorMode(StrEnum):
+    DISABLED = "DISABLED"
+    MOCK = "MOCK"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="HOMEPILOT_",
@@ -74,6 +79,11 @@ class Settings(BaseSettings):
     ntfy_token: SecretStr | None = None
     notification_allowed_hosts: list[str] = Field(default_factory=list)
     notification_allowed_private_hosts: list[str] = Field(default_factory=list)
+    recovery_default_mode: str = "DRY_RUN"
+    recovery_executor_mode: RecoveryExecutorMode = RecoveryExecutorMode.DISABLED
+    recovery_automatic_enabled: bool = False
+    recovery_approval_ttl_minutes: int = Field(default=5, ge=1, le=30)
+    recovery_recent_reauth_minutes: int = Field(default=5, ge=1, le=15)
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
@@ -141,6 +151,13 @@ class Settings(BaseSettings):
             raise ValueError("containerized deployments must use CONTAINER collection mode")
         if self.environment is RuntimeEnvironment.PRODUCTION and not self.session_cookie_secure:
             raise ValueError("production requires secure session cookies behind HTTPS")
+        if self.recovery_default_mode != "DRY_RUN":
+            raise ValueError("recovery default mode must remain DRY_RUN")
+        if self.environment is not RuntimeEnvironment.TEST and (
+            self.recovery_executor_mode is not RecoveryExecutorMode.DISABLED
+            or self.recovery_automatic_enabled
+        ):
+            raise ValueError("recovery executor and automatic mode are disabled outside tests")
         return self
 
 

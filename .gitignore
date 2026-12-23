@@ -46,3 +46,4 @@ artifacts/verification/gitleaks-staged/
 Thumbs.db
 .idea/
 .vscode/
+frontend/test-results-phase6-live/

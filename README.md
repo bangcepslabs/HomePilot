@@ -71,3 +71,14 @@ docker compose run --rm app python -m homepilot.cli bootstrap-admin --username a
 - [캐릭터 상태 매핑](docs/CHARACTER_STATE_MAPPING.md)
 - [에셋 및 라이선스](docs/ASSET_LICENSES.md)
 - [Phase 4 보고서](docs/PHASE_4_REPORT.md)
+
+## Phase 6: 복구 요청 및 감사
+
+복구 관리 화면과 안전 정책, 관리자 재인증, Dry Run, 요청/승인 기록, 유지보수 알림 억제를 제공합니다. 기본 실행 모드는 DRY_RUN이며 executor와 자동 복구는 꺼져 있습니다. 이번 단계의 Mock 실행기는 TEST 환경에서만 동작하고 실제 서비스나 Docker를 변경하지 않습니다.
+
+- [복구 아키텍처](docs/RECOVERY_ARCHITECTURE.md)
+- [복구 정책](docs/RECOVERY_POLICIES.md)
+- [실행기 보안 경계](docs/ACTION_EXECUTOR_SECURITY.md)
+- [유지보수 구간](docs/MAINTENANCE_MODE.md)
+- [감사 로그](docs/AUDIT_LOG.md)
+- [Phase 6 보고서](docs/PHASE_6_REPORT.md)

@@ -4,16 +4,20 @@ import pytest
 from homepilot.core.config import Settings
 from homepilot.db.database import make_engine, make_session_factory
 from homepilot.db.models import (
+    Admin,
     AlertRule,
     Base,
     Host,
     HostMetric,
     Incident,
+    MaintenanceWindow,
     Notification,
     NotificationChannel,
     NotificationDelivery,
+    Service,
 )
 from homepilot.services.alerting import (
+    _queue_notification,
     _send_delivery,
     _validate_ntfy_url,
     ensure_default_channels,
@@ -139,6 +143,53 @@ def test_unknown_and_missing_metric_are_not_treated_as_zero_or_healthy(alert_db)
     assert evaluate_rules(factory, settings, datetime(2026, 12, 22, tzinfo=UTC)) == 0
     with factory() as session:
         assert session.scalar(select(Incident)) is None
+
+
+def test_maintenance_suppresses_notifications_without_mutating_incident(alert_db):
+    _, factory = alert_db
+    now = datetime.now(UTC)
+    with factory.begin() as session:
+        session.add(
+            Service(
+                id="fixture-service",
+                name="Fixture",
+                service_type="APPLICATION",
+                adapter_type="HTTP",
+                host_id="local",
+                target_url="http://127.0.0.1/health",
+            )
+        )
+        session.add(Admin(id="fixture-admin", username="fixture", password_hash="unused"))
+        session.flush()
+        incident = Incident(
+            id="fixture-incident",
+            rule_name="Fixture health",
+            target_type="SERVICE",
+            target_id="fixture-service",
+            target_key="fixture-service",
+            status="OPEN",
+            severity="CRITICAL",
+            first_seen_at=now,
+            last_observed_at=now,
+            cause="fixture failure",
+        )
+        session.add(incident)
+        session.flush()
+        session.add(
+            MaintenanceWindow(
+                service_id="fixture-service",
+                starts_at=now - timedelta(minutes=1),
+                ends_at=now + timedelta(minutes=10),
+                reason="isolated test maintenance",
+                created_by_admin_id="fixture-admin",
+                suppress_alerts=True,
+            )
+        )
+        session.flush()
+        _queue_notification(session, incident, "TRIGGERED", [])
+    with factory() as session:
+        assert session.get(Incident, "fixture-incident").status == "OPEN"
+        assert session.scalar(select(Notification)) is None
 
 
 def test_outbox_recovery_is_bounded_and_does_not_store_channel_secrets(alert_db):

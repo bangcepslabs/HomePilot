@@ -23,6 +23,7 @@ from homepilot.api.service_schemas import (
 from homepilot.core.auth import get_session, require_admin
 from homepilot.core.config import Settings
 from homepilot.db.models import (
+    ActionRequest,
     AlertRule,
     HealthCheckHistory,
     HostMetric,
@@ -519,6 +520,24 @@ def character_states(session: Session = Depends(get_session)) -> list[CharacterS
         ):
             health = "STALE"
         task_state = obs.task_state if obs else "UNKNOWN"
+        recovery = session.scalar(
+            select(ActionRequest)
+            .where(
+                ActionRequest.service_id == service.id,
+                ActionRequest.status.in_(
+                    (
+                        "AWAITING_APPROVAL",
+                        "APPROVED",
+                        "QUEUED",
+                        "RUNNING",
+                        "VERIFYING",
+                        "UNKNOWN_OUTCOME",
+                    )
+                ),
+            )
+            .order_by(ActionRequest.requested_at.desc())
+            .limit(1)
+        )
         if not service.enabled or health == "OFFLINE":
             state, reason = (
                 "OFFLINE",
@@ -554,6 +573,8 @@ def character_states(session: Session = Depends(get_session)) -> list[CharacterS
                 reason=reason,
                 observed_at=obs.observed_at if obs else None,
                 task_completed_at=obs.task_completed_at if obs else None,
+                recovery_action=recovery.action_type if recovery else None,
+                recovery_status=recovery.status if recovery else None,
             )
         )
     return result

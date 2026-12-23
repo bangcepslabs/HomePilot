@@ -20,6 +20,7 @@ from homepilot.db.models import (
     AlertRuleState,
     HostMetric,
     Incident,
+    MaintenanceWindow,
     Notification,
     NotificationChannel,
     NotificationDelivery,
@@ -179,6 +180,23 @@ def _condition(rule: AlertRule, session: Session, settings: Settings, now: datet
 def _queue_notification(
     session: Session, incident: Incident, kind: str, channel_ids: list[str]
 ) -> None:
+    # Maintenance suppresses notifications only. Rule evaluation and incident
+    # state continue so recovery remains visible and auditable.
+    now = utc_now()
+    if incident.target_type == "SERVICE" and incident.target_id:
+        suppressed = session.scalar(
+            select(MaintenanceWindow.id)
+            .where(
+                MaintenanceWindow.service_id == incident.target_id,
+                MaintenanceWindow.enabled.is_(True),
+                MaintenanceWindow.suppress_alerts.is_(True),
+                MaintenanceWindow.starts_at <= now,
+                MaintenanceWindow.ends_at > now,
+            )
+            .limit(1)
+        )
+        if suppressed is not None:
+            return
     severity = incident.severity if kind == "TRIGGERED" else "INFO"
     title = f"{kind}: {incident.rule_name}"
     message = (

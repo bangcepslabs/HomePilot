@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate, useOutletContext, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Bell, Building2, Check, CircleHelp, Clock3, Cpu, Database, HardDrive, LayoutDashboard, ListFilter, LogOut, Menu, Moon, Plus, RefreshCw, Server, Settings2, ShieldCheck, Sun, Waypoints, X } from "lucide-react";
+import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Bell, Building2, Check, CircleHelp, Clock3, Cpu, Database, HardDrive, LayoutDashboard, ListFilter, LogOut, Menu, Moon, Plus, RefreshCw, Server, Settings2, ShieldCheck, Sun, Waypoints, Wrench, X } from "lucide-react";
 import { api, ApiError, type DockerContainer, type Event, type Health, type Range, type Service } from "./lib/api";
 import { bytes, compactDuration, percent, when } from "./lib/format";
 import { useTheme } from "./lib/theme";
@@ -10,6 +10,7 @@ import { Badge, Card, CardHeading, Empty, ErrorState, Loading, Progress } from "
 const MetricChart = lazy(() => import("./components/MetricChart"));
 const VirtualOfficePage = lazy(() => import("./components/virtual-office/VirtualOfficePage"));
 const AlertsPage = lazy(() => import("./components/AlertsPage"));
+const RecoveryPage = lazy(() => import("./components/RecoveryPage"));
 
 const HEALTH_STATES: Health[] = ["HEALTHY", "DEGRADED", "UNHEALTHY", "OFFLINE", "STALE", "UNKNOWN"];
 const nav = [
@@ -19,6 +20,7 @@ const nav = [
   { to: "/office", label: "가상 사무실", icon: Building2 },
   { to: "/docker", label: "Docker 발견", icon: Database },
   { to: "/alerts", label: "알림센터", icon: Bell },
+  { to: "/recovery", label: "복구 관리", icon: Wrench },
   { to: "/events", label: "이벤트", icon: Activity },
   { to: "/preferences", label: "환경 설정", icon: Settings2 },
 ];
@@ -27,7 +29,7 @@ export function App() {
   const { theme, toggle } = useTheme();
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   return <Routes><Route path="/login" element={<Login />} /><Route element={<AuthGate />}><Route element={<Shell onTheme={toggle} theme={theme} />}>
-    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="alerts" element={<Suspense fallback={<div className="auth-loading"><Loading label="알림센터 준비 중" /></div>}><AlertsPage /></Suspense>} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
+    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="alerts" element={<Suspense fallback={<div className="auth-loading"><Loading label="알림센터 준비 중" /></div>}><AlertsPage /></Suspense>} /><Route path="recovery" element={<Suspense fallback={<div className="auth-loading"><Loading label="복구 관리 준비 중" /></div>}><RecoveryPage /></Suspense>} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
   </Route></Route><Route path="*" element={<Navigate to="/" replace />} /></Routes>;
 }
 

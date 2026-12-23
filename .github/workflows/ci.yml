@@ -9,6 +9,7 @@ on:
       - feature/phase-3-dashboard
       - feature/phase-4-virtual-office
       - feature/phase-5-alerting
+      - feature/phase-6-recovery
   pull_request:
     branches:
       - main
@@ -19,6 +20,7 @@ on:
       - feature/phase-3-dashboard
       - feature/phase-4-virtual-office
       - feature/phase-5-alerting
+      - feature/phase-6-recovery
 
 permissions:
   contents: read

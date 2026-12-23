@@ -1,0 +1,60 @@
+{
+  "started_at_utc": "2026-12-23T02:36:23.119899+00:00",
+  "actual_duration_seconds": 900.01,
+  "service_scales": [
+    5,
+    10,
+    30
+  ],
+  "policy_scales": [
+    10,
+    50,
+    100
+  ],
+  "cycles": 90,
+  "dry_run_requests_expected": 1350,
+  "dry_run_rows_stored": 1350,
+  "request_failures": 0,
+  "duplicate_ids_detected": 0,
+  "unexpected_unknown_or_stale_decisions": 0,
+  "api_ms": {
+    "average": 9.287,
+    "p95": 15.89,
+    "p99": 29.298,
+    "maximum": 61.668
+  },
+  "policy_list_ms": {
+    "10": {
+      "average": 5.078,
+      "p95": 8.254
+    },
+    "50": {
+      "average": 10.113,
+      "p95": 32.648
+    },
+    "100": {
+      "average": 10.923,
+      "p95": 19.737
+    }
+  },
+  "process_cpu_percent": {
+    "average": 10.847,
+    "maximum": 109.3,
+    "measurement": "Windows Python test process sampled once per cycle; not HomePilot container CPU"
+  },
+  "process_rss_bytes": {
+    "average": 91017079,
+    "maximum": 91922432,
+    "measurement": "Windows Python test process RSS; not container memory"
+  },
+  "sqlite_bytes": {
+    "initial_db": 4096,
+    "initial_wal": 1318432,
+    "final_db": 2007040,
+    "final_wal": 4185952,
+    "db_delta": 2002944,
+    "wal_delta": 2867520
+  },
+  "executor_enabled": false,
+  "external_notifications": false
+}

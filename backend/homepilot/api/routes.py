@@ -22,6 +22,7 @@ from homepilot.api.schemas import (
     HistoryResponse,
     HostInfoResponse,
     LoginRequest,
+    PasswordConfirmRequest,
     SystemStatusResponse,
 )
 from homepilot.collectors.base import MetricSnapshot
@@ -32,6 +33,7 @@ from homepilot.core.auth import (
     record_login_failure,
     require_admin,
     revoke_session,
+    token_digest,
     verify_password,
 )
 from homepilot.db.database import sqlite_file_sizes
@@ -138,6 +140,27 @@ def login(
 
 @public_router.get("/api/v1/auth/me", response_model=AdminResponse)
 def whoami(admin: Admin = Depends(require_admin)) -> AdminResponse:
+    return AdminResponse(username=admin.username)
+
+
+@public_router.post("/api/v1/auth/reauth", response_model=AdminResponse)
+def reauthenticate(
+    payload: PasswordConfirmRequest,
+    request: Request,
+    session: Session = Depends(get_session),
+    admin: Admin = Depends(require_admin),
+) -> AdminResponse:
+    _require_same_origin(request)
+    if not verify_password(admin.password_hash, payload.password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    token = request.cookies.get(request.app.state.settings.session_cookie_name)
+    row = session.get(AuthSession, token_digest(token or ""))
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
+    row.last_reauthenticated_at = utc_now()
+    session.commit()
     return AdminResponse(username=admin.username)
 
 

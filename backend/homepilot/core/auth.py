@@ -62,6 +62,7 @@ def create_session(session: Session, admin: Admin, ttl_hours: int) -> str:
             token_hash=token_digest(token),
             admin_id=admin.id,
             expires_at=datetime.now(UTC) + timedelta(hours=ttl_hours),
+            last_reauthenticated_at=datetime.now(UTC),
         )
     )
     session.commit()

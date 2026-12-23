@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
 from homepilot.api.alert_routes import router as alert_router
+from homepilot.api.recovery_routes import router as recovery_router
 from homepilot.api.routes import api_router, persist_snapshot, public_router
 from homepilot.api.service_routes import router as service_router
 from homepilot.collectors.host import HostMetricsCollector
@@ -33,6 +34,7 @@ from homepilot.services.alerting import (
     recover_inflight_deliveries,
 )
 from homepilot.services.engine import service_monitor_loop
+from homepilot.services.recovery import mark_interrupted_actions_unknown
 
 logger = logging.getLogger("homepilot")
 
@@ -202,6 +204,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 await asyncio.to_thread(ensure_default_channels, session_factory)
                 await asyncio.to_thread(ensure_default_rules, session_factory)
                 await asyncio.to_thread(recover_inflight_deliveries, session_factory)
+                await asyncio.to_thread(mark_interrupted_actions_unknown, session_factory)
         except Exception as exc:
             logger.error("database initialization failed", extra={"error_type": type(exc).__name__})
         collector.prime()
@@ -315,6 +318,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.include_router(api_router)
     app.include_router(service_router)
     app.include_router(alert_router)
+    app.include_router(recovery_router)
 
     # Serve the built SPA from the same origin in runtime images. In development,
     # Vite serves the frontend separately and proxies API requests to port 8094.
