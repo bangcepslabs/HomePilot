@@ -27,6 +27,7 @@ build/
 playwright-report/
 test-results/
 test-results-soak/
+frontend/test-results-phase5-live/
 artifacts/verification/phase3/
 artifacts/verification/phase4/
 artifacts/verification/phase5*/
