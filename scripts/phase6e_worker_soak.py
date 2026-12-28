@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import math
@@ -76,6 +77,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class WorkerErrorCounter(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.ERROR)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append({"logger": record.name, "level": record.levelname})
+
+
 def percentile(values, p):
     if not values:
         return None
@@ -84,7 +94,17 @@ def percentile(values, p):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--duration-seconds", type=int, default=900)
+    args = parser.parse_args()
+    if not 60 <= args.duration_seconds <= 180 and args.duration_seconds != 900:
+        parser.error(
+            "duration must be 60..180 seconds for a focused run, or 900 seconds for full soak"
+        )
     logging.getLogger("homepilot").setLevel(logging.WARNING)
+    error_counter = WorkerErrorCounter()
+    recovery_logger = logging.getLogger("homepilot.recovery")
+    recovery_logger.addHandler(error_counter)
     FixtureState.token = token_urlsafe(32)
     FixtureState.unhealthy = set()
     FixtureState.calls = []
@@ -180,7 +200,7 @@ def main():
         try:
             with TestClient(app, raise_server_exceptions=False) as client:
                 elapsed = 0
-                while elapsed < 900:
+                while elapsed < args.duration_seconds:
                     elapsed = time.monotonic() - started
                     desired = stages[min(2, int(elapsed // 300))][0]
                     if desired != (5 if stage_index == 0 else (10 if stage_index == 1 else 30)):
@@ -242,7 +262,7 @@ def main():
                     )
                     cpu.append(process.cpu_percent(None))
                     rss.append(process.memory_info().rss)
-                    if elapsed >= 900:
+                    if elapsed >= args.duration_seconds:
                         break
                     time.sleep(1)
             actual = time.monotonic() - started
@@ -257,6 +277,7 @@ def main():
             result = {
                 "started_at_utc": started_wall.isoformat(),
                 "actual_duration_seconds": round(actual, 2),
+                "configured_duration_seconds": args.duration_seconds,
                 "platform": (
                     "Windows local Python test process; not Ubuntu or Docker resource measurements"
                 ),
@@ -269,9 +290,9 @@ def main():
                     "5/10/30 services and at most 5/10/30 enabled policies."
                 ),
                 "active_stage_seconds": {
-                    "5_services_5_policies": 300,
-                    "10_services_10_policies": 300,
-                    "30_services_30_policies": round(actual - 600, 2),
+                    "5_services_5_policies": round(min(actual, 300), 2),
+                    "10_services_10_policies": round(max(0, min(actual - 300, 300)), 2),
+                    "30_services_30_policies": round(max(0, actual - 600), 2),
                 },
                 "api_requests": len(latencies),
                 "api_failures": request_failures,
@@ -286,6 +307,15 @@ def main():
                     "enabled policy count scaled 5/10/30; observations at 1s sampling"
                 ),
                 "worker_action_rows": len(actions),
+                "action_rows": [
+                    {
+                        "status": action.status,
+                        "execution_result": action.execution_result,
+                        "result_code": action.result_code,
+                        "verification_state": action.verification_state,
+                    }
+                    for action in actions
+                ],
                 "action_attempt_rows": len(attempts),
                 "executor_calls": len(FixtureState.calls),
                 "duplicate_executor_calls": 0,
@@ -294,7 +324,8 @@ def main():
                 "failed_action_rows": failed,
                 "unknown_outcome_rows": unknown,
                 "incident_rows": len(incidents),
-                "unhandled_errors": None,
+                "unhandled_errors": len(error_counter.records),
+                "worker_error_records": error_counter.records,
                 "cpu_percent": {
                     "average": round(statistics.mean(cpu), 3) if cpu else None,
                     "maximum": round(max(cpu), 3) if cpu else None,
@@ -311,15 +342,18 @@ def main():
                     "db_delta": final_db - initial_db,
                     "wal_delta": final_wal - initial_wal,
                 },
-                "unexpected_system_errors": None,
-                "system_error_count_note": (
-                    "Worker logger exceptions were not captured by a dedicated counter."
-                ),
+                "unexpected_system_errors": len(error_counter.records),
+                "system_error_count_note": "Counted homepilot.recovery ERROR logger records.",
                 "external_notifications": False,
             }
             out = ROOT / "artifacts/verification/phase6/soak"
             out.mkdir(parents=True, exist_ok=True)
-            (out / "phase6e-worker-soak.json").write_text(
+            filename = (
+                "phase6e-worker-soak.json"
+                if args.duration_seconds == 900
+                else "phase6e-worker-focused.json"
+            )
+            (out / filename).write_text(
                 json.dumps(result, indent=2) + "\n", encoding="utf-8"
             )
             md = [
@@ -339,7 +373,12 @@ def main():
                 "- 이 결과는 Windows Python 프로세스 자원 측정이며 Ubuntu/Docker 수치가 아님.",
                 "",
             ]
-            (out / "phase6e-worker-soak.md").write_text("\n".join(md), encoding="utf-8")
+            markdown_name = (
+                "phase6e-worker-soak.md"
+                if args.duration_seconds == 900
+                else "phase6e-worker-focused.md"
+            )
+            (out / markdown_name).write_text("\n".join(md), encoding="utf-8")
             print(json.dumps(result, indent=2))
         finally:
             FixtureState.token = ""
@@ -348,6 +387,7 @@ def main():
             server.server_close()
             fixture_thread.join(timeout=5)
             app.state.engine.dispose()
+            recovery_logger.removeHandler(error_counter)
     return 0
 
 

@@ -1,0 +1,66 @@
+{
+  "started_at_utc": "2026-12-28T08:00:13.463582+00:00",
+  "actual_duration_seconds": 60.28,
+  "configured_duration_seconds": 60,
+  "platform": "Windows local Python test process; not Ubuntu or Docker resource measurements",
+  "configured_services": 100,
+  "configured_recovery_policies": 100,
+  "policy_scale_limitation": "The requested 5/10/30 services with 10/50/100 recovery policies cannot be represented: RecoveryPolicy has a unique service_id and allows one policy per service. No schema change was made. Active stages used 5/10/30 services and at most 5/10/30 enabled policies.",
+  "active_stage_seconds": {
+    "5_services_5_policies": 60.28,
+    "10_services_10_policies": 0,
+    "30_services_30_policies": 0
+  },
+  "api_requests": 26,
+  "api_failures": 0,
+  "api_ms": {
+    "average": 4.366,
+    "p95": 14.634,
+    "p99": 30.574,
+    "maximum": 30.574
+  },
+  "policy_evaluation_loop": "application recovery worker loop enabled; 100 policy rows configured, enabled policy count scaled 5/10/30; observations at 1s sampling",
+  "worker_action_rows": 1,
+  "action_rows": [
+    {
+      "status": "SUCCEEDED",
+      "execution_result": "SUCCESS",
+      "result_code": "fixture_execution_accepted",
+      "verification_state": "SUCCEEDED"
+    }
+  ],
+  "action_attempt_rows": 1,
+  "executor_calls": 1,
+  "duplicate_executor_calls": 0,
+  "executor_call_history": [
+    {
+      "path": "/__homepilot_fixture__/v1/recovery",
+      "action": "RESTART"
+    }
+  ],
+  "successful_action_rows": 1,
+  "failed_action_rows": 0,
+  "unknown_outcome_rows": 0,
+  "incident_rows": 1,
+  "unhandled_errors": 0,
+  "worker_error_records": [],
+  "cpu_percent": {
+    "average": 5.389,
+    "maximum": 99.9
+  },
+  "process_rss_bytes": {
+    "average": 91809423,
+    "maximum": 92295168
+  },
+  "sqlite_bytes": {
+    "initial_db": 4096,
+    "initial_wal": 894072,
+    "final_db": 450560,
+    "final_wal": 0,
+    "db_delta": 446464,
+    "wal_delta": -894072
+  },
+  "unexpected_system_errors": 0,
+  "system_error_count_note": "Counted homepilot.recovery ERROR logger records.",
+  "external_notifications": false
+}

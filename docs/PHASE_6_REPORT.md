@@ -411,3 +411,39 @@ GitHub Actions 추가 실행 비용은 저장소가 공개이고 workflow가 sta
 
 - ? ???? ?? FastAPI/fixture/Vite ????? ???? ?? 8094 ? 5173? listen ??? ???. ?? SQLite? ? ??? ?? ????? ???? ????. Docker ????? ?? Docker ???? ???? ???? ???.
 - Playwright? ?? trace? ?? `frontend/test-results-phase6e-recovery/`? ? ???? ???? `.gitignore`? ????. ?? ?? ??? ?? ??? ?? ???? ???? ???? ???. ??? ???? ?? Git ???? ???? ???. ?? ??? ????.
+
+## 최종 잔여 검증 갱신 (2026-12-28, 최종 push 대상)
+
+### 브라우저 및 복구 흐름
+
+- 로그인 입력은 `#username` / `#password` ID locator를 사용한다. 실제 로그인 POST 성공, 보호된 `/api/v1/auth/me` 요청 성공, 인증 이후 화면 접근을 확인한다. 실패 시 요청 응답을 기준으로 즉시 실패한다.
+- 수동 복구 E2E: 실제 loopback Health 장애 관측으로 Incident를 열고 Dry Run, 재인증, 승인, Worker 실행을 거쳤다. 새 HEALTHY 관측 후 Action `SUCCEEDED`, Incident `RESOLVED`; executor 1회.
+- 자동 복구 E2E: TEST 정책 평가가 Action을 생성했고 Worker 실행과 새 HEALTHY 확인을 거쳐 `SUCCEEDED` / `RESOLVED`; executor 1회.
+- Circuit Breaker E2E: loopback fixture의 의도된 실패 2회 뒤 breaker가 OPEN됐다. 관리자 재인증과 사유 입력 후 실제 reset API가 200을 반환했고 `RECOVERY_CIRCUIT_RESET` 감사 로그를 확인했다. breaker OPEN 동안 추가 실행은 0회.
+- 위 세 브라우저 시나리오의 테스트 계정 정보와 fixture token은 저장된 JSON/PNG에 포함하지 않았다. 기존 123개 backend 테스트도 모두 통과했다. Worker 회귀에는 timeout/UNKNOWN_OUTCOME 재시도 차단, 승인·lease, circuit breaker 및 allowlist 밖 target 실행 차단이 포함된다.
+
+### 별도 단기 Worker 검증
+
+- 기존 900.45초 soak와 별도로 격리 FastAPI/SQLite/loopback fixture에서 60.28초 실행했다. 결과: [phase6e-worker-focused.json](../artifacts/verification/phase6/soak/phase6e-worker-focused.json), 요약: [phase6e-worker-focused.md](../artifacts/verification/phase6/soak/phase6e-worker-focused.md).
+- 5개 활성 서비스/정책, API 26건 중 실패 0건. 평균/p95/최대 응답시간은 4.366/14.634/30.574 ms였다.
+- Action 1건은 `SUCCEEDED`, verification `SUCCEEDED`; executor 호출 1회, 중복 0회, UNKNOWN_OUTCOME 0건. `homepilot.recovery` ERROR logger 0건.
+- Windows Python 프로세스 CPU 평균/최대 5.389%/99.9%, RSS 평균/최대 91,809,423/92,295,168 bytes. SQLite DB는 4,096→450,560 bytes(+446,464), WAL은 894,072→0 bytes였다. 이 값은 Ubuntu/Docker 수치가 아니다.
+- 사전 focused harness 실행에서 fixture POST가 HTTP 501을 반환했는데, 원인은 테스트 handler가 잘못된 class에 놓인 harness 결함이었다. handler 배치를 수정하고 위 최종 실행에서 executor 1회와 복구 성공을 확인했다. 제품 Worker 코드 결함은 아니었다.
+- 기존 900.45초 soak의 세 번째 Action terminal 상태는 저장 증거에서 빠져 있다. 해당 테스트의 임시 DB/log가 남아 있지 않아 미확인으로 유지한다. 최종 단기 검증 row와 혼합하거나 과거 상태를 추정하지 않았다.
+
+### 최신 원격 검사와 보안
+
+- 최종 대상 branch: `feature/phase-6-recovery`. 첫 검증 push SHA `317ef35af4d703952c6165f4d5109e533aed1972`에서 [기본 CI run 52251254250](https://github.com/bangcepslabs/HomePilot/actions/runs/52251254250) 및 [Docker integration/security run 52251254236](https://github.com/bangcepslabs/HomePilot/actions/runs/52251254236)가 모두 전체 성공했다. 두 run의 head SHA가 해당 커밋과 일치한다.
+- 기본 CI: backend pytest, compileall, Ruff, runtime/dev pip-audit, Compose 기본/test profile, runtime image build 및 Trivy가 성공했다. Frontend typecheck, ESLint, Vitest, production build, Playwright, npm audit도 성공했다.
+- Docker workflow의 `security-audit`, `docker-integration`, `image-security` 세 job이 전부 성공했다. Gitleaks CI checkout 검사는 성공했고, docker daemon 격리 통합 테스트도 성공했다.
+- Trivy v0.77.0 OS/library 검사에서 runtime 및 Collector tag 검사 단계가 High/Critical exit gate를 통과했다. 두 tag는 같은 `docker build --target runtime` 산출물에 붙인 tag이므로 서로 독립적인 이미지 빌드 두 개로 해석하지 않는다. CycloneDX runtime/Collector tag SBOM 2개 생성 Artifact도 업로드됐다. (동일 이미지 산출물의 두 tag.)
+- 저장소 visibility는 Public이며 해당 workflow는 GitHub-hosted standard Linux runner를 사용했다. 실행 비용은 추가 결제 없이 공개 저장소 무료 실행 범위로 확인했다. 결제 설정은 변경하지 않았다.
+- 로컬 Gitleaks 8.30.1은 checksum 검증된 공식 Windows release로 실행했다. 전체 Git history 결과는 50 commits에서 기존 공개 메타데이터/fixture 관련 4건이며, 이를 무시하거나 CI에서 예외 처리하지 않았다. CI checkout scan은 별도 범위로 성공했다. `.venv` 등 로컬 도구/캐시를 포함한 전체 폴더 scan은 427건을 반환해 checkout 기준 결과로 취급하지 않았다.
+- 로컬에서 tracked 및 non-ignored checkout 파일만 모은 현재 snapshot scan도 별도로 수행했고 0건이었다. 이 검사는 전체 Git history 4건과 무관하게 현재 checkout 파일만 대상으로 했다.
+
+### Phase 6 판정
+
+- 핵심 수동 복구, 자동 복구, circuit reset 브라우저 흐름, 별도 단기 Worker 검증, 전체 로컬 회귀 및 두 원격 workflow가 성공했다. Phase 6 기능 개발 완료로 동결할 수 있다.
+- 잔여 미확인: 기존 900.45초 soak의 세 번째 Action 종료 상태, Ubuntu 실서버 검증, 운영 Executor 및 Docker daemon 권한 경계. 이들은 운영 적용 전 별도 검증 대상이며 운영 활성화는 하지 않았다.
+- Phase 7 개발 준비는 가능하다. Phase 7 구현은 별도 사용자 승인을 기다린다.
+- 최종 문서 커밋 SHA와 그 SHA 기준 CI 결과는 이 문서 수정 후 별도 push에서 확인한다.
