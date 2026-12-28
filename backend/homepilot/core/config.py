@@ -90,6 +90,12 @@ class Settings(BaseSettings):
     recovery_fixture_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     recovery_worker_lease_seconds: int = Field(default=15, ge=3, le=120)
     recovery_fixture_token: SecretStr | None = None
+    analysis_enabled: bool = True
+    analysis_interval_seconds: int = Field(default=60, ge=10, le=3600)
+    analysis_min_samples: int = Field(default=30, ge=10, le=10000)
+    analysis_short_baseline_hours: int = Field(default=1, ge=1, le=24)
+    analysis_baseline_hours: int = Field(default=24, ge=1, le=720)
+    analysis_retention_days: int = Field(default=365, ge=1, le=3650)
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod

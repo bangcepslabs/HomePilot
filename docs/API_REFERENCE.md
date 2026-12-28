@@ -203,3 +203,15 @@ ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원�
 Action 상세 응답은 `execution_result`와 `verification_state`를 따로 반환합니다. `completed_at`은 executor 종료 시각이며 `verification_started_at`, `verification_deadline_at`, `verification_completed_at`, `verification_last_observation_id`, `verification_last_observed_at`, `verification_consecutive_successes`, `verification_reason`은 새 Health 관측 기반 확인 과정입니다. START/RESTART의 terminal `SUCCEEDED`는 신규 관측으로 회복 threshold를 충족했다는 뜻입니다. STOP의 성공은 STOPPED 관측을 의미하고 incident 해소를 의미하지 않습니다. HEALTH_CHECK의 검증 상태는 관측된 Health 결과를 담을 수 있으므로 작업 성공과 서비스 HEALTHY를 구분해야 합니다. 결과 알림은 in-app 알림만 생성하며 운영 외부 채널을 발송하지 않습니다.
 
 Recovery Policy 응답은 `automatic_runtime_enabled`, circuit breaker 상태/사유/개방 시각/관련 Incident 및 Action, 마지막 관리자 해제 시각·사유를 반환합니다. 중첩 `evaluation`은 마지막 평가 UTC 시각, 결과/차단 사유, 관측 cursor, 연속 실패 횟수, Incident/hour/day 시도 수, cooldown 종료 시각과 최근 queue action을 제공합니다. `/api/v1/characters/states`도 서비스 Health 상태와 분리된 recovery overlay로 breaker, 차단 사유, cooldown, 실패/시도 count 및 관리자 개입 여부를 표시합니다.
+## Phase 7-A 통계 분석 API
+
+모든 endpoint는 관리자 인증을 요구합니다. 시간은 UTC ISO-8601 형식입니다.
+
+- `GET /api/v1/analysis/status`: 분석 설정과 최근 실행
+- `GET /api/v1/analysis/runs?limit=20&offset=0`: 실행 이력 페이지
+- `GET /api/v1/analysis/anomalies?state=OPEN&target_id=...&metric=...`: 이상 징후 조회
+- `GET /api/v1/analysis/trends?target_id=...&metric=...`: 자원 추세 및 조건부 ETA
+- `GET /api/v1/analysis/incidents?window_days=30`: 장애와 검증 복구 통계
+- `GET /api/v1/analysis/correlations?start=...&end=...`: 사건 시간 공존 조회. 최대 7일이며 인과관계를 뜻하지 않습니다.
+
+표본 부족과 계산 불가는 quality 및 `null` 값으로 표현합니다.

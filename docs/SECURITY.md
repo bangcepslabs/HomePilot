@@ -31,3 +31,6 @@ HomePilot API는 Docker socket을 마운트하지 않는다. Docker Collector는
 복구 기본값은 DRY_RUN, DISABLED executor 및 자동 복구 false입니다. 운영환경에서 executor 또는 자동 복구 설정을 켜면 설정 검증이 실패합니다. 민감한 정책/승인 변경은 same-origin, 관리자 세션, 최근 비밀번호 재인증을 요구하고 요청은 정책 버전/대상 snapshot/만료/단일 사용 승인을 검증합니다. 반복 동작은 idempotency와 활성 요청 제약으로 차단합니다.
 
 복구 상태는 운영 Docker 권한 해결을 뜻하지 않습니다. API에 Docker Socket을 연결하지 않았으며 실제 START/STOP/RESTART 실행은 구현되지 않았습니다. 승인 작업은 영속 queue로 이동하며 TEST+MOCK 설정 외에는 Worker가 처리하지 않습니다. claim된 작업이 재시작으로 중단되면 UNKNOWN_OUTCOME으로 두고 자동 재실행하지 않습니다. Worker의 DB claim은 SQLite 단일 DB 동시성 기준이며 다중 프로세스 경쟁, lease 회수, 실제 executor 결과 불명확 상황은 검증되지 않았습니다. 상세 내용은 [ACTION_EXECUTOR_SECURITY.md](ACTION_EXECUTOR_SECURITY.md)를 참고하세요.
+## Phase 7-A 통계 분석
+
+분석 API는 기존 관리자 세션 인증을 요구합니다. 분석 결과에는 원시 로그, HTTP 본문, 환경변수나 token을 넣지 않습니다. 분석 실패는 exception 유형만 기록하며, 분석 결과는 알림이나 자동 복구를 실행하지 않습니다. Docker Collector가 미구성 또는 비활성인 경우 Docker 정상값을 만들어내지 않습니다.

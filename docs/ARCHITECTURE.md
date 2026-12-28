@@ -78,3 +78,6 @@ An opt-in Docker Collector is separated from the API container. It alone mounts 
 # Phase 6 복구 관리
 
 복구 정책과 action 요청, 단일 사용 승인, attempt, 유지보수 구간 및 감사 로그를 기존 단일 FastAPI/SQLite 프로세스에 추가했습니다. 승인된 요청은 `QUEUED`로 영속화되고, 별도 asyncio background task가 조건부 UPDATE로 한 작업을 claim합니다. executor 호출은 API 요청 이후 이뤄집니다. claim 뒤 프로세스가 종료된 `RUNNING` 작업은 시작 시 `UNKNOWN_OUTCOME`으로 바꾸며 재실행하지 않습니다. `VERIFYING`은 재시작 시 유지합니다. Worker와 Mock executor는 `TEST` 환경에서 `MOCK` 모드일 때만 동작하고 서비스를 제어하지 않습니다. post-action 신규 관측 기반 복구 확정 및 자동 정책 평가 loop는 아직 미구현입니다. 상세 흐름은 [RECOVERY_ARCHITECTURE.md](RECOVERY_ARCHITECTURE.md)를 참고하세요.
+## Phase 7-A 통계 분석
+
+기존 HostMetric, HostMetricAggregate, ServiceObservation, ContainerMetric, Incident 및 ActionRequest를 읽는 백그라운드 분석 계층을 추가했습니다. 분석 결과는 별도 테이블과 관리자 API로 제공합니다. Health 상태, Incident, Notification, Recovery Executor를 변경하지 않습니다. 알고리즘과 제한은 [ANOMALY_DETECTION.md](ANOMALY_DETECTION.md) 및 [ANALYSIS_ARCHITECTURE.md](ANALYSIS_ARCHITECTURE.md)에 기록합니다.

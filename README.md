@@ -82,3 +82,6 @@ docker compose run --rm app python -m homepilot.cli bootstrap-admin --username a
 - [유지보수 구간](docs/MAINTENANCE_MODE.md)
 - [감사 로그](docs/AUDIT_LOG.md)
 - [Phase 6 보고서](docs/PHASE_6_REPORT.md)
+## 통계 분석
+
+관리자 로그인 후 **통계 분석** 화면에서 관측 기반 이상 징후, 자원 추세와 장애/복구 통계를 볼 수 있습니다. 이 기능은 AI가 아니며 읽기 전용 분석만 수행합니다. 설정과 알고리즘은 [이상 징후 탐지 문서](docs/ANOMALY_DETECTION.md), [분석 구조](docs/ANALYSIS_ARCHITECTURE.md), [API 참조](docs/API_REFERENCE.md)를 확인하세요.

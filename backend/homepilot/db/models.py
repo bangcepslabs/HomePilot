@@ -138,6 +138,97 @@ class HostMetricAggregate(Base):
     network_received_delta_bytes: Mapped[int | None] = mapped_column(Integer)
 
 
+class AnalysisRun(Base):
+    __tablename__ = "analysis_runs"
+    __table_args__ = (Index("ix_analysis_runs_started", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="RUNNING")
+    algorithm_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    baseline_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    anomaly_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+
+
+class AnomalyEvent(Base):
+    __tablename__ = "anomaly_events"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_anomaly_events_dedupe"),
+        Index("ix_anomaly_events_state_time", "state", "last_seen_at"),
+        Index("ix_anomaly_events_target_metric", "target_type", "target_id", "metric"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    dedupe_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    target_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    metric: Mapped[str] = mapped_column(String(48), nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope: Mapped[str] = mapped_column(String(64), nullable=False, default="default")
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    algorithm: Mapped[str] = mapped_column(String(32), nullable=False)
+    algorithm_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    baseline_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=24)
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    baseline: Mapped[float] = mapped_column(Float, nullable=False)
+    scale: Mapped[float | None] = mapped_column(Float)
+    deviation_score: Mapped[float | None] = mapped_column(Float)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    window_start: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    quality: Mapped[str] = mapped_column(String(24), nullable=False)
+    related_observation_id: Mapped[str | None] = mapped_column(String(36))
+    incident_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class TrendEstimate(Base):
+    __tablename__ = "trend_estimates"
+    __table_args__ = (
+        UniqueConstraint(
+            "target_type",
+            "target_id",
+            "metric",
+            "source",
+            "scope",
+            name="uq_trend_estimate_target_metric_source_scope",
+        ),
+        Index(
+            "ix_trend_estimates_target_metric_time",
+            "target_type",
+            "target_id",
+            "metric",
+            "computed_at",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    target_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    target_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    metric: Mapped[str] = mapped_column(String(48), nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope: Mapped[str] = mapped_column(String(64), nullable=False, default="default")
+    algorithm_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    window_start: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    current_value: Mapped[float | None] = mapped_column(Float)
+    slope_per_hour: Mapped[float | None] = mapped_column(Float)
+    threshold_value: Mapped[float | None] = mapped_column(Float)
+    hours_to_threshold: Mapped[float | None] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    quality: Mapped[str] = mapped_column(String(24), nullable=False)
+
+
 class Admin(Base):
     __tablename__ = "admins"
 

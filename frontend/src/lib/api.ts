@@ -50,6 +50,9 @@ export type SystemStatus = {
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
 export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null; recovery_reason?: string | null; recovery_cooldown_until?: string | null; recovery_consecutive_failures?: number; recovery_incident_attempts?: number; recovery_hourly_attempts?: number; recovery_daily_attempts?: number; recovery_admin_required?: boolean };
 export type Range = "1h" | "24h" | "7d" | "30d";
+export type AnalysisStatus = { enabled: boolean; algorithm_version: string; interval_seconds: number; min_samples: number; short_baseline_hours: number; baseline_hours: number; last_run: { id: string; status: string; started_at: string; completed_at: string | null; sample_count: number; anomaly_count: number; error_code: string | null } | null };
+export type Anomaly = { id: string; target_type: string; target_id: string; target_name: string; metric: string; source: string; scope: string; state: "OPEN" | "ONGOING" | "RESOLVED"; severity: string; algorithm: string; algorithm_version: string; baseline_hours: number; first_seen_at: string; last_seen_at: string; resolved_at: string | null; value: number; baseline: number; scale: number | null; deviation_score: number | null; sample_count: number; quality: string; incident_id: string | null };
+export type Trend = { target_type: string; target_id: string; target_name: string; metric: string; source: string; scope: string; computed_at: string; sample_count: number; current_value: number | null; slope_per_hour: number | null; threshold_value: number | null; hours_to_threshold: number | null; status: string; quality: string };
 export type ChartPoint = { measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples: number; missing_samples: number };
 export type DashboardSummary = {
   services: { total: number; enabled: number; health: Record<Health, number> };
@@ -188,4 +191,8 @@ export const api = {
   recoveryMaintenance: () => request<{ items: Array<{ id: string; service_id: string; starts_at: string; ends_at: string; reason: string; enabled: boolean; active_now: boolean; suppress_alerts: boolean }> }>("/api/v1/recovery/maintenance?limit=50"),
   testNotificationChannel: (id: string) => request<{ status: string; notification_id: string }>(`/api/v1/notification-channels/${encodeURIComponent(id)}/test`, { method: "POST" }),
   notificationDeliveries: () => request<NotificationDelivery[]>("/api/v1/notification-deliveries?limit=100"),
+  analysisStatus: () => request<AnalysisStatus>("/api/v1/analysis/status"),
+  anomalies: (state?: string) => request<{ items: Anomaly[]; total: number; limit: number; offset: number }>(`/api/v1/analysis/anomalies?limit=100${state ? `&state=${encodeURIComponent(state)}` : ""}`),
+  trends: () => request<{ items: Trend[]; total: number }>("/api/v1/analysis/trends?limit=100"),
+  analysisIncidents: (windowDays = 30) => request<{ incident_count: number; open_count: number; resolved_count: number; mean_resolution_seconds: number | null; repeated_target_count: number; action_count: number; verified_recovery_count: number; execution_success_count: number }>(`/api/v1/analysis/incidents?window_days=${windowDays}`),
 };

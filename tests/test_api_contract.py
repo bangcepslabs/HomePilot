@@ -37,6 +37,25 @@ def test_system_details_require_admin_session(tmp_path) -> None:
     assert response.status_code == 401
 
 
+def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'analysis-api.db'}")
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/analysis/status").status_code == 401
+        _create_admin(app)
+        _login(client)
+        status = client.get("/api/v1/analysis/status")
+        anomalies = client.get("/api/v1/analysis/anomalies")
+        trends = client.get("/api/v1/analysis/trends")
+        incident_stats = client.get("/api/v1/analysis/incidents")
+    assert status.status_code == 200
+    assert status.json()["min_samples"] == 30
+    assert status.json()["short_baseline_hours"] == 1
+    assert anomalies.json()["items"] == []
+    assert trends.json()["items"] == []
+    assert incident_stats.json()["mean_resolution_seconds"] is None
+
+
 def test_alert_api_requires_admin_and_csrf_and_keeps_channel_secret_out_of_responses(
     tmp_path,
 ) -> None:

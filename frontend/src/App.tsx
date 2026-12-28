@@ -11,6 +11,7 @@ const MetricChart = lazy(() => import("./components/MetricChart"));
 const VirtualOfficePage = lazy(() => import("./components/virtual-office/VirtualOfficePage"));
 const AlertsPage = lazy(() => import("./components/AlertsPage"));
 const RecoveryPage = lazy(() => import("./components/RecoveryPage"));
+const AnalysisPage = lazy(() => import("./components/AnalysisPage"));
 
 const HEALTH_STATES: Health[] = ["HEALTHY", "DEGRADED", "UNHEALTHY", "OFFLINE", "STALE", "UNKNOWN"];
 const nav = [
@@ -21,6 +22,7 @@ const nav = [
   { to: "/docker", label: "Docker 발견", icon: Database },
   { to: "/alerts", label: "알림센터", icon: Bell },
   { to: "/recovery", label: "복구 관리", icon: Wrench },
+  { to: "/analysis", label: "\uD1B5\uACC4 \uBD84\uC11D", icon: Activity },
   { to: "/events", label: "이벤트", icon: Activity },
   { to: "/preferences", label: "환경 설정", icon: Settings2 },
 ];
@@ -29,7 +31,7 @@ export function App() {
   const { theme, toggle } = useTheme();
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   return <Routes><Route path="/login" element={<Login />} /><Route element={<AuthGate />}><Route element={<Shell onTheme={toggle} theme={theme} />}>
-    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="alerts" element={<Suspense fallback={<div className="auth-loading"><Loading label="알림센터 준비 중" /></div>}><AlertsPage /></Suspense>} /><Route path="recovery" element={<Suspense fallback={<div className="auth-loading"><Loading label="복구 관리 준비 중" /></div>}><RecoveryPage /></Suspense>} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
+    <Route index element={<Dashboard />} /><Route path="host" element={<HostPage />} /><Route path="services" element={<ServicesPage />} /><Route path="services/:serviceId" element={<ServiceDetail />} /><Route path="office" element={<Suspense fallback={<div className="auth-loading"><Loading label="가상 사무실 준비 중" /></div>}><VirtualOfficePage /></Suspense>} /><Route path="docker" element={<DockerPage />} /><Route path="alerts" element={<Suspense fallback={<div className="auth-loading"><Loading label="알림센터 준비 중" /></div>}><AlertsPage /></Suspense>} /><Route path="recovery" element={<Suspense fallback={<div className="auth-loading"><Loading label="복구 관리 준비 중" /></div>}><RecoveryPage /></Suspense>} /><Route path="analysis" element={<Suspense fallback={<div className="auth-loading"><Loading label="\uD1B5\uACC4 \uBD84\uC11D \uC900\uBE44 \uC911" /></div>}><AnalysisPage /></Suspense>} /><Route path="events" element={<EventsPage />} /><Route path="preferences" element={<PreferencesPage />} />
   </Route></Route><Route path="*" element={<Navigate to="/" replace />} /></Routes>;
 }
 

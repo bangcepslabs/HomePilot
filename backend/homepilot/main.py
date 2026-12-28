@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
 from homepilot.api.alert_routes import router as alert_router
+from homepilot.api.analysis_routes import router as analysis_router
 from homepilot.api.recovery_routes import router as recovery_router
 from homepilot.api.routes import api_router, persist_snapshot, public_router
 from homepilot.api.service_routes import router as service_router
@@ -25,7 +26,7 @@ from homepilot.db.database import (
     make_session_factory,
     prepare_sqlite_directory,
 )
-from homepilot.db.models import Base
+from homepilot.db.models import AnalysisRun, Base
 from homepilot.services.aggregation import aggregate_host_metrics
 from homepilot.services.alerting import (
     alert_loop,
@@ -33,11 +34,67 @@ from homepilot.services.alerting import (
     ensure_default_rules,
     recover_inflight_deliveries,
 )
+from homepilot.services.analysis import run_analysis
 from homepilot.services.engine import service_monitor_loop
 from homepilot.services.recovery import mark_interrupted_actions_unknown
 from homepilot.services.recovery_worker import recovery_worker_loop
 
 logger = logging.getLogger("homepilot")
+
+
+async def analysis_loop(app: FastAPI) -> None:
+    settings: Settings = app.state.settings
+    app.state.analysis_status = {
+        "state": "WARMING_UP",
+        "last_success_at": None,
+        "last_error_type": None,
+    }
+    while True:
+        started = time.monotonic()
+        if settings.analysis_enabled and app.state.database_ready:
+            try:
+                result = await asyncio.to_thread(
+                    run_analysis,
+                    app.state.session_factory,
+                    min_samples=settings.analysis_min_samples,
+                    short_baseline_hours=settings.analysis_short_baseline_hours,
+                    baseline_hours=settings.analysis_baseline_hours,
+                    host_id=settings.host_id,
+                    retention_days=settings.analysis_retention_days,
+                    freshness_seconds=settings.analysis_interval_seconds * 2,
+                )
+                app.state.analysis_status = {
+                    "state": result["status"],
+                    "last_success_at": result["completed_at"],
+                    "last_error_type": None,
+                }
+            except Exception as exc:
+                failed_at = datetime.now(UTC)
+                with app.state.session_factory.begin() as session:
+                    session.add(
+                        AnalysisRun(
+                            started_at=failed_at,
+                            completed_at=failed_at,
+                            status="FAILED",
+                            algorithm_version="stat-v1",
+                            baseline_hours=settings.analysis_baseline_hours,
+                            error_code=type(exc).__name__[:64],
+                        )
+                    )
+                app.state.analysis_status = {
+                    "state": "FAILED",
+                    "last_success_at": app.state.analysis_status.get("last_success_at"),
+                    "last_error_type": type(exc).__name__,
+                }
+                logger.error("analysis run failed", extra={"error_type": type(exc).__name__})
+        else:
+            app.state.analysis_status = {
+                "state": "DISABLED" if not settings.analysis_enabled else "NOT_READY",
+                "last_success_at": None,
+                "last_error_type": None,
+            }
+        delay = max(0.0, settings.analysis_interval_seconds - (time.monotonic() - started))
+        await asyncio.sleep(delay)
 
 
 async def _collect_loop(app: FastAPI) -> None:
@@ -197,6 +254,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.service_monitor_task = None
         app.state.alert_task = None
         app.state.recovery_worker_task = None
+        app.state.analysis_task = None
         try:
             prepare_sqlite_directory(settings.database_url)
             if initialize_schema:
@@ -224,6 +282,9 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.collector_task = asyncio.create_task(
             _collect_loop(app), name="host-metrics-collector"
         )
+        app.state.analysis_task = asyncio.create_task(
+            analysis_loop(app), name="statistical-analysis"
+        )
         try:
             yield
         finally:
@@ -248,6 +309,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 app.state.recovery_worker_task.cancel()
                 try:
                     await app.state.recovery_worker_task
+                except asyncio.CancelledError:
+                    pass
+            if app.state.analysis_task is not None:
+                app.state.analysis_task.cancel()
+                try:
+                    await app.state.analysis_task
                 except asyncio.CancelledError:
                     pass
             await asyncio.to_thread(engine.dispose)
@@ -334,6 +401,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.include_router(service_router)
     app.include_router(alert_router)
     app.include_router(recovery_router)
+    app.include_router(analysis_router)
 
     # Serve the built SPA from the same origin in runtime images. In development,
     # Vite serves the frontend separately and proxies API requests to port 8094.

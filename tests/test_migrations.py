@@ -41,6 +41,9 @@ def test_migrations_create_and_drop_current_schema(tmp_path) -> None:
             "action_attempts",
             "maintenance_windows",
             "audit_logs",
+            "analysis_runs",
+            "anomaly_events",
+            "trend_estimates",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -80,7 +83,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "7e6c2f91b4a0"
+                == "4a7c9d2e1f30"
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")
@@ -89,8 +92,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert "verification_deadline_at" in action_columns
             assert "verification_last_observation_id" in action_columns
             observation_columns = {
-                column["name"]
-                for column in inspect(connection).get_columns("service_observations")
+                column["name"] for column in inspect(connection).get_columns("service_observations")
             }
             assert {"collection_started_at", "target_snapshot"} <= observation_columns
             columns = {

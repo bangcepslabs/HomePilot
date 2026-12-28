@@ -1,0 +1,170 @@
+{
+  "mode": "SYNTHETIC_ONLY",
+  "measured_at_utc": "2026-12-28T08:46:42.917262+00:00",
+  "os": "Windows-10-10.0.26300-SP0",
+  "cpu_count": 12,
+  "results": [
+    {
+      "services": 5,
+      "synthetic_period_days": 30,
+      "expected_observations": 3600,
+      "actual_observations": 3600,
+      "analysis_windows_hours": [
+        24,
+        168,
+        720
+      ],
+      "run_seconds_total": 0.101,
+      "run_seconds_per_window": [
+        0.024,
+        0.017,
+        0.06
+      ],
+      "process_cpu_seconds": 0.094,
+      "process_cpu_percent_avg": 128.93,
+      "process_cpu_percent_max": 198.9,
+      "process_rss_bytes_avg": 105870336,
+      "process_rss_bytes_max": 117116928,
+      "db_bytes_after": 4096,
+      "wal_bytes_after": 2208352,
+      "trend_rows": 5,
+      "anomaly_rows": 0,
+      "duplicate_anomaly_keys": 0,
+      "errors": 0,
+      "api_trend_get_ms_avg": 6.997,
+      "api_trend_get_ms_p95": 6.927,
+      "api_trend_get_ms_max": 44.761,
+      "analysis_runs": [
+        {
+          "id": "a34cff0b-6e1a-426a-aaa4-038b702365ae",
+          "status": "SUCCESS",
+          "sample_count": 120,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "a8549ab4-0303-47d1-af13-b15d4d5a33bf",
+          "status": "SUCCESS",
+          "sample_count": 840,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "c594dbd8-b3fe-4a04-ba30-8b867f07cdd1",
+          "status": "SUCCESS",
+          "sample_count": 3600,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        }
+      ]
+    },
+    {
+      "services": 10,
+      "synthetic_period_days": 30,
+      "expected_observations": 7200,
+      "actual_observations": 7200,
+      "analysis_windows_hours": [
+        24,
+        168,
+        720
+      ],
+      "run_seconds_total": 0.242,
+      "run_seconds_per_window": [
+        0.026,
+        0.041,
+        0.175
+      ],
+      "process_cpu_seconds": 0.234,
+      "process_cpu_percent_avg": 136.7,
+      "process_cpu_percent_max": 215.0,
+      "process_rss_bytes_avg": 115580928,
+      "process_rss_bytes_max": 123490304,
+      "db_bytes_after": 4096,
+      "wal_bytes_after": 3411392,
+      "trend_rows": 10,
+      "anomaly_rows": 0,
+      "duplicate_anomaly_keys": 0,
+      "errors": 0,
+      "api_trend_get_ms_avg": 7.15,
+      "api_trend_get_ms_p95": 8.065,
+      "api_trend_get_ms_max": 40.968,
+      "analysis_runs": [
+        {
+          "id": "8e8f61cc-b19c-4ba0-b5c4-acbe9f231b2a",
+          "status": "SUCCESS",
+          "sample_count": 240,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "54727be6-1f3e-494d-b36c-c1383d4178ce",
+          "status": "SUCCESS",
+          "sample_count": 1680,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "a2cf1b19-d177-4519-ba86-6852b4480049",
+          "status": "SUCCESS",
+          "sample_count": 7200,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        }
+      ]
+    },
+    {
+      "services": 30,
+      "synthetic_period_days": 30,
+      "expected_observations": 21600,
+      "actual_observations": 21600,
+      "analysis_windows_hours": [
+        24,
+        168,
+        720
+      ],
+      "run_seconds_total": 0.629,
+      "run_seconds_per_window": [
+        0.043,
+        0.128,
+        0.458
+      ],
+      "process_cpu_seconds": 0.625,
+      "process_cpu_percent_avg": 112.01,
+      "process_cpu_percent_max": 172.0,
+      "process_rss_bytes_avg": 148936294,
+      "process_rss_bytes_max": 194191360,
+      "db_bytes_after": 7589888,
+      "wal_bytes_after": 8165872,
+      "trend_rows": 30,
+      "anomaly_rows": 0,
+      "duplicate_anomaly_keys": 0,
+      "errors": 0,
+      "api_trend_get_ms_avg": 9.738,
+      "api_trend_get_ms_p95": 22.743,
+      "api_trend_get_ms_max": 48.761,
+      "analysis_runs": [
+        {
+          "id": "e9ae8a88-d430-4a84-93e7-14554c02ddc5",
+          "status": "SUCCESS",
+          "sample_count": 720,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "62f27f7e-b564-4775-8c1a-36fd199cd405",
+          "status": "SUCCESS",
+          "sample_count": 5040,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        },
+        {
+          "id": "188f1827-5fae-469c-b8de-c08522e3babf",
+          "status": "SUCCESS",
+          "sample_count": 21600,
+          "anomaly_count": 0,
+          "completed_at": "2026-12-28T08:46:42.917262+00:00"
+        }
+      ]
+    }
+  ]
+}
