@@ -1,0 +1,19 @@
+{
+  "evidence_type": "actual Playwright browser with isolated FastAPI and SQLite; no API response interception",
+  "result": "incomplete_timeout",
+  "runtime_limit_seconds": 300,
+  "last_completed_scenario_evidence": [
+    "dry run decision",
+    "manual approval and recovery screenshots",
+    "cooldown screenshot",
+    "STALE recovery-block screenshot"
+  ],
+  "blocking_stage": "circuit breaker transition did not complete before the harness timeout",
+  "full_browser_flow_passed": false,
+  "worker_soak_substitute": false,
+  "secrets_recorded": false,
+  "temporary_database": {
+    "contains_plaintext_password": false,
+    "cleanup": "blocked by local execution policy; a temporary SQLite database and WAL/SHM files remain under the user temp directory for manual cleanup"
+  }
+}

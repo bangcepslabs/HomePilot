@@ -462,8 +462,10 @@ def _evaluate_one_verification(session_factory, action_id: str, now) -> bool:
             return _evaluate_observation(session, action, service, observation, now)
         if now < action.verification_deadline_at:
             return False
-        last_observation = session.get(
-            ServiceObservation, action.verification_last_observation_id
+        last_observation = (
+            session.get(ServiceObservation, action.verification_last_observation_id)
+            if action.verification_last_observation_id is not None
+            else None
         )
         fresh_limit = max(60, service.check_interval_seconds * 3)
         confirmed_failure = _observation_confirms_failure(

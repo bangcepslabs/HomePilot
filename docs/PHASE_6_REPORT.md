@@ -267,3 +267,41 @@ Phase 6-C의 새 Health 관측 기반 복구 확정, incident 종료 및 복구 
 | 15분 worker soak | 실행하지 않음; 기존 900.01초 Dry Run 증거는 worker soak으로 간주하지 않음 |
 
 Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 자동 복구, Docker/host executor 권한 경계, 운영 서비스 연동은 검증하거나 승인하지 않았습니다. Phase 6-E 브라우저 E2E, migration을 포함한 기존 데이터 업그레이드 검증, 장시간 worker soak, CI/보안 검증은 미완료이며 Phase 6 전체 완료로 표시하지 않습니다. 이번 작업은 로컬 브랜치에만 반영하며 원격 push와 Phase 6-E는 시작하지 않습니다.
+## Phase 6-E 최종 통합 검증 (2026-12-28)
+
+### 기준 커밋과 원격 검증
+
+- 대상 브랜치: `feature/phase-6-recovery`
+- 기준 커밋 `b843dd19c135996b2254dc1797ee2ce1d2dfc38f`를 원격에 push했고, 로컬 HEAD와 `origin/feature/phase-6-recovery`가 일치한다.
+- 기준 커밋 CI: [run 52236675772](https://github.com/bangcepslabs/HomePilot/actions/runs/52236675772) 실패. Python 3.13 runner에서 `test_manual_action_approval_is_single_use_and_mock_is_non_operational`가 TestClient가 시작한 TEST/MOCK background worker와 테스트의 직접 `process_next_action` 호출이 경합해 실패했다. 테스트가 실제 worker의 `SIMULATED` 상태를 제한 시간 동안 관찰하도록 수정했고, 로컬에서 해당 테스트를 5회 반복 통과시킨 뒤 전체 pytest 123개가 통과했다. 수정은 아직 원격 CI로 재검증되지 않았다.
+- 기준 커밋 Docker 통합 및 보안 workflow [run 52236675778](https://github.com/bangcepslabs/HomePilot/actions/runs/52236675778)은 성공했다. 격리 Docker 통합, security-audit, runtime/Collector 이미지 검사 및 CycloneDX 이미지 SBOM 단계를 포함한다. Trivy High/Critical 기준 실패는 없었다. 실행 로그에서 Trivy DB revision은 확보하지 못했다.
+- 해당 run의 Gitleaks는 checkout 범위에서 1 commit을 검사해 leak 없음으로 종료했다. 전체 Git 이력 검사는 별도 증거가 아니며 이번 결과로 전체 이력 통과를 주장하지 않는다.
+
+### 구현 결함과 데이터 보존 수정
+
+- SQLite에서 `notifications` 길이 변경 migration이 batch table rebuild를 수행하면서 FK cascade로 기존 `notification_deliveries`를 지울 수 있음을 Phase 5 revision `f15a9c6e2d71`부터 임시 DB를 만든 migration 보존 검사로 재현했다. SQLite는 `VARCHAR` 길이를 강제하지 않으므로 이 migration의 SQLite upgrade/downgrade는 no-op으로 바꾸고 다른 DB용 변경은 유지했다.
+- 수정 후 관리자, 서비스, 메트릭, 집계, 관측, 규칙, OPEN/ACKNOWLEDGED/RESOLVED incident, notification 및 delivery, event 각 fixture 행과 참조값이 모두 보존됐고 서비스/incident API 조회는 HTTP 200이었다. 증거: [phase6e-phase5-migration-preservation.json](../artifacts/verification/phase6/integration/phase6e-phase5-migration-preservation.json). 실제 운영 DB에는 접속하거나 migration을 실행하지 않았다.
+- 동률인 incident 시각에서 API와 policy evaluator가 다른 active incident를 고를 수 있는 문제를 ID tie-break로 결정적으로 만들고 회귀 테스트를 추가했다. `verification_last_observation_id`가 NULL일 때 SQLAlchemy에 NULL 복합 키 조회를 요청하지 않도록 했고, RecoveryPolicy 입력 모델의 중복 선언을 제거했다.
+
+### 로컬 검증 결과
+
+| 검사 | 결과 |
+| --- | --- |
+| Backend 전체 pytest | 123 passed (73.05초) |
+| Ruff | 통과 |
+| Python compileall (`backend`, `scripts`) | 통과 |
+| runtime `pip-audit` | 알려진 취약점 없음 |
+| dev `pip-audit` | 알려진 취약점 없음 |
+| Frontend typecheck | 통과 |
+| Frontend ESLint | 테스트 harness 선택자 보정 후 통과 |
+| migration 보존 스크립트 | 통과; 격리 SQLite fixture만 사용 |
+| 전체 브라우저 E2E | 미완료. 실제 API 기반 manual 흐름, 일부 상태 화면 PNG를 보존했으나 circuit breaker 전이 단계가 300초 제한 내 끝나지 않아 전체 시나리오, reset/restart 및 unknown outcome 성공 증거는 확보하지 못함 |
+| 신규 실제 Worker 15분 soak | 미실행. 기존 900.01초 Dry Run은 대체 증거가 아님 |
+
+부분 브라우저 캡처는 `../artifacts/verification/phase6/screenshots/phase6e-*.png`에 있다. 캡처된 로그인/인증정보는 없다. 실패 요약은 [phase6e-browser-timeout.json](../artifacts/verification/phase6/integration/phase6e-browser-timeout.json)에 보존했다. Windows temporary database가 SQLite/WAL/SHM 파일 잠금으로 자동 정리되지 않았고 실행 환경 정책이 삭제를 차단해 사용자 임시 폴더에 남아 있다. 저장소에는 비밀번호가 기록되지 않았고 테스트에서 만든 임시 계정만 해당 DB에 있다. 이 캡처와 JSON을 전체 E2E 통과로 간주하지 않는다. `frontend/test-results-phase6e-live/`는 자동 생성 Playwright 결과가 Git에 들어가지 않도록 ignore했다.
+
+### 완료 여부 및 남은 항목
+
+Phase 6-E와 Phase 6 전체 완료 조건은 아직 충족되지 않았다. 핵심 미완료 항목은 실제 브라우저 전체 흐름의 안정적인 완료, 실제 Worker/정책 평가/복구 검증을 포함하는 900초 이상 soak, 수정 후 원격 기본 CI 성공이다. 현재 확보한 Docker/security CI 결과는 기준 커밋에만 해당한다. 로컬 수정은 기본 CI와 migration 보존에 대한 검증을 통과했지만 원격 최신 커밋 CI 결과가 없으므로 배포 또는 Phase 7 진입 근거가 아니다.
+
+운영 Executor, 자동 복구, Docker 권한 경계, Ubuntu 운영 환경 및 외부 서비스 연동은 계속 비활성/미검증이다. Phase 7은 시작하지 않는다.

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from time import monotonic, sleep
 
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password, token_digest
@@ -289,10 +290,14 @@ def test_manual_action_approval_is_single_use_and_mock_is_non_operational(tmp_pa
             ).status_code
             == 409
         )
+        deadline = monotonic() + 5
+        while monotonic() < deadline:
+            with app.state.session_factory() as session:
+                action = session.get(ActionRequest, action_id)
+                if action is not None and action.status == "SIMULATED":
+                    break
+            sleep(0.01)
 
-    from homepilot.services.recovery_worker import process_next_action
-
-    assert process_next_action(app.state.session_factory, app.state.settings) is True
     with app.state.session_factory() as session:
         action = session.get(ActionRequest, action_id)
         assert action is not None and action.status == "SIMULATED"

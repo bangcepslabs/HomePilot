@@ -13,6 +13,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    # SQLite does not enforce VARCHAR lengths. Rebuilding this parent table with
+    # batch_alter_table cascades into notification_deliveries and deletes rows.
+    if op.get_bind().dialect.name == "sqlite":
+        return
     with op.batch_alter_table("notifications") as batch_op:
         batch_op.alter_column(
             "notification_type",
@@ -23,6 +27,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "sqlite":
+        return
     with op.batch_alter_table("notifications") as batch_op:
         batch_op.alter_column(
             "notification_type",

@@ -179,7 +179,7 @@ def active_incident(session: Session, service_id: str) -> tuple[Incident | None,
             Incident.target_type == "SERVICE",
             Incident.status.in_(("OPEN", "ACKNOWLEDGED")),
         )
-        .order_by(Incident.first_seen_at.desc())
+        .order_by(Incident.first_seen_at.desc(), Incident.id)
         .limit(1)
     )
     if incident is None:

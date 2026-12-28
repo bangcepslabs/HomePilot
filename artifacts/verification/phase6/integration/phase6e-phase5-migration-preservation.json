@@ -1,0 +1,45 @@
+{
+  "from_revision": "f15a9c6e2d71",
+  "to_revision": "7e6c2f91b4a0",
+  "database": "temporary isolated SQLite; not an operational database",
+  "table_counts_before": {
+    "admins": 1,
+    "hosts": 1,
+    "services": 1,
+    "host_metrics": 1,
+    "host_metric_aggregates": 1,
+    "service_observations": 1,
+    "alert_rules": 3,
+    "incidents": 3,
+    "notification_channels": 1,
+    "notifications": 2,
+    "notification_deliveries": 1,
+    "service_events": 2
+  },
+  "table_counts_after": {
+    "admins": 1,
+    "hosts": 1,
+    "services": 1,
+    "host_metrics": 1,
+    "host_metric_aggregates": 1,
+    "service_observations": 1,
+    "alert_rules": 3,
+    "incidents": 3,
+    "notification_channels": 1,
+    "notifications": 2,
+    "notification_deliveries": 1,
+    "service_events": 2
+  },
+  "preserved_row_values": true,
+  "preserved_references": true,
+  "api_reads": {
+    "services_status": 200,
+    "incidents_status": 200
+  },
+  "incident_states": [
+    "OPEN",
+    "ACKNOWLEDGED",
+    "RESOLVED"
+  ],
+  "fixture_identifiers_only": true
+}

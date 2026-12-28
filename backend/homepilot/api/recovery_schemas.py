@@ -50,7 +50,6 @@ class RecoveryPolicyInput(BaseModel):
     daily_limit: int = Field(default=3, ge=1, le=100)
     approval_required: bool = True
     automatic_dependencies_verified: bool = False
-    automatic_dependencies_verified: bool = False
 
     @model_validator(mode="after")
     def require_enum_actions(self):

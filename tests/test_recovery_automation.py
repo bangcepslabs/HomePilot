@@ -28,8 +28,8 @@ from homepilot.db.models import (
     ServiceObservation,
 )
 from homepilot.main import create_app
-from homepilot.services.recovery import service_target_snapshot
-from homepilot.services.recovery_automation import evaluate_automatic_recovery
+from homepilot.services.recovery import active_incident, service_target_snapshot
+from homepilot.services.recovery_automation import _active_incident, evaluate_automatic_recovery
 from homepilot.services.recovery_worker import process_next_action
 from sqlalchemy import func, select
 
@@ -202,6 +202,44 @@ def test_policy_evaluator_counts_distinct_observations_and_enqueues_once(tmp_pat
                     Notification.notification_type == "RECOVERY_AUTOMATIC_QUEUED"
                 )
             ) == 1
+    finally:
+        engine.dispose()
+
+
+def test_active_incident_selection_is_deterministic_for_tied_timestamps(tmp_path):
+    engine, factory, _, base = make_store(tmp_path)
+    try:
+        with factory.begin() as session:
+            rule = AlertRule(
+                id="aaa-tied-rule",
+                name="Tied timestamp fixture rule",
+                rule_type="SERVICE_HEALTH",
+                target_type="SERVICE",
+                target_id="phase6-fixture",
+                enabled=True,
+                channel_ids=[],
+            )
+            session.add(rule)
+            session.add(
+                Incident(
+                    id="aaa-tied-incident",
+                    rule_id=rule.id,
+                    rule_name=rule.name,
+                    target_type="SERVICE",
+                    target_id="phase6-fixture",
+                    target_key="phase6-fixture",
+                    status="OPEN",
+                    severity="CRITICAL",
+                    first_seen_at=base - timedelta(minutes=2),
+                    last_observed_at=base,
+                    cause="isolated tied timestamp fixture",
+                )
+            )
+        with factory() as session:
+            service_incident = active_incident(session, "phase6-fixture")[0]
+            policy_incident = _active_incident(session, "phase6-fixture")
+            assert service_incident.id == "aaa-tied-incident"
+            assert policy_incident.id == service_incident.id
     finally:
         engine.dispose()
 
