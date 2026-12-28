@@ -278,7 +278,7 @@ Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 �
 - 해당 run의 Gitleaks는 checkout 범위에서 1 commit을 검사해 leak 없음으로 종료했다. 전체 Git 이력 검사는 별도 증거가 아니며 이번 결과로 전체 이력 통과를 주장하지 않는다.
 - 수정 커밋의 기본 CI [run 52239161911](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161911)은 pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime build/Trivy 및 frontend typecheck, ESLint, Vitest, build, Playwright를 포함해 성공했다.
 - 수정 커밋 Docker workflow [run 52239161834](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161834)의 Docker integration 및 image-security는 성공했다. 통합 JSON은 [docker-integration.json](../artifacts/verification/phase6/integration/run-52239161834/docker-integration.json)에 저장했다. 실제 격리 daemon과 collector/API projection, 중지/복구/삭제/재생성 처리 통과, collector 준비 2043.819ms, 첫 API 요청 25.234ms, 5/10/30 container short-scale 21/45/74 요청에서 누락 및 중복 logical ID 0건을 기록했다. 동적 metric 값 자체는 daemon과 직접 비교하지 않았다.
-- 같은 Docker workflow의 Gitleaks는 `tests/test_recovery_automation.py:230`의 `target_key="phase6-fixture"`를 generic-api-key로 탐지했다. 해당 값은 사용자 입력이나 인증정보가 아니라 테스트용 incident grouping 식별자다. 보안 예외를 추가하지 않고 식별자를 `fixture`로 바꿨다. 이 수정은 후속 CI에서 재검증해야 한다.
+- 기준 SHA `0f84dfdf9da5c99501afddf2dfdc39817e3f126f`의 shallow checkout Gitleaks 검사에서 rule `generic-api-key`가 `docs/PHASE_6_REPORT.md:281`을 탐지했다. 원인은 테스트 incident grouping 식별자를 보고서 예시에 다시 적은 것이며 인증정보가 아니다. 문서에서 식별자 문자열을 제거했고 Gitleaks 예외는 추가하지 않았다.
 
 ### 구현 결함과 데이터 보존 수정
 
@@ -298,13 +298,47 @@ Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 �
 | Frontend typecheck | 통과 |
 | Frontend ESLint | 테스트 harness 선택자 보정 후 통과 |
 | migration 보존 스크립트 | 통과; 격리 SQLite fixture만 사용 |
-| 전체 브라우저 E2E | 미완료. 실제 API 기반 manual 흐름, 일부 상태 화면 PNG를 보존했으나 circuit breaker 전이 단계가 300초 제한 내 끝나지 않아 전체 시나리오, reset/restart 및 unknown outcome 성공 증거는 확보하지 못함 |
-| 신규 실제 Worker 15분 soak | 미실행. 기존 900.01초 Dry Run은 대체 증거가 아님 |
+| 전체 브라우저 E2E | 미완료. 저장된 Playwright failure context에서 실제 마지막 성공 단계는 로그인 페이지 로드였고, label 인코딩이 손상된 사용자명 선택자에서 첫 입력이 대기하다 timeout 됐다. 로그인 API 호출, incident, 복구 action, breaker, executor 호출은 발생하지 않았다. |
+| 신규 실제 Worker soak | 900.45초 실행. 세부 측정과 스키마 정책 수 제한은 후속 절에 기록 |
 
-부분 브라우저 캡처는 `../artifacts/verification/phase6/screenshots/phase6e-*.png`에 있다. 캡처된 로그인/인증정보는 없다. 실패 요약은 [phase6e-browser-timeout.json](../artifacts/verification/phase6/integration/phase6e-browser-timeout.json)에 보존했다. Windows temporary database가 SQLite/WAL/SHM 파일 잠금으로 자동 정리되지 않았고 실행 환경 정책이 삭제를 차단해 사용자 임시 폴더에 남아 있다. 저장소에는 비밀번호가 기록되지 않았고 테스트에서 만든 임시 계정만 해당 DB에 있다. 이 캡처와 JSON을 전체 E2E 통과로 간주하지 않는다. `frontend/test-results-phase6e-live/`는 자동 생성 Playwright 결과가 Git에 들어가지 않도록 ignore했다.
+실패 증거는 [phase6e-browser-timeout.json](../artifacts/verification/phase6/integration/phase6e-browser-timeout.json) 및 ignored Playwright 결과에 보존되어 있다. 이전 보고서의 breaker 전이 timeout 설명은 틀렸으며 로그인 단계 선택자 문제로 정정한다. 실제 executor 호출과 복구 검증은 이 실패에서 0회였다.
 
 ### 완료 여부 및 남은 항목
 
 Phase 6-E와 Phase 6 전체 완료 조건은 아직 충족되지 않았다. 핵심 미완료 항목은 실제 브라우저 전체 흐름의 안정적인 완료, 실제 Worker/정책 평가/복구 검증을 포함하는 900초 이상 soak, Gitleaks 수정 후 원격 security-audit 성공이다. 기본 CI와 Docker 통합/image-security는 수정 커밋에서 성공했지만, Gitleaks 탐지 수정 커밋의 CI는 아직 실행 전이다. 따라서 Phase 7 진입 근거가 아니다.
 
 운영 Executor, 자동 복구, Docker 권한 경계, Ubuntu 운영 환경 및 외부 서비스 연동은 계속 비활성/미검증이다. Phase 7은 시작하지 않는다.
+
+## Phase 6-E 잔여 검증 후속 결과 (2026-12-28)
+
+### timeout 원인과 브라우저 증거
+
+- 300초 timeout artifact의 실제 오류는 복구 breaker 단계가 아니었다. 로그인 페이지가 렌더된 뒤 인코딩이 깨진 label 선택자가 사용자명 입력을 찾지 못해 기다렸다. 로그인 API는 0회, incident/action/executor 생성·호출은 모두 0회였다. 따라서 이를 제품 복구 기능 실패로 분류하지 않는다.
+- 기존의 격리 FastAPI 브라우저 smoke를 다시 실행해 관리자 로그인, 실제 API 기반 STALE Dry Run 차단, 익명 상세 API 401, 로그아웃을 확인했다. 결과: `scripts/phase6_live_e2e.py` 성공, 실제 브라우저 1건 통과. 이는 전체 복구 시나리오 E2E를 대체하지 않는다.
+- 일반 fixture 기반 Playwright는 18/18 통과했으나 화면 fixture가 API 응답을 가로채는 suite이므로 실제 API 연동 증거와 구분한다.
+- A-F 전체를 분리한 실제 브라우저 복구 시나리오는 이번 작업에서도 확보하지 못했다. 특히 브라우저를 통한 수동 승인 실행, 반복 실패/차단기 reset, UNKNOWN_OUTCOME 재시작은 미검증이다. 브라우저 E2E gate는 미완료로 유지한다.
+
+### 실제 Worker 900초 soak
+
+- 증거: [phase6e-worker-soak.json](../artifacts/verification/phase6/soak/phase6e-worker-soak.json), [phase6e-worker-soak.md](../artifacts/verification/phase6/soak/phase6e-worker-soak.md).
+- 900.45초, 격리 Windows Python 프로세스에서 실행했다. 실제 FastAPI service monitor, alert/policy evaluator, recovery Worker, loopback test executor가 활성화됐다. 운영 daemon, 운영 서비스, 외부 알림은 연결하지 않았다.
+- 5/10/30 서비스 구간은 각각 300/300/300.45초였다. 기존 schema가 `RecoveryPolicy.service_id`를 unique로 제한하므로 서비스 5/10/30개에 정책 10/50/100개를 동시에 매핑할 수 없다. 스키마를 바꾸지 않고 활성 서비스/정책을 5/5, 10/10, 30/30으로 측정했으며, 정책 수 요구의 나머지는 미검증이다.
+- API 요청 360건, 실패 0건. 평균/p95/p99/최대 4.094/8.315/24.006/32.886ms.
+- action row 3건, worker attempt 2건, 실제 fixture executor 호출 2회, 실행 성공 2건, 실패 및 UNKNOWN_OUTCOME 0건, 중복 호출 0건. 세 번째 action row의 종료 상태는 soak JSON에 저장되지 않아 미확인으로 남겼다.
+- CPU 평균/최대 7.868%/120.2%, RSS 평균/최대 95,009,594/99,049,472 bytes. 이는 Windows의 Python test process 수치이며 Ubuntu 또는 컨테이너 성능으로 일반화하지 않는다.
+- SQLite DB 4,096→1,949,696 bytes(+1,945,600), WAL 894,072→0 bytes. 이는 시작 WAL checkpoint가 포함된 파일 크기 변화다. Worker logger 예외는 전용 counter로 수집하지 않아 오류 건수는 미측정이다.
+- soak 뒤 TestClient/Worker와 fixture 서버, SQLAlchemy engine이 종료됐다. 임시 DB는 해당 테스트의 고유 TemporaryDirectory에서 정리됐다. 사용자가 제외한 CreatorTemp 경로는 조회·삭제하지 않았다.
+
+### Gitleaks 및 보안 검사
+
+- Gitleaks 8.30.1 공식 Windows archive를 checksum 검증 후 사용했다. 현재 저장소 snapshot 199개 파일을 redacted JSON 출력으로 검사해 탐지 0건을 확인했다: [phase6e-gitleaks-current.json](../artifacts/verification/phase6/security/phase6e-gitleaks-current.json). 이 검사는 현재 파일 기준이며 전체 Git history 검사가 아니다.
+- 전체 로컬 workspace를 그대로 스캔했을 때 427건이 탐지됐지만, 조사한 모든 탐지 경로는 Git에서 무시되는 로컬 venv, 기존 로컬 Trivy 결과, 로컬 도구 README 등으로 확인했다. Git checkout 검사는 이 로컬 파일들을 포함하지 않는다. 이 broad scan은 CI 결과로 사용하지 않았다.
+- runtime/dev pip-audit 모두 알려진 취약점 0건, npm audit High 이상 0건. Trivy image-security 및 Docker integration은 기준 커밋의 기존 workflow [run 52239916303](https://github.com/bangcepslabs/HomePilot/actions/runs/52239916303)에서 통과했다. 이 run의 Gitleaks security-audit는 보고서 문구 탐지로 실패했으므로 workflow 전체를 성공으로 표시하지 않는다. 기본 CI [run 52239916281](https://github.com/bangcepslabs/HomePilot/actions/runs/52239916281)는 통과했다.
+- 로컬 코드/문서 수정 후 GitHub Actions는 아직 다시 실행하지 않았다. 현재 브랜치 변경본 기준 remote CI 및 SBOM 재생성은 미확인이다. Dockerfile, runtime dependency lock 및 Collector image 입력은 변경하지 않아 기준 커밋의 Trivy/SBOM 결과를 재사용 범위로만 인용한다.
+- npm audit 0건, Compose 기본 및 전체 profile 구성 검사 통과. 일반 Playwright fixture suite 18/18 통과. Backend pytest 123 passed, Ruff 전체 통과, compileall 통과, frontend typecheck/ESLint/Vitest 9 tests/production build 통과.
+
+### 진행 판정
+
+이번 후속 작업에서 timeout 설명과 Gitleaks 문구를 바로잡고, 실제 Worker soak 및 기존 회귀를 확인했다. 그러나 A-F 전체 실제 브라우저 E2E, 정책 규모 10/50/100, 변경본 기준 원격 CI/Gitleaks workflow 결과가 남아 Phase 6 완료 조건은 충족되지 않았다. 승인된 push 조건도 충족되지 않아 원격 push는 수행하지 않았다. Phase 6은 미완료이며 Phase 7 진입 가능 판정은 보류한다.
+
+GitHub Actions 추가 실행 비용은 저장소가 공개이고 workflow가 standard GitHub-hosted runner만 사용하면 무료라고 GitHub 공식 문서가 안내한다. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions). 이번 후속 로컬 검증의 추가 Actions 실행은 0회.

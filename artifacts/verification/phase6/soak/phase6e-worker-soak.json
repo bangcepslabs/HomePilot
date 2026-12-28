@@ -1,0 +1,61 @@
+{
+  "started_at_utc": "2026-12-28T06:48:18.345214+00:00",
+  "actual_duration_seconds": 900.45,
+  "platform": "Windows local Python test process; not Ubuntu or Docker resource measurements",
+  "configured_services": 100,
+  "configured_recovery_policies": 100,
+  "policy_scale_limitation": "The requested 5/10/30 services with 10/50/100 recovery policies cannot be represented: RecoveryPolicy has a unique service_id and allows one policy per service. No schema change was made. Active stages used 5/10/30 services and at most 5/10/30 enabled policies.",
+  "active_stage_seconds": {
+    "5_services_5_policies": 300,
+    "10_services_10_policies": 300,
+    "30_services_30_policies": 300.45
+  },
+  "api_requests": 360,
+  "api_failures": 0,
+  "api_ms": {
+    "average": 4.094,
+    "p95": 8.315,
+    "p99": 24.006,
+    "maximum": 32.886
+  },
+  "policy_evaluation_loop": "application recovery worker loop enabled; 100 policy rows configured, enabled policy count scaled 5/10/30; observations at 1s sampling",
+  "worker_action_rows": 3,
+  "action_attempt_rows": 2,
+  "executor_calls": 2,
+  "duplicate_executor_calls": 0,
+  "executor_call_history": [
+    {
+      "path": "/__homepilot_fixture__/v1/recovery",
+      "action": "RESTART"
+    },
+    {
+      "path": "/__homepilot_fixture__/v1/recovery",
+      "action": "RESTART"
+    }
+  ],
+  "successful_action_rows": 2,
+  "failed_action_rows": 0,
+  "unknown_outcome_rows": 0,
+  "incident_rows": 3,
+  "unhandled_errors": null,
+  "cpu_percent": {
+    "average": 7.868,
+    "maximum": 120.2
+  },
+  "process_rss_bytes": {
+    "average": 95009594,
+    "maximum": 99049472
+  },
+  "sqlite_bytes": {
+    "initial_db": 4096,
+    "initial_wal": 894072,
+    "final_db": 1949696,
+    "final_wal": 0,
+    "db_delta": 1945600,
+    "wal_delta": -894072
+  },
+  "unexpected_system_errors": null,
+  "external_notifications": false,
+  "system_error_count_note": "Worker logger exceptions were not captured by a dedicated counter; this count is unmeasured.",
+  "action_status_detail": "Three action rows were present, two attempts and two fixture calls completed successfully; terminal status of the remaining action row was not persisted in the soak artifact."
+}

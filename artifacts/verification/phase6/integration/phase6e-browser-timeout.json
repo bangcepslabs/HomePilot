@@ -1,19 +1,17 @@
 {
-  "evidence_type": "actual Playwright browser with isolated FastAPI and SQLite; no API response interception",
+  "evidence_type": "actual Playwright browser against isolated FastAPI and SQLite; no API response interception",
   "result": "incomplete_timeout",
   "runtime_limit_seconds": 300,
-  "last_completed_scenario_evidence": [
-    "dry run decision",
-    "manual approval and recovery screenshots",
-    "cooldown screenshot",
-    "STALE recovery-block screenshot"
-  ],
-  "blocking_stage": "circuit breaker transition did not complete before the harness timeout",
+  "last_completed_stage": "login page loaded; visible username and password fields rendered",
+  "blocking_stage": "first login field locator fill",
+  "root_cause": "the test selector string was corrupted by source encoding and did not match the visible username field; this was test-harness input/selector failure, not a recovery workflow timeout",
+  "actual_login_api_calls": 0,
+  "incident_rows_created_by_browser_flow": 0,
+  "recovery_actions_created_by_browser_flow": 0,
+  "executor_calls": 0,
+  "circuit_breaker_reached": false,
   "full_browser_flow_passed": false,
   "worker_soak_substitute": false,
   "secrets_recorded": false,
-  "temporary_database": {
-    "contains_plaintext_password": false,
-    "cleanup": "blocked by local execution policy; a temporary SQLite database and WAL/SHM files remain under the user temp directory for manual cleanup"
-  }
+  "old_temporary_path": "retained and explicitly excluded from cleanup; no deletion attempted"
 }
