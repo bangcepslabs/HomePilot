@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Minus, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
@@ -18,6 +18,8 @@ export default function VirtualOfficePage() {
   const servicesQuery = useQuery({ queryKey: ["services", 0], queryFn: () => api.services(100, 0), refetchInterval: refreshSeconds * 1000 });
   const statesQuery = useQuery({ queryKey: ["characters"], queryFn: api.characterStates, refetchInterval: refreshSeconds * 1000 });
   const docker = useQuery({ queryKey: ["docker", 100], queryFn: () => api.docker(100), refetchInterval: refreshSeconds * 1000 });
+  const aiProvider = useQuery({ queryKey: ["ai-provider"], queryFn: api.aiProvider, refetchInterval: refreshSeconds * 1000 });
+  const aiJobs = useQuery({ queryKey: ["ai-jobs"], queryFn: api.aiJobs, refetchInterval: refreshSeconds * 1000 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [canvasReady, setCanvasReady] = useState(true);
@@ -27,10 +29,44 @@ export default function VirtualOfficePage() {
   const events = useQuery({ queryKey: ["events", 5, 0, selected?.service.id], queryFn: () => api.events(5, 0, { serviceId: selected?.service.id }), enabled: Boolean(selected), refetchInterval: refreshSeconds * 2_000 });
   const incidents = useQuery({ queryKey: ["office-incidents", selected?.service.id], queryFn: () => api.incidents({ targetId: selected?.service.id, limit: 5 }), enabled: Boolean(selected), refetchInterval: refreshSeconds * 2_000 });
   const unavailable = servicesQuery.isError || statesQuery.isError;
+  const latestAIJob = aiJobs.data?.items[0];
+  const [expiredAIJobId, setExpiredAIJobId] = useState<string | null>(null);
+  useEffect(() => {
+    if (latestAIJob?.status !== "SUCCEEDED" || !latestAIJob.completed_at) return;
+    const jobId = latestAIJob.id;
+    const remaining = Math.max(0, 5 * 60_000 - (Date.now() - Date.parse(latestAIJob.completed_at)));
+    const timer = window.setTimeout(() => setExpiredAIJobId(jobId), remaining);
+    return () => window.clearTimeout(timer);
+  }, [latestAIJob?.completed_at, latestAIJob?.id, latestAIJob?.status]);
+  const aiState = aiJobs.isError || aiProvider.isError || !aiProvider.data
+    ? "UNKNOWN"
+    : latestAIJob?.status === "RUNNING"
+      ? "WORKING"
+      : ["AUTH_REQUIRED", "RATE_LIMITED"].includes(latestAIJob?.status ?? "")
+        ? "WARNING"
+        : ["FAILED", "INVALID_RESPONSE", "TIMEOUT", "UNAVAILABLE"].includes(latestAIJob?.status ?? "")
+          ? "ERROR"
+          : latestAIJob?.status === "SUCCEEDED" && expiredAIJobId !== latestAIJob.id
+            ? "SUCCESS"
+            : "IDLE";
+  const aiStateReason = aiJobs.isError || aiProvider.isError
+    ? "AI 분석 API 상태를 확인할 수 없습니다."
+    : aiProvider.data?.provider === "CODEX_CLI" && !aiProvider.data.codex_enabled
+      ? "Codex CLI Provider는 비활성화되어 있습니다. 이는 서비스 장애가 아닙니다."
+      : aiProvider.data?.provider === "MOCK"
+        ? "Mock Provider · TEST 결과"
+        : latestAIJob?.status === "PENDING"
+          ? "분석 작업 대기 중"
+          : latestAIJob?.status === "RUNNING"
+            ? `${latestAIJob.provider} Provider가 실제 작업을 수행 중입니다.`
+            : latestAIJob?.result
+              ? `${latestAIJob.provider} · 최근 작업 ${latestAIJob.status}`
+              : `${aiProvider.data?.provider ?? "Rule"} Provider · 최근 작업 없음`;
 
   return <>
     <div className="page-title office-title"><div><div className="eyebrow">HomePilot / 가상 공간</div><h1 data-testid="office-page-title">가상 사무실</h1><p>등록된 서비스 상태를 캐릭터와 작업 공간으로 보여줍니다. 작업 상태는 확인된 API 결과만 표시합니다.</p></div><div className="office-live"><span className="pulse" />{refreshSeconds}초마다 갱신</div></div>
     <div className="office-summary" aria-label="가상 사무실 요약"><span><strong>{services.length}</strong> 등록 서비스</span><span><strong>{services.filter((item) => item.state === "WORKING").length}</strong> 확인된 작업</span><span><strong>{services.filter((item) => item.service.health_state === "STALE").length}</strong> 오래된 관측</span><span className="office-docker"><ShieldCheck size={16} /> Docker Collector · {docker.data?.quality ?? (docker.isError ? "확인 불가" : "확인 중")}</span></div>
+    <Card id="ai-analyst" className="office-ai-analyst" data-testid="office-ai-analyst"><div className={`office-state-orb ${aiState.toLowerCase()}`} aria-hidden="true" /><div className="office-ai-copy"><div className="eyebrow">별도 분석 영역 · 서비스 Health와 독립</div><h2>AI 분석 담당</h2><strong data-testid="office-ai-state">{aiState}</strong><p>{aiStateReason}</p><small>최근 작업: {latestAIJob ? `${latestAIJob.analysis_type} · ${latestAIJob.status} · ${when(latestAIJob.created_at)}` : "실제 분석 작업 없음"}</small></div><Link to="/analysis#ai-jobs" className="text-link">작업 및 결과 보기 <ArrowUpRight size={14} /></Link></Card>
     {unavailable && <ErrorState detail="서비스 또는 캐릭터 상태를 불러오지 못했습니다. 아래에 마지막으로 확인 가능한 서비스 목록을 표시합니다." />}
     <div className="office-layout">
       <Card className="office-scene-card"><div className="office-scene-heading"><CardHeading eyebrow="2D 서비스 공간" title="관측된 서비스" /><div className="office-controls"><button className="button subtle-button" aria-label="축소" onClick={() => setZoom((value) => Math.max(0.65, +(value - 0.15).toFixed(2)))}><Minus size={15} /></button><span aria-live="polite">{Math.round(zoom * 100)}%</span><button className="button subtle-button" aria-label="확대" data-testid="office-zoom-in" onClick={() => setZoom((value) => Math.min(1.6, +(value + 0.15).toFixed(2)))}><Plus size={15} /></button><button className="button subtle-button" aria-label="화면 맞춤" onClick={() => setZoom(1)}><RotateCcw size={15} /></button></div></div>

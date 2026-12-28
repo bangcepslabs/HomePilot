@@ -1,16 +1,26 @@
 import json
+import multiprocessing
+import sqlite3
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
 from homepilot.db.database import make_engine, make_session_factory
-from homepilot.db.models import Admin, AIAnalysisJob, AIUsageRecord, AnomalyEvent, Base
+from homepilot.db.models import (
+    Admin,
+    AIAnalysisJob,
+    AIUsageRecord,
+    AIWorkerLease,
+    AnomalyEvent,
+    Base,
+)
 from homepilot.main import create_app
 from homepilot.services.ai_analysis import (
     AIProviderError,
@@ -19,10 +29,38 @@ from homepilot.services.ai_analysis import (
     MockProvider,
     RuleProvider,
     build_analysis_input,
+    mark_interrupted_ai_jobs_unknown,
     process_one,
     request_job,
 )
-from sqlalchemy import select
+from sqlalchemy import func, select
+
+
+def _independent_ai_worker(database_url: str, calls_path: str, start_event) -> None:
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        database_url=database_url,
+        ai_provider="MOCK",
+        ai_mock_mode="DELAY",
+        ai_target_cooldown_minutes=0,
+    )
+    engine = make_engine(settings)
+    factory = make_session_factory(engine)
+    original = MockProvider.analyze
+
+    def measured(self, payload, allowed_evidence):
+        with sqlite3.connect(calls_path, timeout=10) as connection:
+            connection.execute("INSERT INTO provider_calls DEFAULT VALUES")
+        time.sleep(0.35)
+        return original(self, payload, allowed_evidence)
+
+    MockProvider.analyze = measured
+    try:
+        start_event.wait(10)
+        process_one(factory, settings)
+    finally:
+        engine.dispose()
 
 
 def make_factory(tmp_path):
@@ -273,6 +311,116 @@ def test_ai_queue_enforces_single_concurrent_provider_call(tmp_path, monkeypatch
         assert session.get(AIAnalysisJob, second.id).status == "SUCCEEDED"
         assert session.scalar(select(AIUsageRecord.id).where(AIUsageRecord.job_id == first.id))
         assert session.scalar(select(AIUsageRecord.id).where(AIUsageRecord.job_id == second.id))
+    engine.dispose()
+
+
+def test_ai_worker_database_lease_serializes_independent_processes(tmp_path):
+    settings, engine, factory = make_factory(tmp_path)
+    settings = settings.model_copy(update={"ai_provider": "MOCK", "ai_mock_mode": "DELAY"})
+    now = datetime.now(UTC)
+    job, _ = request_job(
+        factory, settings, "DAILY_REPORT", "system", now - timedelta(days=1), now
+    )
+    calls_path = str(Path(tmp_path) / "provider-calls.db")
+    with sqlite3.connect(calls_path) as connection:
+        connection.execute("CREATE TABLE provider_calls (id INTEGER PRIMARY KEY)")
+
+    context = multiprocessing.get_context("spawn")
+    start_event = context.Event()
+    workers = [
+        context.Process(
+            target=_independent_ai_worker,
+            args=(settings.database_url, calls_path, start_event),
+        )
+        for _ in range(2)
+    ]
+    for worker in workers:
+        worker.start()
+    start_event.set()
+    for worker in workers:
+        worker.join(timeout=10)
+    try:
+        assert all(worker.exitcode == 0 for worker in workers)
+        with sqlite3.connect(calls_path) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM provider_calls").fetchone()[0] == 1
+        with factory() as session:
+            assert session.get(AIAnalysisJob, job.id).status == "SUCCEEDED"
+    finally:
+        for worker in workers:
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(timeout=3)
+        engine.dispose()
+
+
+def test_ai_concurrent_cooldown_requests_use_one_database_gate(tmp_path):
+    settings, engine, factory = make_factory(tmp_path)
+    settings = settings.model_copy(
+        update={"ai_provider": "MOCK", "ai_target_cooldown_minutes": 30}
+    )
+    now = datetime.now(UTC)
+    barrier = threading.Barrier(2)
+
+    def request(period_days):
+        barrier.wait(timeout=5)
+        try:
+            job, deduplicated = request_job(
+                factory,
+                settings,
+                "DAILY_REPORT",
+                "shared-target",
+                now - timedelta(days=period_days),
+                now - timedelta(days=period_days - 1),
+            )
+            return "created", job.id, deduplicated
+        except AIProviderError as exc:
+            return exc.status, exc.code, False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(request, (1, 2)))
+    assert sum(result[0] == "created" for result in results) == 1
+    assert sum(result[0] == "RATE_LIMITED" for result in results) == 1
+    with factory() as session:
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(AIAnalysisJob)
+                .where(AIAnalysisJob.target_key == "shared-target")
+            )
+            == 1
+        )
+    engine.dispose()
+
+
+def test_worker_restart_marks_uncertain_job_without_reexecution(tmp_path):
+    settings, engine, factory = make_factory(tmp_path)
+    settings = settings.model_copy(update={"ai_provider": "MOCK", "ai_mock_mode": "NORMAL"})
+    now = datetime.now(UTC)
+    job, _ = request_job(
+        factory, settings, "DAILY_REPORT", "system", now - timedelta(days=1), now
+    )
+    with factory.begin() as session:
+        row = session.get(AIAnalysisJob, job.id)
+        row.status = "RUNNING"
+        row.started_at = now
+        usage = AIUsageRecord(job_id=job.id, provider="MOCK", status="STARTED", created_at=now)
+        session.add(usage)
+        lease = session.get(AIWorkerLease, "singleton")
+        lease.owner_token = "fixture-owner"
+        lease.lease_expires_at = now + timedelta(minutes=2)
+        lease.updated_at = now
+    assert mark_interrupted_ai_jobs_unknown(factory) == 0
+    with factory() as session:
+        assert session.get(AIAnalysisJob, job.id).status == "RUNNING"
+    with factory.begin() as session:
+        lease = session.get(AIWorkerLease, "singleton")
+        lease.lease_expires_at = now - timedelta(seconds=1)
+    assert mark_interrupted_ai_jobs_unknown(factory) == 1
+    assert process_one(factory, settings) is False
+    with factory() as session:
+        assert session.get(AIAnalysisJob, job.id).status == "UNKNOWN_OUTCOME"
+        usage = session.scalar(select(AIUsageRecord).where(AIUsageRecord.job_id == job.id))
+        assert usage.status == "UNKNOWN_OUTCOME"
     engine.dispose()
 
 

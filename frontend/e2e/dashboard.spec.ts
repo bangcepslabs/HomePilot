@@ -165,3 +165,71 @@ test("virtual office fixture presents each API character state without inferred 
   mkdirSync("../artifacts/verification/phase4/screenshots", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/phase4/screenshots/office-character-states-${test.info().project.name}.png`, fullPage: true });
 });
+
+test("live Phase 7 AI analysis flow uses the isolated FastAPI and SQLite backend", async ({ page }) => {
+  const username = process.env.HOMEPILOT_E2E_USERNAME;
+  const password = process.env.HOMEPILOT_E2E_PASSWORD;
+  test.skip(!username || !password, "requires the disposable Phase 7 localhost backend");
+
+  await page.goto("/login");
+  await page.locator("#username").fill(username!);
+  await page.locator("#password").fill(password!);
+  const loginResponse = page.waitForResponse((response) => response.url().includes("/api/v1/auth/login") && response.request().method() === "POST");
+  await page.locator(".login-card form button").click();
+  expect((await loginResponse).status()).toBe(200);
+  await expect(page).not.toHaveURL(/\/login$/);
+
+  const analysisResponse = page.waitForResponse((response) => response.url().includes("/api/v1/analysis/status"));
+  await page.goto("/analysis");
+  expect((await analysisResponse).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "종합 분석 관제" })).toBeVisible();
+  await expect(page.locator(".ai-provider-row")).toContainText("RULE");
+
+  const submittedAt = Date.now();
+  await page.locator(".ai-form button").click();
+  await expect.poll(async () => page.evaluate(async (since) => {
+    const response = await fetch("/api/v1/ai/jobs?limit=20", { credentials: "include" });
+    if (!response.ok) return `HTTP_${response.status}`;
+    const payload = await response.json() as { items: Array<{ analysis_type: string; status: string; created_at: string; provider: string; result: unknown }> };
+    const job = payload.items.find((item) => item.analysis_type === "ANOMALY_ANALYSIS" && Date.parse(item.created_at) >= since);
+    return job ? `${job.provider}:${job.status}:${Boolean(job.result)}` : "PENDING";
+  }, submittedAt), { timeout: 15_000, intervals: [200, 500, 1000] }).toBe("RULE:SUCCEEDED:true");
+  await expect(page.locator(".ai-job-list").first()).toContainText("SUCCEEDED");
+  mkdirSync("../artifacts/verification/phase7/screenshots", { recursive: true });
+  const viewports = test.info().project.name === "desktop"
+    ? [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }]
+    : [{ width: 390, height: 844 }, { width: 360, height: 800 }];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({
+      path: `../artifacts/verification/phase7/screenshots/ai-overview-live-${viewport.width}x${viewport.height}.png`,
+      animations: "disabled",
+      mask: [page.locator(".user-chip span:nth-child(2)")],
+    });
+  }
+  await page.getByRole("button", { name: "테마 전환" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({
+    path: `../artifacts/verification/phase7/screenshots/ai-overview-live-${test.info().project.name}-dark.png`,
+    animations: "disabled",
+    mask: [page.locator(".user-chip span:nth-child(2)")],
+  });
+
+  await page.goto("/office");
+  await expect(page.getByTestId("office-ai-analyst")).toBeVisible();
+  await expect(page.getByTestId("office-ai-state")).toHaveText("SUCCESS");
+
+  const browser = page.context().browser();
+  if (browser) {
+    const anonymous = await browser.newContext();
+    const response = await anonymous.request.get("http://127.0.0.1:5173/api/v1/ai/provider");
+    expect(response.status()).toBe(401);
+    await anonymous.close();
+  }
+  const originRejected = await page.context().request.put("http://127.0.0.1:8094/api/v1/ai/provider", {
+    headers: { Origin: "https://attacker.invalid", "Content-Type": "application/json" },
+    data: { provider: "RULE" },
+  });
+  expect(originRejected.status()).toBe(403);
+});

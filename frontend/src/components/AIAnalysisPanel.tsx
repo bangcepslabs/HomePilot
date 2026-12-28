@@ -22,7 +22,7 @@ export default function AIAnalysisPanel() {
   if (provider.isError || !provider.data) return <Card><ErrorState detail={provider.error?.message ?? "Provider 상태를 읽지 못했습니다"} /></Card>;
   const settings = provider.data;
   return <div className="ai-panel">
-    <Card>
+    <Card id="ai-provider">
       <CardHeading eyebrow="AI 분석 · 읽기 전용" title="분석 Provider" />
       <div className="ai-provider-row"><span className="ai-provider-icon"><BrainCircuit size={18} /></span><div><strong>{settings.provider}</strong><small>Codex CLI: {settings.codex_enabled ? "명시적 활성 설정" : "비활성"} · 자동 분석: {settings.automatic_enabled ? "활성" : "비활성"}</small></div><Badge value={settings.provider} /></div>
       <p className="ai-safety-note"><ShieldAlert size={16} /> 분석 추천은 관제 데이터만 읽습니다. 복구 요청, Executor 호출, Docker 제어를 수행하지 않습니다.</p>
@@ -30,7 +30,7 @@ export default function AIAnalysisPanel() {
       {create.isError && <p className="ai-error" role="alert">{create.error.message}</p>}
       {usage.data && <p className="ai-usage">HomePilot 자체 Provider 호출 {usage.data.provider_calls_today} / {usage.data.daily_limit}회 · {usage.data.timezone} 기준 · token 및 비용 정보는 제공하지 않습니다.</p>}
     </Card>
-    <Card>
+    <Card id="analysis-settings">
       <CardHeading eyebrow="선택적 예약" title="보고서 설정" />
       <p className="ai-muted">초기 예약은 비활성화되어 있습니다. 활성화하면 저장된 시각 이후 미처리된 현재 기간 보고서를 최대 한 번 대기열에 넣습니다.</p>
       <div className="ai-settings-grid">
@@ -43,13 +43,13 @@ export default function AIAnalysisPanel() {
       </div>
       {save.isError && <p className="ai-error" role="alert">설정 저장에 실패했습니다: {save.error.message}</p>}
     </Card>
-    <Card>
+    <Card id="ai-job-list">
       <CardHeading eyebrow="비동기 처리" title="최근 분석 작업" />
       {jobs.isError ? <ErrorState detail={jobs.error.message} /> : jobs.isPending ? <Loading /> : jobs.data.items.length ? <div className="ai-job-list">{jobs.data.items.slice(0, 10).map((job) => <article key={job.id}><div><strong>{job.analysis_type}</strong><small>{job.provider} · {when(job.created_at)}</small></div><Badge value={job.status} />{job.error_code && <small>{job.error_code}</small>}{job.result && <div className="ai-result"><p>{job.result.summary}</p><small>근거 {job.result.evidence_refs.length}개 · {job.result.uncertainty.join(" ")}</small>{job.result.findings.map((finding, index) => <p key={`${job.id}-${index}`}><strong>{finding.title}</strong> {finding.detail}</p>)}{job.result.recommended_checks.map((check) => <p key={check}>확인 권장: {check}</p>)}</div>}</article>)}</div> : <p className="ai-muted">분석 작업이 없습니다.</p>}
     </Card>
-    <Card>
+    <Card id="ai-reports">
       <CardHeading eyebrow="Rule 또는 Provider 결과" title="보고서 보관함" />
-      {reports.isError ? <ErrorState detail={reports.error.message} /> : reports.isPending ? <Loading /> : reports.data.items.length ? <div className="ai-job-list">{reports.data.items.slice(0, 10).map((report) => <article key={report.id}><div><strong>{report.analysis_type}</strong><small>{report.provider} · {when(report.generated_at)}</small></div><p>{report.content.summary}</p></article>)}</div> : <p className="ai-muted"><CalendarClock size={15} /> 저장된 보고서가 없습니다.</p>}
+      {reports.isError ? <ErrorState detail={reports.error.message} /> : reports.isPending ? <Loading /> : reports.data.items.length ? <div className="ai-job-list">{reports.data.items.slice(0, 10).map((report) => <article key={report.id}><div><strong>{report.analysis_type}</strong><small>{report.provider} · {when(report.generated_at)}</small></div><p>{report.content.summary}</p><details><summary>보고서 상세</summary><p>심각도: {report.content.severity}</p><p>근거 {report.content.evidence_refs.length}건 · 불확실성: {report.content.uncertainty.join(" · ") || "추가 불확실성 없음"}</p>{report.content.findings.map((finding, index) => <p key={`${report.id}-${index}`}><strong>{finding.title}</strong> {finding.detail}</p>)}{report.content.recommended_checks.map((check) => <p key={check}>점검 권장: {check}</p>)}</details></article>)}</div> : <p className="ai-muted"><CalendarClock size={15} /> 저장된 보고서가 없습니다.</p>}
     </Card>
   </div>;
 }

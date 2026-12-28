@@ -293,6 +293,17 @@ class AIProviderSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
 
 
+class AIWorkerLease(Base):
+    """Database-backed singleton lease shared by all application processes."""
+
+    __tablename__ = "ai_worker_leases"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner_token: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
 class AIUsageRecord(Base):
     __tablename__ = "ai_usage_records"
     __table_args__ = (Index("ix_ai_usage_created_provider", "created_at", "provider"),)

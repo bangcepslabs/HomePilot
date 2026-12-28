@@ -14,10 +14,12 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -28,6 +30,7 @@ from homepilot.db.models import (
     AIProviderSettings,
     AIReport,
     AIUsageRecord,
+    AIWorkerLease,
     AnomalyEvent,
     Incident,
     TrendEstimate,
@@ -616,6 +619,24 @@ def request_job(
     if name not in PROVIDERS:
         raise ValueError("unsupported provider")
     with session_factory() as session:
+        # Start a SQLite write transaction before reading the fingerprint/cooldown.
+        # This serializes the short request transaction across independent processes.
+        if session.bind.dialect.name == "sqlite":
+            now = utc_now()
+            session.execute(
+                sqlite_insert(AIWorkerLease)
+                .values(
+                    id="singleton",
+                    owner_token=None,
+                    lease_expires_at=None,
+                    updated_at=now,
+                )
+                .on_conflict_do_update(
+                    index_elements=[AIWorkerLease.id], set_={"updated_at": now}
+                )
+            )
+        else:
+            raise RuntimeError("AI queue request serialization requires SQLite")
         payload, _ = build_analysis_input(
             session,
             analysis_type,
@@ -687,10 +708,64 @@ def process_one(session_factory: sessionmaker, settings: Settings) -> bool:
     """Process one queue item while enforcing the single-provider-call limit in-process."""
     if not _PROCESS_PROVIDER_LOCK.acquire(blocking=False):
         return False
+    owner = str(uuid4())
     try:
+        if not _acquire_database_worker_lease(session_factory, owner, settings):
+            return False
         return _process_one_locked(session_factory, settings)
     finally:
+        _release_database_worker_lease(session_factory, owner)
         _PROCESS_PROVIDER_LOCK.release()
+
+
+def _acquire_database_worker_lease(
+    session_factory: sessionmaker, owner: str, settings: Settings
+) -> bool:
+    now = utc_now()
+    # Provider adapters have a bounded timeout; retain a recovery margin past that bound.
+    expires = now + timedelta(seconds=settings.ai_codex_timeout_seconds + 30)
+    with session_factory.begin() as session:
+        if session.bind.dialect.name == "sqlite":
+            statement = (
+                sqlite_insert(AIWorkerLease)
+                .values(
+                    id="singleton",
+                    owner_token=owner,
+                    lease_expires_at=expires,
+                    updated_at=now,
+                )
+                .on_conflict_do_update(
+                    index_elements=[AIWorkerLease.id],
+                    set_={
+                        "owner_token": owner,
+                        "lease_expires_at": expires,
+                        "updated_at": now,
+                    },
+                    where=or_(
+                        AIWorkerLease.lease_expires_at.is_(None),
+                        AIWorkerLease.lease_expires_at <= now,
+                    ),
+                )
+                .returning(AIWorkerLease.id)
+            )
+            return session.scalar(statement) is not None
+
+        # The current supported runtime database is SQLite. Fail closed for an unknown
+        # dialect instead of silently weakening cross-process execution serialization.
+        return False
+
+
+def _release_database_worker_lease(session_factory: sessionmaker, owner: str) -> None:
+    try:
+        with session_factory.begin() as session:
+            session.execute(
+                update(AIWorkerLease)
+                .where(AIWorkerLease.id == "singleton", AIWorkerLease.owner_token == owner)
+                .values(owner_token=None, lease_expires_at=None, updated_at=utc_now())
+            )
+    except Exception:
+        # An expired lease is recoverable; never replace a job result with a release error.
+        pass
 
 
 def _process_one_locked(session_factory: sessionmaker, settings: Settings) -> bool:
@@ -810,7 +885,11 @@ def _process_one_locked(session_factory: sessionmaker, settings: Settings) -> bo
 
 
 def mark_interrupted_ai_jobs_unknown(session_factory: sessionmaker) -> int:
+    now = utc_now()
     with session_factory.begin() as session:
+        lease = session.get(AIWorkerLease, "singleton")
+        if lease and lease.owner_token and lease.lease_expires_at and lease.lease_expires_at > now:
+            return 0
         rows = session.execute(
             update(AIAnalysisJob)
             .where(AIAnalysisJob.status == "RUNNING")
@@ -819,6 +898,11 @@ def mark_interrupted_ai_jobs_unknown(session_factory: sessionmaker) -> int:
             )
         )
         changed = rows.rowcount or 0
+        session.execute(
+            update(AIWorkerLease)
+            .where(AIWorkerLease.id == "singleton", AIWorkerLease.lease_expires_at <= now)
+            .values(owner_token=None, lease_expires_at=None, updated_at=now)
+        )
         session.execute(
             update(AIUsageRecord)
             .where(AIUsageRecord.status == "STARTED")
@@ -832,6 +916,7 @@ async def ai_worker_loop(app) -> None:
 
     while True:
         try:
+            await asyncio.to_thread(mark_interrupted_ai_jobs_unknown, app.state.session_factory)
             await asyncio.to_thread(
                 enqueue_due_report, app.state.session_factory, app.state.settings
             )

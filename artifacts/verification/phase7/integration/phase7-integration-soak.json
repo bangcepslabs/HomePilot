@@ -1,0 +1,52 @@
+{
+  "started_at_utc": "2026-12-28T12:30:26.788909+00:00",
+  "duration_seconds": 300.0,
+  "minimum_duration_met": true,
+  "api_requests": 360,
+  "api_failures": [],
+  "api_latency_ms": {
+    "average": 7.403,
+    "p95": 26.396,
+    "p99": 28.303,
+    "maximum": 50.326
+  },
+  "process_pid": 50036,
+  "process_name": "python.exe",
+  "process_command": "phase7_e2e_server.py",
+  "process_cpu_percent_mean": 2.214,
+  "process_cpu_percent_max": 50.403,
+  "process_rss_bytes_mean": 102702763,
+  "process_rss_bytes_max": 103575552,
+  "database_bytes": 499712,
+  "wal_bytes": 4120032,
+  "host_metric_rows": 6,
+  "analysis_run_rows": 31,
+  "ai_usage_record_rows": 1,
+  "action_attempt_rows": 0,
+  "jobs_total": 2,
+  "analysis_jobs": [
+    {
+      "type": "DAILY_REPORT",
+      "provider": "MOCK",
+      "status": "SUCCEEDED",
+      "error_code": null
+    },
+    {
+      "type": "ANOMALY_ANALYSIS",
+      "provider": "RULE",
+      "status": "SUCCEEDED",
+      "error_code": null
+    }
+  ],
+  "unresolved_jobs": 0,
+  "reports_total": 1,
+  "rule_job_id": "994de7a2-0ffd-4e7e-9a83-7de0359e5f73",
+  "mock_report_job_id": "5bc2455e-df05-4eaf-826c-c5876e5a57c2",
+  "deduplicated_requests": 1,
+  "external_ai_calls": 0,
+  "executor_calls": 0,
+  "notes": [
+    "AI test provider is Mock; no external AI endpoint is configured.",
+    "Container orchestration and Docker daemon were not used."
+  ]
+}

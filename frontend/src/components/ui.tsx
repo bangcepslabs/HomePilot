@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { AlertTriangle, Check, CircleHelp, LoaderCircle, Minus, X } from "lucide-react";
 import type { Health } from "../lib/api";
 
@@ -27,7 +27,7 @@ export function Badge({ value, label }: { value: string | Health; label?: string
   const Icon = item.icon;
   return <span className={`badge ${item.className}`}><Icon size={13} strokeWidth={2.4} aria-hidden="true" />{label ?? item.label}</span>;
 }
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) { return <section className={`card ${className}`}>{children}</section>; }
+export function Card({ children, className = "", ...props }: HTMLAttributes<HTMLElement>) { return <section className={`card ${className}`} {...props}>{children}</section>; }
 export function CardHeading({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: ReactNode }) { return <div className="card-heading"><div>{eyebrow && <div className="eyebrow">{eyebrow}</div>}<h2>{title}</h2></div>{action}</div>; }
 export function Progress({ value, tone = "blue" }: { value: number | null; tone?: string }) {
   return <div className="progress-track" role="meter" aria-label="사용률" aria-valuenow={value ?? undefined} aria-valuemin={0} aria-valuemax={100}><div className={`progress-fill ${tone}`} style={{ width: value == null ? "0%" : `${Math.max(0, Math.min(value, 100))}%` }} /></div>;
