@@ -131,4 +131,14 @@ CPU/RSS는 Windows Python soak 프로세스 전체 값이며 HomePilot 컨테이
 
 ### Git 및 원격 상태
 
-원격에 `feature/phase-6-recovery` 브랜치가 아직 없어 이번 승인을 통해 새 브랜치로 push할 예정입니다. 작업은 이 feature 브랜치만 대상으로 하며, main, 이전 Phase 브랜치 및 운영 환경은 변경하지 않았습니다. 원격 CI 결과와 최종 SHA는 push 후 확인해 이 보고서 및 완료 메시지에 구분해 기록합니다.
+최신 구현 commit `6fadcd541c31dc2b84f02dc4b204a642e54cef9f`을 승인된 신규 원격 브랜치 `feature/phase-6-recovery`로 push했고 로컬/원격 SHA가 일치했습니다. 두 workflow 모두 해당 SHA 기준 성공했습니다.
+
+- [기본 CI run 52204875724](https://github.com/bangcepslabs/HomePilot/actions/runs/52204875724) — backend pytest/coverage, compileall, Ruff, runtime/dev pip-audit, Compose 기본/test profile, runtime build+Trivy 및 frontend typecheck, ESLint, Vitest, production build, Playwright, npm audit가 성공했습니다.
+- [Docker integration and security run 52204875643](https://github.com/bangcepslabs/HomePilot/actions/runs/52204875643) — Gitleaks, runtime/dev pip-audit, runtime+Collector tag build, 두 Trivy 검사, CycloneDX SBOM 및 격리 daemon integration이 성공했습니다.
+- Gitleaks는 workflow 기본 `actions/checkout` depth의 현재 checkout을 검사했습니다. 전체 Git 이력 검사는 아니며 이력 전체에서의 결과로 확대 해석하지 않습니다.
+- Trivy는 HIGH,CRITICAL severity 필터에서 runtime과 Collector tag 모두 성공했습니다. 이 workflow는 `docker build --target runtime` 이미지 하나에 두 tag를 붙이므로 Collector tag 결과를 별도 Collector image 검증으로 표현하지 않습니다. Trivy DB revision은 log에 명확히 기록된 값을 확보하지 못해 미확인입니다.
+- CycloneDX 파일은 두 tag에 대해 생성됐고 Actions Artifact에 업로드됐습니다. 두 tag가 같은 이미지 ID를 가리키므로 두 SBOM은 독립 Collector 산출물이 아닙니다.
+- 정제된 Docker integration JSON 및 workflow의 SBOM/Gitleaks artifact 사본은 `artifacts/verification/phase6/github-actions/` 아래 보존했습니다. Docker integration evidence는 5/10/30 candidate 규모에서 빠진 후보 및 중복 logical ID가 0, collector 연결 중단/복구와 서비스 실패/복구·재생성 확인을 기록합니다. metric 동적 수치 자체의 daemon 대조는 하지 않았다고 artifact가 명시합니다.
+- CI annotation에 사용 중 GitHub Actions의 Node.js 20 deprecation 경고가 남았습니다. 검사 단계는 성공했으며 이번 작업 범위에서 workflow dependency를 바꾸지 않았습니다.
+
+이 commit과 보고서 갱신은 `feature/phase-6-recovery`만 변경했습니다. main, 이전 Phase 브랜치, 운영 서버 및 기존 서비스를 변경하지 않았습니다.
