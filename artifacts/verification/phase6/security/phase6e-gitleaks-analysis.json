@@ -1,0 +1,15 @@
+{
+  "workflow_run": "52239161834",
+  "scan_result_before_fix": "failed",
+  "finding": {
+    "rule_id": "generic-api-key",
+    "file": "tests/test_recovery_automation.py",
+    "line": 230,
+    "classification": "false_positive_test_fixture_identifier",
+    "reason": "target_key was a hard-coded logical incident grouping identifier, not a credential, token, or usable secret"
+  },
+  "correction": "shortened the fixture grouping value to fixture",
+  "exceptions_added": false,
+  "secret_value_recorded": false,
+  "followup_ci": "pending"
+}

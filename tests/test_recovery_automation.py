@@ -227,7 +227,7 @@ def test_active_incident_selection_is_deterministic_for_tied_timestamps(tmp_path
                     rule_name=rule.name,
                     target_type="SERVICE",
                     target_id="phase6-fixture",
-                    target_key="phase6-fixture",
+                    target_key="fixture",
                     status="OPEN",
                     severity="CRITICAL",
                     first_seen_at=base - timedelta(minutes=2),

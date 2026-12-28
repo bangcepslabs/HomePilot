@@ -276,6 +276,9 @@ Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 �
 - 기준 커밋 CI: [run 52236675772](https://github.com/bangcepslabs/HomePilot/actions/runs/52236675772) 실패. Python 3.13 runner에서 `test_manual_action_approval_is_single_use_and_mock_is_non_operational`가 TestClient가 시작한 TEST/MOCK background worker와 테스트의 직접 `process_next_action` 호출이 경합해 실패했다. 테스트가 실제 worker의 `SIMULATED` 상태를 제한 시간 동안 관찰하도록 수정했고, 로컬에서 해당 테스트를 5회 반복 통과시킨 뒤 전체 pytest 123개가 통과했다. 수정은 아직 원격 CI로 재검증되지 않았다.
 - 기준 커밋 Docker 통합 및 보안 workflow [run 52236675778](https://github.com/bangcepslabs/HomePilot/actions/runs/52236675778)은 성공했다. 격리 Docker 통합, security-audit, runtime/Collector 이미지 검사 및 CycloneDX 이미지 SBOM 단계를 포함한다. Trivy High/Critical 기준 실패는 없었다. 실행 로그에서 Trivy DB revision은 확보하지 못했다.
 - 해당 run의 Gitleaks는 checkout 범위에서 1 commit을 검사해 leak 없음으로 종료했다. 전체 Git 이력 검사는 별도 증거가 아니며 이번 결과로 전체 이력 통과를 주장하지 않는다.
+- 수정 커밋의 기본 CI [run 52239161911](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161911)은 pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime build/Trivy 및 frontend typecheck, ESLint, Vitest, build, Playwright를 포함해 성공했다.
+- 수정 커밋 Docker workflow [run 52239161834](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161834)의 Docker integration 및 image-security는 성공했다. 통합 JSON은 [docker-integration.json](../artifacts/verification/phase6/integration/run-52239161834/docker-integration.json)에 저장했다. 실제 격리 daemon과 collector/API projection, 중지/복구/삭제/재생성 처리 통과, collector 준비 2043.819ms, 첫 API 요청 25.234ms, 5/10/30 container short-scale 21/45/74 요청에서 누락 및 중복 logical ID 0건을 기록했다. 동적 metric 값 자체는 daemon과 직접 비교하지 않았다.
+- 같은 Docker workflow의 Gitleaks는 `tests/test_recovery_automation.py:230`의 `target_key="phase6-fixture"`를 generic-api-key로 탐지했다. 해당 값은 사용자 입력이나 인증정보가 아니라 테스트용 incident grouping 식별자다. 보안 예외를 추가하지 않고 식별자를 `fixture`로 바꿨다. 이 수정은 후속 CI에서 재검증해야 한다.
 
 ### 구현 결함과 데이터 보존 수정
 
@@ -302,6 +305,6 @@ Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 �
 
 ### 완료 여부 및 남은 항목
 
-Phase 6-E와 Phase 6 전체 완료 조건은 아직 충족되지 않았다. 핵심 미완료 항목은 실제 브라우저 전체 흐름의 안정적인 완료, 실제 Worker/정책 평가/복구 검증을 포함하는 900초 이상 soak, 수정 후 원격 기본 CI 성공이다. 현재 확보한 Docker/security CI 결과는 기준 커밋에만 해당한다. 로컬 수정은 기본 CI와 migration 보존에 대한 검증을 통과했지만 원격 최신 커밋 CI 결과가 없으므로 배포 또는 Phase 7 진입 근거가 아니다.
+Phase 6-E와 Phase 6 전체 완료 조건은 아직 충족되지 않았다. 핵심 미완료 항목은 실제 브라우저 전체 흐름의 안정적인 완료, 실제 Worker/정책 평가/복구 검증을 포함하는 900초 이상 soak, Gitleaks 수정 후 원격 security-audit 성공이다. 기본 CI와 Docker 통합/image-security는 수정 커밋에서 성공했지만, Gitleaks 탐지 수정 커밋의 CI는 아직 실행 전이다. 따라서 Phase 7 진입 근거가 아니다.
 
 운영 Executor, 자동 복구, Docker 권한 경계, Ubuntu 운영 환경 및 외부 서비스 연동은 계속 비활성/미검증이다. Phase 7은 시작하지 않는다.

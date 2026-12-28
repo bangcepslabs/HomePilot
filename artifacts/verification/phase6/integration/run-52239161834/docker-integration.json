@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "observed_at": "2026-12-28T06:26:33.450018+00:00",
+  "result": "passed",
+  "checks": {
+    "running_health_projection": {
+      "execution_state": "RUNNING",
+      "health_state": "HEALTHY",
+      "metric_fields": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ]
+    },
+    "collector_ready_ms": 2043.819,
+    "first_api_request_ms": 25.234,
+    "collector_api_projection_match": {
+      "stable_fields_match": true,
+      "metric_fields_validated": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ],
+      "dynamic_metric_values_compared": false
+    },
+    "homepilot_api_projection_match": true,
+    "restart_count_matches_daemon": 0,
+    "stopped_state_projection": true,
+    "container_failure_recovery": true,
+    "short_scale_latency": [
+      {
+        "containers": 5,
+        "cache_observed_at": "2026-12-28T06:27:11.731059+00:00",
+        "response_latency": {
+          "count": 21,
+          "average_ms": 7.951,
+          "p95_ms": 11.656,
+          "max_ms": 12.489
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 10,
+        "cache_observed_at": "2026-12-28T06:27:22.792545+00:00",
+        "response_latency": {
+          "count": 45,
+          "average_ms": 7.983,
+          "p95_ms": 10.656,
+          "max_ms": 12.872
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 30,
+        "cache_observed_at": "2026-12-28T06:27:43.950884+00:00",
+        "response_latency": {
+          "count": 74,
+          "average_ms": 7.932,
+          "p95_ms": 8.813,
+          "max_ms": 14.233
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      }
+    ],
+    "collector_failure_recovery": true,
+    "removed_container_absent": true,
+    "recreate_identity": true,
+    "result": "passed"
+  },
+  "last_api_response": {
+    "status_code": 200,
+    "duration_ms": 7.563,
+    "source": "DOCKER_COLLECTOR",
+    "quality": "OBSERVED",
+    "candidate_count": 30,
+    "response_bytes": 23410
+  }
+}
