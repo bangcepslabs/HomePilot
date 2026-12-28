@@ -428,12 +428,57 @@ class RecoveryPolicy(Base):
     hourly_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
     daily_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    automatic_dependencies_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     circuit_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     circuit_opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    circuit_open_reason: Mapped[str | None] = mapped_column(String(64))
+    circuit_incident_id: Mapped[str | None] = mapped_column(String(36))
+    circuit_action_id: Mapped[str | None] = mapped_column(String(36))
+    circuit_failure_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    circuit_last_result: Mapped[str | None] = mapped_column(String(32))
+    circuit_last_reset_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    circuit_last_reset_admin_id: Mapped[str | None] = mapped_column(
+        ForeignKey("admins.id", ondelete="SET NULL")
+    )
+    circuit_reset_reason: Mapped[str | None] = mapped_column(String(500))
     last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class RecoveryPolicyEvaluation(Base):
+    __tablename__ = "recovery_policy_evaluations"
+    __table_args__ = (
+        UniqueConstraint("policy_id", name="uq_recovery_policy_evaluation_policy"),
+        Index("ix_recovery_policy_evaluations_result_time", "last_result", "last_evaluated_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    policy_id: Mapped[str] = mapped_column(
+        ForeignKey("recovery_policies.id", ondelete="CASCADE"), nullable=False
+    )
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_snapshot: Mapped[str] = mapped_column(String(64), nullable=False)
+    incident_id: Mapped[str | None] = mapped_column(String(36))
+    last_observation_id: Mapped[str | None] = mapped_column(String(36))
+    last_collection_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    first_failure_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    last_evaluated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_result: Mapped[str] = mapped_column(String(24), nullable=False)
+    last_reason: Mapped[str] = mapped_column(String(64), nullable=False)
+    incident_attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hourly_attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    daily_attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_action_id: Mapped[str | None] = mapped_column(String(36))
+    cooldown_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class ActionRequest(Base):
@@ -466,9 +511,11 @@ class ActionRequest(Base):
     )
     policy_version: Mapped[int | None] = mapped_column(Integer)
     incident_id: Mapped[str | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"))
-    request_admin_id: Mapped[str] = mapped_column(
-        ForeignKey("admins.id", ondelete="RESTRICT"), nullable=False
+    request_admin_id: Mapped[str | None] = mapped_column(
+        ForeignKey("admins.id", ondelete="RESTRICT")
     )
+    request_source: Mapped[str] = mapped_column(String(24), nullable=False, default="MANUAL")
+    evaluation_observation_id: Mapped[str | None] = mapped_column(String(36))
     approver_admin_id: Mapped[str | None] = mapped_column(
         ForeignKey("admins.id", ondelete="RESTRICT")
     )

@@ -10,6 +10,7 @@ from homepilot.api.recovery_schemas import (
     ActionRequestInput,
     ActionRequestResponse,
     AuditLogResponse,
+    CircuitBreakerResetInput,
     ExecutionMode,
     MaintenanceInput,
     MaintenanceResponse,
@@ -29,6 +30,7 @@ from homepilot.db.models import (
     MaintenanceWindow,
     Notification,
     RecoveryPolicy,
+    RecoveryPolicyEvaluation,
     Service,
     utc_now,
 )
@@ -126,6 +128,33 @@ def _action_response(row: ActionRequest) -> ActionRequestResponse:
     return ActionRequestResponse.model_validate(row, from_attributes=True)
 
 
+def _policy_response(
+    session: Session, row: RecoveryPolicy, *, automatic_runtime_enabled=False
+) -> dict:
+    result = {column.key: getattr(row, column.key) for column in row.__table__.columns}
+    evaluation = session.scalar(
+        select(RecoveryPolicyEvaluation).where(RecoveryPolicyEvaluation.policy_id == row.id)
+    )
+    result["evaluation"] = (
+        {
+            "last_evaluated_at": evaluation.last_evaluated_at,
+            "last_result": evaluation.last_result,
+            "last_reason": evaluation.last_reason,
+            "last_observation_id": evaluation.last_observation_id,
+            "consecutive_failures": evaluation.consecutive_failures,
+            "incident_attempt_count": evaluation.incident_attempt_count,
+            "hourly_attempt_count": evaluation.hourly_attempt_count,
+            "daily_attempt_count": evaluation.daily_attempt_count,
+            "cooldown_until": evaluation.cooldown_until,
+            "last_action_id": evaluation.last_action_id,
+        }
+        if evaluation
+        else None
+    )
+    result["automatic_runtime_enabled"] = automatic_runtime_enabled
+    return result
+
+
 def _internal_notification(
     session: Session, action_request: ActionRequest, kind: str, title: str, message: str
 ) -> None:
@@ -144,6 +173,7 @@ def _internal_notification(
 
 @router.get("/policies")
 def list_policies(
+    request: Request,
     limit: int = Query(default=100, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -156,7 +186,23 @@ def list_policies(
             .offset(offset)
         )
     )
-    return {"items": rows, "limit": limit, "offset": offset}
+    return {
+        "items": [
+            _policy_response(
+                session,
+                row,
+                automatic_runtime_enabled=(
+                    request.app.state.settings.environment.value == "test"
+                    and request.app.state.settings.recovery_automatic_enabled
+                    and request.app.state.settings.recovery_executor_mode
+                    is not RecoveryExecutorMode.DISABLED
+                ),
+            )
+            for row in rows
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.put("/policies/{service_id}")
@@ -191,7 +237,72 @@ def upsert_policy(
     )
     session.commit()
     session.refresh(row)
-    return row
+    return _policy_response(
+        session,
+        row,
+        automatic_runtime_enabled=(
+            request.app.state.settings.environment.value == "test"
+            and request.app.state.settings.recovery_automatic_enabled
+            and request.app.state.settings.recovery_executor_mode
+            is not RecoveryExecutorMode.DISABLED
+        ),
+    )
+
+
+@router.post("/policies/{service_id}/circuit-breaker/reset")
+def reset_circuit_breaker(
+    service_id: str,
+    payload: CircuitBreakerResetInput,
+    request: Request,
+    admin: Admin = Depends(require_admin),
+    session: Session = Depends(get_session),
+):
+    _require_same_origin(request)
+    _recent_reauth(request, session)
+    row = session.scalar(select(RecoveryPolicy).where(RecoveryPolicy.service_id == service_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Recovery policy not found")
+    if not row.circuit_open:
+        raise HTTPException(status_code=409, detail="Circuit breaker is already closed")
+    now = utc_now()
+    row.circuit_open = False
+    row.circuit_last_reset_at = now
+    row.circuit_last_reset_admin_id = admin.id
+    row.circuit_reset_reason = payload.reason.strip()
+    service = session.get(Service, service_id)
+    write_audit(
+        session,
+        actor_admin_id=admin.id,
+        action_type="RECOVERY_CIRCUIT_RESET",
+        outcome="CLOSED",
+        reason_code="administrator_manual_reset",
+        service_id=service_id,
+        target_snapshot=service_target_snapshot(service) if service else None,
+        policy_version=row.version,
+        incident_id=row.circuit_incident_id,
+        execution_mode="AUTOMATIC",
+    )
+    session.add(
+        Notification(
+            incident_id=row.circuit_incident_id,
+            notification_type="RECOVERY_CIRCUIT_RESET",
+            severity="WARNING",
+            title="Circuit breaker를 관리자가 해제했습니다",
+            message=payload.reason.strip(),
+        )
+    )
+    session.commit()
+    session.refresh(row)
+    return _policy_response(
+        session,
+        row,
+        automatic_runtime_enabled=(
+            request.app.state.settings.environment.value == "test"
+            and request.app.state.settings.recovery_automatic_enabled
+            and request.app.state.settings.recovery_executor_mode
+            in {RecoveryExecutorMode.MOCK, RecoveryExecutorMode.LOOPBACK_FIXTURE}
+        ),
+    )
 
 
 @router.post("/dry-run", response_model=RecoveryDecisionResponse)

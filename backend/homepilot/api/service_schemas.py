@@ -138,3 +138,10 @@ class CharacterState(BaseModel):
     task_completed_at: datetime | None
     recovery_action: str | None = None
     recovery_status: str | None = None
+    recovery_reason: str | None = None
+    recovery_cooldown_until: datetime | None = None
+    recovery_consecutive_failures: int = 0
+    recovery_incident_attempts: int = 0
+    recovery_hourly_attempts: int = 0
+    recovery_daily_attempts: int = 0
+    recovery_admin_required: bool = False

@@ -83,6 +83,7 @@ class Settings(BaseSettings):
     recovery_default_mode: str = "DRY_RUN"
     recovery_executor_mode: RecoveryExecutorMode = RecoveryExecutorMode.DISABLED
     recovery_automatic_enabled: bool = False
+    recovery_policy_interval_seconds: int = Field(default=10, ge=1, le=300)
     recovery_approval_ttl_minutes: int = Field(default=5, ge=1, le=30)
     recovery_recent_reauth_minutes: int = Field(default=5, ge=1, le=15)
     recovery_fixture_port: int = Field(default=18094, ge=1, le=65535)

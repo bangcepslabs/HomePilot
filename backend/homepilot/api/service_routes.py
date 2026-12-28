@@ -28,6 +28,8 @@ from homepilot.db.models import (
     HealthCheckHistory,
     HostMetric,
     HostMetricAggregate,
+    RecoveryPolicy,
+    RecoveryPolicyEvaluation,
     Service,
     ServiceEvent,
     ServiceObservation,
@@ -551,6 +553,27 @@ def character_states(session: Session = Depends(get_session)) -> list[CharacterS
             )
             .limit(1)
         )
+        policy = session.scalar(
+            select(RecoveryPolicy).where(RecoveryPolicy.service_id == service.id)
+        )
+        policy_evaluation = (
+            session.scalar(
+                select(RecoveryPolicyEvaluation).where(
+                    RecoveryPolicyEvaluation.policy_id == policy.id
+                )
+            )
+            if policy
+            else None
+        )
+        recovery_status = (
+            "CIRCUIT_OPEN"
+            if policy and policy.circuit_open
+            else recovery.status
+            if recovery
+            else policy_evaluation.last_result
+            if policy_evaluation
+            else None
+        )
         if not service.enabled or health == "OFFLINE":
             state, reason = (
                 "OFFLINE",
@@ -587,7 +610,32 @@ def character_states(session: Session = Depends(get_session)) -> list[CharacterS
                 observed_at=obs.observed_at if obs else None,
                 task_completed_at=obs.task_completed_at if obs else None,
                 recovery_action=recovery.action_type if recovery else None,
-                recovery_status=recovery.status if recovery else None,
+                recovery_status=recovery_status,
+                recovery_reason=(
+                    policy.circuit_open_reason
+                    if policy and policy.circuit_open
+                    else policy_evaluation.last_reason
+                    if policy_evaluation
+                    else recovery.result_code
+                    if recovery
+                    else None
+                ),
+                recovery_cooldown_until=(
+                    policy_evaluation.cooldown_until if policy_evaluation else None
+                ),
+                recovery_consecutive_failures=(
+                    policy_evaluation.consecutive_failures if policy_evaluation else 0
+                ),
+                recovery_incident_attempts=(
+                    policy_evaluation.incident_attempt_count if policy_evaluation else 0
+                ),
+                recovery_hourly_attempts=(
+                    policy_evaluation.hourly_attempt_count if policy_evaluation else 0
+                ),
+                recovery_daily_attempts=(
+                    policy_evaluation.daily_attempt_count if policy_evaluation else 0
+                ),
+                recovery_admin_required=bool(policy and policy.circuit_open),
             )
         )
     return result

@@ -9,13 +9,14 @@ from hashlib import sha256
 from threading import Event, Thread
 from uuid import uuid4
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 
 from homepilot.core.config import RecoveryExecutorMode, RuntimeEnvironment, Settings
 from homepilot.db.models import (
     ActionApproval,
     ActionAttempt,
     ActionRequest,
+    Incident,
     Notification,
     NotificationChannel,
     NotificationDelivery,
@@ -216,7 +217,8 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
             )
             return True
 
-        approval.consumed_at = now
+        if row.execution_mode != "AUTOMATIC":
+            approval.consumed_at = now
         lease_seconds = max(
             settings.recovery_worker_lease_seconds,
             min(policy.execution_timeout_seconds, 60),
@@ -692,15 +694,34 @@ def _queue_verification_notification(session, action, status: str, summary: str)
 
 
 def _execution_block_reason(session, row, approval, service, policy, settings, now) -> str | None:
-    if (
-        approval is None
-        or approval.consumed_at is not None
-        or approval.expires_at <= now
-        or approval.admin_id != row.approver_admin_id
-    ):
-        return "APPROVAL_INVALID"
-    if approval.action_fingerprint != _fingerprint(row):
-        return "APPROVAL_CONTEXT_CHANGED"
+    automatic = row.execution_mode == "AUTOMATIC"
+    if automatic:
+        if (
+            row.request_source != "AUTOMATIC_POLICY"
+            or not settings.recovery_automatic_enabled
+            or settings.environment is not RuntimeEnvironment.TEST
+        ):
+            return "AUTOMATIC_EXECUTION_DISABLED"
+        if approval is not None or row.request_admin_id is not None:
+            return "AUTOMATIC_REQUEST_HAS_ADMIN_APPROVAL_CONTEXT"
+        if policy is None or policy.approval_required:
+            return "AUTOMATIC_POLICY_REQUIRES_APPROVAL"
+        if not policy.automatic_dependencies_verified:
+            return "AUTOMATIC_DEPENDENCIES_UNVERIFIED"
+        if row.action_type != "RESTART" or "STOP" in policy.allowed_actions:
+            return "AUTOMATIC_ACTION_NOT_ALLOWLISTED"
+        if policy.circuit_open:
+            return "CIRCUIT_BREAKER_OPEN"
+    else:
+        if (
+            approval is None
+            or approval.consumed_at is not None
+            or approval.expires_at <= now
+            or approval.admin_id != row.approver_admin_id
+        ):
+            return "APPROVAL_INVALID"
+        if approval.action_fingerprint != _fingerprint(row):
+            return "APPROVAL_CONTEXT_CHANGED"
     if service is None or not target_snapshot_matches(service, row.target_snapshot):
         return "EXECUTION_TARGET_CHANGED"
     if policy is None or policy.version != row.policy_version:
@@ -712,6 +733,29 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
         return "EXECUTOR_NOT_CONFIGURED"
     if not service.enabled:
         return "SERVICE_DISABLED"
+    if automatic:
+        evidence = session.get(ServiceObservation, row.evaluation_observation_id)
+        incident = session.get(Incident, row.incident_id) if row.incident_id else None
+        if (
+            evidence is None
+            or incident is None
+            or incident.status not in {"OPEN", "ACKNOWLEDGED"}
+            or evidence.service_id != service.id
+            or evidence.target_snapshot != row.target_snapshot
+            or evidence.quality != "OBSERVED"
+            or evidence.source in {"MOCK", "NONE", "UNAVAILABLE"}
+            or evidence.health_state not in {"UNHEALTHY", "OFFLINE"}
+            or evidence.collection_started_at is None
+            or evidence.collection_started_at < incident.first_seen_at
+            or (now - evidence.observed_at).total_seconds()
+            > max(60, service.check_interval_seconds * 3)
+        ):
+            return "AUTOMATIC_EVIDENCE_INVALID"
+        limit_reason = _automatic_execution_limit_reason(
+            session, row, policy, now
+        )
+        if limit_reason:
+            return limit_reason
     decision, health, incident = assess_service_action(
         session,
         service,
@@ -719,6 +763,7 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
         row.action_type,
         mode=row.execution_mode,
         executor_available=True,
+        automatic_enabled=settings.recovery_automatic_enabled,
         now=now,
         ignore_action_id=row.id,
     )
@@ -727,6 +772,35 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
     if not decision.allowed:
         reason = decision.reasons[0] if decision.reasons else health
         return f"EXECUTION_REVALIDATION_FAILED:{reason}"
+    return None
+
+
+def _automatic_execution_limit_reason(session, row, policy, now) -> str | None:
+    if policy is None or row.incident_id is None:
+        return "AUTOMATIC_POLICY_CONTEXT_MISSING"
+    attempts = list(
+        session.scalars(
+            select(ActionAttempt.started_at)
+            .where(ActionAttempt.service_id == row.service_id)
+            .order_by(ActionAttempt.started_at.desc())
+        )
+    )
+    if sum(started >= now - timedelta(hours=1) for started in attempts) >= policy.hourly_limit:
+        return "HOURLY_LIMIT_REACHED"
+    if sum(started >= now - timedelta(days=1) for started in attempts) >= policy.daily_limit:
+        return "DAILY_LIMIT_REACHED"
+    if attempts and now < attempts[0] + timedelta(seconds=policy.cooldown_seconds):
+        return "COOLDOWN_ACTIVE"
+    incident_attempts = session.scalar(
+        select(func.count(ActionAttempt.id))
+        .join(ActionRequest, ActionRequest.id == ActionAttempt.action_request_id)
+        .where(
+            ActionAttempt.service_id == row.service_id,
+            ActionRequest.incident_id == row.incident_id,
+        )
+    ) or 0
+    if incident_attempts >= policy.maximum_attempts:
+        return "INCIDENT_ATTEMPT_LIMIT_REACHED"
     return None
 
 
@@ -766,9 +840,22 @@ def _execution_result(status: str) -> str:
 
 
 async def recovery_worker_loop(app) -> None:
+    next_policy_evaluation = 0.0
     while True:
         try:
             await asyncio.to_thread(expire_worker_leases, app.state.session_factory)
+            now_monotonic = asyncio.get_running_loop().time()
+            if now_monotonic >= next_policy_evaluation:
+                from homepilot.services.recovery_automation import evaluate_automatic_recovery
+
+                await asyncio.to_thread(
+                    evaluate_automatic_recovery,
+                    app.state.session_factory,
+                    app.state.settings,
+                )
+                next_policy_evaluation = (
+                    now_monotonic + app.state.settings.recovery_policy_interval_seconds
+                )
             did_work = await asyncio.to_thread(
                 process_next_action, app.state.session_factory, app.state.settings
             )

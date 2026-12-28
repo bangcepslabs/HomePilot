@@ -16,4 +16,6 @@ Worker ID와 lease로 소유권을 확인합니다. lease 연장은 현재 owner
 
 운영 제어를 도입하기 전 별도 설계와 승인이 필요합니다. Docker Authorization Plugin, 제한된 API proxy 또는 최소 권한 Host Agent를 daemon 수준에서 검증해야 합니다. 기본 거부, 조회/action 경로 및 메서드 allowlist, 정규화·우회 차단, 요청 인증, 민감 응답 제거, body 크기와 timeout 제한을 시험해야 합니다. Socket을 별도 컨테이너에 옮기는 것만으로 권한이 제한되지 않으며 해당 구성요소 침해 시 daemon 권한이 남을 수 있습니다.
 
-현재 단계에서는 운영 Collector 및 executor를 활성화하지 않고 실제 Docker daemon, 운영 서비스 또는 외부 알림을 호출하지 않습니다. Phase 6-C 검증기는 기존에 저장된 Health observation만 소비하며 probe나 executor를 다시 실행하지 않습니다. 수집 시작시각, target fingerprint, UTC 완료 시각/deadline, 관측 cursor를 확인하고 중복·오래된·다른 대상 관측을 제외합니다. terminal 결과와 감사/in-app 알림은 조건부 갱신 transaction에서 기록됩니다. 이 검증은 TEST loopback fixture와 격리 FastAPI/SQLite에서만 수행했고 운영 Docker 권한 경계를 입증하지 않습니다. Phase 6-D 자동 정책 평가는 시작하지 않았습니다.
+운영 Collector, executor 및 자동 복구는 비활성 상태입니다. Phase 6-D automatic evaluator는 TEST runtime, 명시적 global enable, MOCK 또는 고정 LOOPBACK_FIXTURE만 허용합니다. evaluator는 executor를 직접 호출하지 않고 `AUTOMATIC_POLICY` queue row만 생성합니다. Worker는 execution mode/source, approval 부재, target fingerprint, 신규 실제 실패 observation, incident, dependency safety attestation, maintenance, circuit, cooldown 및 hourly/daily/incident limit을 executor 직전 transaction에서 다시 확인하고 `ActionAttempt`로 호출 슬롯을 예약합니다. 자동 작업은 RESTART만 허용합니다. core target과 알 수 없는 dependency 안전성은 fail-closed로 차단합니다.
+
+UNKNOWN_OUTCOME 및 최대 시도 후 복구 실패는 durable circuit breaker를 열고 자동 재시도를 막습니다. 재설정은 관리자 session, same-origin, 최근 재인증과 이유 기록을 요구하며 제한 count/cooldown은 지우지 않습니다. 이 격리 구현과 fixture test는 운영 Docker 권한 경계나 운영 서비스 제어를 승인하지 않습니다. 실제 Docker daemon, 운영 서비스 및 외부 알림은 호출하지 않았습니다.

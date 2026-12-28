@@ -1,0 +1,9 @@
+{
+  "scenario": "isolated_real_unknown_outcome_restart_persistence",
+  "action_status": "UNKNOWN_OUTCOME",
+  "circuit_open": true,
+  "circuit_open_reason": "unknown_outcome_requires_admin_review",
+  "action_count_after_restart": 1,
+  "attempt_count_after_restart": 1,
+  "executor_calls_after_restart": 1
+}

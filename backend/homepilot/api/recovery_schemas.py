@@ -49,6 +49,8 @@ class RecoveryPolicyInput(BaseModel):
     hourly_limit: int = Field(default=2, ge=1, le=24)
     daily_limit: int = Field(default=3, ge=1, le=100)
     approval_required: bool = True
+    automatic_dependencies_verified: bool = False
+    automatic_dependencies_verified: bool = False
 
     @model_validator(mode="after")
     def require_enum_actions(self):
@@ -62,6 +64,17 @@ class ActionRequestInput(BaseModel):
     action: RecoveryAction
     mode: ExecutionMode = ExecutionMode.DRY_RUN
     incident_id: str | None = Field(default=None, max_length=36)
+
+
+class CircuitBreakerResetInput(BaseModel):
+    reason: str = Field(min_length=8, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_reason(self):
+        self.reason = self.reason.strip()
+        if len(self.reason) < 8:
+            raise ValueError("circuit breaker reset reason must contain at least 8 characters")
+        return self
 
 
 class RecoveryDecisionResponse(BaseModel):
@@ -90,7 +103,9 @@ class ActionRequestResponse(BaseModel):
     policy_id: str | None
     policy_version: int | None
     incident_id: str | None
-    request_admin_id: str
+    request_admin_id: str | None
+    request_source: str
+    evaluation_observation_id: str | None
     approver_admin_id: str | None
     requested_at: datetime
     approval_expires_at: datetime | None

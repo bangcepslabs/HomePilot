@@ -225,3 +225,45 @@ Phase 6-C의 새 Health 관측 기반 복구 확정, incident 종료 및 복구 
 | GitHub Actions / Docker build / 신규 soak | 실행하지 않음 (요청 범위 밖) |
 
 15분 Phase 6-B Dry Run soak의 900.01초 기존 증거는 그대로 재사용했으며 Phase 6-C worker soak으로 간주하지 않았습니다. 운영 executor, 운영 Docker 권한, 실제 외부 알림, Phase 6-D 자동 정책 평가 및 Phase 6 전체 완료는 검증/구현하지 않았습니다. 로컬 작업만 수행하며 원격 push는 하지 않습니다.
+
+## Phase 6-D — TEST 자동 복구 정책 평가 및 실행 제한 (2026-12-28)
+
+### 구현 범위
+
+- 기존 TEST recovery worker loop에 설정 가능한 자동 정책 평가 주기를 연결했습니다. `HOMEPILOT_RECOVERY_POLICY_INTERVAL_SECONDS` 기본값은 10초이며, global automatic enable 기본값은 계속 꺼져 있습니다. 운영 환경에서는 자동 실행을 허용하지 않습니다.
+- 평가기는 기존 Incident와 서로 다른 실제 `ServiceObservation`을 사용합니다. 같은 관측을 반복 계산하지 않고 observation ID/수집 시작 시각 cursor를 정책별 평가 행에 저장합니다. 대상 fingerprint 불일치, MOCK/미지원 source, 품질 오류, HEALTHY/UNKNOWN/STALE 등은 연속 실패 근거가 아닙니다.
+- 정책별 최신 평가, 차단 사유, 연속 실패, Incident/hour/day 실행 횟수, 마지막 관측, cooldown과 마지막 queue action을 `RecoveryPolicyEvaluation`에 영속화했습니다. 같은 차단 상태를 loop마다 감사/알림으로 반복 기록하지 않습니다.
+- 허용된 경우 `request_source=AUTOMATIC_POLICY`, requester 없음, approval 없음인 `AUTOMATIC` RESTART 요청을 기존 queue에 넣습니다. 관리자의 승인을 가장하지 않습니다. 자동 대상은 명시적으로 검증한 dependency 안전성, allowlist, 유지보수 상태, incident, 최신 장애 관측 및 기타 정책 조건을 모두 충족해야 합니다. dependency 안전성은 기본 미확인으로 닫힙니다.
+- Worker가 executor 호출 직전 transaction에서 observation·incident·fingerprint·cooldown·hourly/daily/incident 제한·breaker를 다시 확인하고 `ActionAttempt`를 예약합니다. 실행 결과가 불확실해도 attempt 기록은 유지됩니다.
+- Incident 최대 횟수까지 실패하거나 `UNKNOWN_OUTCOME`이면 durable circuit breaker가 열리고 자동 재시도를 막습니다. 관리자는 관리자 세션, same-origin, 최근 재인증과 사유를 갖춘 reset 요청으로 breaker만 해제할 수 있습니다. Reset은 실행 횟수, cooldown 또는 실패 이력을 초기화하지 않습니다.
+- Recovery API가 평가/제한/breaker 상태를 제공하며 CharacterState와 가상 사무실은 실제 서비스 Health/작업 상태와 별도인 recovery overlay로 이를 표시합니다.
+
+### 격리 통합 증거
+
+격리 FastAPI, SQLite 및 loopback HTTP fixture를 사용한 테스트로 자동 queue부터 executor와 새 Health 관측 검증까지 확인했습니다. 테스트는 운영 서비스/Docker daemon/외부 알림을 호출하지 않았습니다.
+
+| 시나리오 | 결과 |
+| --- | --- |
+| 정상 장애에서 자동 RESTART 및 새 관측 복구 | Action `SUCCEEDED`, verification `SUCCEEDED`, Incident `RESOLVED`, executor 1회, 중복 action 0 |
+| 반복 실패와 제한 도달 | 2회 시도 후 breaker OPEN, breaker 감사/관리자 알림 각 1회, 세 번째 executor 호출 없음 |
+| 응답 시간 초과 및 결과 불확실 | `UNKNOWN_OUTCOME`에서 breaker OPEN; 앱/DB 재시작 후 action/attempt 1건 보존, executor 재호출 없음 |
+| worker 실행 직전 cooldown 재검사 | 호출 슬롯 예약 전 `COOLDOWN_ACTIVE`로 차단 |
+| 관리자 breaker reset | 미인증·CSRF·최근 재인증 미충족 차단; 승인된 관리자 요청은 사유와 함께 reset하고 attempt 이력 보존 |
+
+정제된 JSON 증거는 [automation](../artifacts/verification/phase6/automation/)에 저장했습니다. `phase6d-automatic-success.json`, `phase6d-repeated-failure-circuit.json`, `phase6d-unknown-outcome-restart.json`은 실제 테스트 실행에서 생성됐습니다.
+
+### 검증 결과
+
+| 검사 | 결과 |
+| --- | --- |
+| Backend 전체 pytest | 122 passed, 1 기존 SQLAlchemy auth session 삭제 경고 (72.79초) |
+| Ruff | 통과 |
+| Python compileall | 통과 |
+| Frontend typecheck | 통과 |
+| ESLint | 통과 |
+| Vitest | 3 files, 9 tests 통과 |
+| Frontend production build | 통과 |
+| GitHub Actions / Docker 이미지 빌드 / 보안 스캐너 | 이번 로컬 범위에서 실행하지 않음 |
+| 15분 worker soak | 실행하지 않음; 기존 900.01초 Dry Run 증거는 worker soak으로 간주하지 않음 |
+
+Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 자동 복구, Docker/host executor 권한 경계, 운영 서비스 연동은 검증하거나 승인하지 않았습니다. Phase 6-E 브라우저 E2E, migration을 포함한 기존 데이터 업그레이드 검증, 장시간 worker soak, CI/보안 검증은 미완료이며 Phase 6 전체 완료로 표시하지 않습니다. 이번 작업은 로컬 브랜치에만 반영하며 원격 push와 Phase 6-E는 시작하지 않습니다.

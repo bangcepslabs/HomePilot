@@ -48,7 +48,7 @@ export type SystemStatus = {
   consecutive_failures: number; database_size_bytes: number; database_wal_size_bytes: number;
 };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
-export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null };
+export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null; recovery_reason?: string | null; recovery_cooldown_until?: string | null; recovery_consecutive_failures?: number; recovery_incident_attempts?: number; recovery_hourly_attempts?: number; recovery_daily_attempts?: number; recovery_admin_required?: boolean };
 export type Range = "1h" | "24h" | "7d" | "30d";
 export type ChartPoint = { measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples: number; missing_samples: number };
 export type DashboardSummary = {
@@ -87,7 +87,12 @@ export type RecoveryPolicy = {
   allowed_incident_types: string[]; minimum_consecutive_failures: number; minimum_incident_seconds: number;
   maximum_attempts: number; cooldown_seconds: number; execution_timeout_seconds: number;
   verification_timeout_seconds: number; hourly_limit: number; daily_limit: number;
-  approval_required: boolean; version: number; created_at: string; updated_at: string;
+  approval_required: boolean; automatic_dependencies_verified: boolean;
+  automatic_runtime_enabled?: boolean; version: number; created_at: string; updated_at: string;
+  circuit_open: boolean; circuit_opened_at: string | null; circuit_open_reason: string | null;
+  circuit_incident_id: string | null; circuit_action_id: string | null; circuit_failure_count: number;
+  circuit_last_result: string | null; circuit_last_reset_at: string | null; circuit_reset_reason: string | null;
+  evaluation: { last_evaluated_at: string; last_result: string; last_reason: string; last_observation_id: string | null; consecutive_failures: number; incident_attempt_count: number; hourly_attempt_count: number; daily_attempt_count: number; cooldown_until: string | null; last_action_id: string | null } | null;
 };
 export type RecoveryDecision = {
   service_id: string; action: string; mode: string; allowed: boolean; requires_approval: boolean;
@@ -97,7 +102,7 @@ export type RecoveryDecision = {
 export type RecoveryActionRequest = {
   id: string; service_id: string; target_snapshot: string; action_type: string; execution_mode: string;
   status: string; policy_id: string | null; policy_version: number | null; incident_id: string | null;
-  request_admin_id: string; approver_admin_id: string | null; requested_at: string;
+  request_admin_id: string | null; request_source: string; evaluation_observation_id: string | null; approver_admin_id: string | null; requested_at: string;
   approval_expires_at: string | null; approved_at: string | null; started_at: string | null;
   completed_at: string | null; execution_result: string | null; result_code: string | null; result_summary: string | null;
   verification_state: string | null; verification_started_at: string | null; verification_deadline_at: string | null;
@@ -177,6 +182,7 @@ export const api = {
   deleteNotificationChannel: (id: string) => request<void>(`/api/v1/notification-channels/${encodeURIComponent(id)}`, { method: "DELETE" }),
   recoveryPolicies: () => request<{ items: RecoveryPolicy[] }>("/api/v1/recovery/policies?limit=100"),
   saveRecoveryPolicy: (serviceId: string, value: Partial<RecoveryPolicy>) => request<RecoveryPolicy>(`/api/v1/recovery/policies/${encodeURIComponent(serviceId)}`, { method: "PUT", body: JSON.stringify(value) }),
+  resetRecoveryCircuit: (serviceId: string, reason: string) => request<RecoveryPolicy>(`/api/v1/recovery/policies/${encodeURIComponent(serviceId)}/circuit-breaker/reset`, { method: "POST", body: JSON.stringify({ reason }) }),
   recoveryDryRun: (serviceId: string, action: string) => request<RecoveryDecision>("/api/v1/recovery/dry-run", { method: "POST", body: JSON.stringify({ service_id: serviceId, action, mode: "DRY_RUN" }) }),
   recoveryActions: () => request<{ items: RecoveryActionRequest[] }>("/api/v1/recovery/actions?limit=50"),
   recoveryMaintenance: () => request<{ items: Array<{ id: string; service_id: string; starts_at: string; ends_at: string; reason: string; enabled: boolean; active_now: boolean; suppress_alerts: boolean }> }>("/api/v1/recovery/maintenance?limit=50"),

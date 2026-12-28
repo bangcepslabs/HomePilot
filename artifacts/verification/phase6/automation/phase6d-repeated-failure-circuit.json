@@ -1,0 +1,19 @@
+{
+  "scenario": "isolated_real_recovery_failure_cooldown_and_circuit",
+  "action_count": 2,
+  "action_statuses": [
+    "FAILED",
+    "FAILED"
+  ],
+  "verification_states": [
+    "FAILED",
+    "FAILED"
+  ],
+  "executor_calls": 2,
+  "circuit_open": true,
+  "circuit_open_reason": "incident_attempt_limit_reached",
+  "circuit_failure_count": 2,
+  "circuit_audit_count": 1,
+  "admin_notification_count": 1,
+  "no_third_executor_call_after_open": true
+}

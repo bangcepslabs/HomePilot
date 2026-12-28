@@ -80,7 +80,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "6d812f3a4b90"
+                == "7e6c2f91b4a0"
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")
