@@ -44,6 +44,10 @@ def test_migrations_create_and_drop_current_schema(tmp_path) -> None:
             "analysis_runs",
             "anomaly_events",
             "trend_estimates",
+            "ai_analysis_jobs",
+            "ai_analysis_reports",
+            "ai_provider_settings",
+            "ai_usage_records",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -83,7 +87,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "4a7c9d2e1f30"
+                == "8b2f6d1a9c40"
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")

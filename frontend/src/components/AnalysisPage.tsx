@@ -3,6 +3,7 @@ import { Activity, Clock3, ShieldCheck, TrendingUp } from "lucide-react";
 import { api } from "../lib/api";
 import { when } from "../lib/format";
 import { Badge, Card, CardHeading, Empty, ErrorState, Loading } from "./ui";
+import AIAnalysisPanel from "./AIAnalysisPanel";
 
 export default function AnalysisPage() {
   const status = useQuery({ queryKey: ["analysis-status"], queryFn: api.analysisStatus, refetchInterval: 30_000 });
@@ -10,6 +11,7 @@ export default function AnalysisPage() {
   const trends = useQuery({ queryKey: ["analysis-trends"], queryFn: api.trends, refetchInterval: 60_000 });
   const incidents = useQuery({ queryKey: ["analysis-incidents"], queryFn: () => api.analysisIncidents(), refetchInterval: 60_000 });
   return <>
+    <AIAnalysisPanel />
     <div className="page-title"><div><div className="eyebrow">Statistics · Phase 7-A</div><h1>통계 분석</h1><p>관측 데이터에서 이상 징후, 자원 추세와 반복 장애를 확인합니다. 인과관계를 판정하거나 자동 조치하지 않습니다.</p></div><span className="restricted-chip"><ShieldCheck size={14} /> AI 분석 아님 · 읽기 전용</span></div>
     {status.isPending ? <Loading /> : status.isError ? <ErrorState detail={status.error.message} /> : <Card className="analysis-status"><div className="analysis-status-icon"><Activity size={20} /></div><div><div className="eyebrow">분석 엔진</div><strong>{status.data.enabled ? "사용 설정됨" : "비활성"}</strong><small>알고리즘 {status.data.algorithm_version} · {status.data.interval_seconds}초 주기 · 최소 표본 {status.data.min_samples}개</small></div><div className="analysis-last"><span>최근 성공 실행</span><strong>{when(status.data.last_run?.completed_at)}</strong><small>{status.data.last_run ? `${status.data.last_run.sample_count}개 표본 · 이상 ${status.data.last_run.anomaly_count}건` : "아직 실행 기록 없음"}</small></div></Card>}
     <div className="analysis-grid">

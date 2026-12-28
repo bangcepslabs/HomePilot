@@ -3,6 +3,7 @@ from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 from typing import Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -96,6 +97,21 @@ class Settings(BaseSettings):
     analysis_short_baseline_hours: int = Field(default=1, ge=1, le=24)
     analysis_baseline_hours: int = Field(default=24, ge=1, le=720)
     analysis_retention_days: int = Field(default=365, ge=1, le=3650)
+    ai_provider: str = Field(default="RULE", pattern="^(RULE|MOCK|CODEX_CLI)$")
+    ai_codex_enabled: bool = False
+    ai_codex_executable: str = "codex"
+    ai_codex_home: Path | None = None
+    ai_codex_timeout_seconds: int = Field(default=120, ge=1, le=120)
+    ai_daily_call_limit: int = Field(default=3, ge=1, le=100)
+    ai_concurrency: int = Field(default=1, ge=1, le=1)
+    ai_target_cooldown_minutes: int = Field(default=60, ge=0, le=1440)
+    ai_timezone: str = "Asia/Seoul"
+    ai_max_input_bytes: int = Field(default=32768, ge=1024, le=131072)
+    ai_max_output_bytes: int = Field(default=32768, ge=1024, le=131072)
+    ai_mock_mode: str = Field(
+        default="NORMAL",
+        pattern="^(NORMAL|DELAY|TIMEOUT|INVALID_JSON|MISSING_FIELD|AUTH_REQUIRED|RATE_LIMITED|FAILED|UNSUPPORTED_EVIDENCE|FORBIDDEN_ACTION)$",
+    )
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
@@ -130,6 +146,15 @@ class Settings(BaseSettings):
     def validate_host_id(cls, value: str) -> str:
         if not value or len(value) > 128 or any(ord(ch) < 33 for ch in value):
             raise ValueError("host_id must be a non-empty printable identifier")
+        return value
+
+    @field_validator("ai_timezone")
+    @classmethod
+    def validate_ai_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("AI timezone must be an installed IANA timezone") from exc
         return value
 
     @field_validator("docker_collector_url")
@@ -170,6 +195,18 @@ class Settings(BaseSettings):
             or self.recovery_automatic_enabled
         ):
             raise ValueError("recovery executor and automatic mode are disabled outside tests")
+        if self.ai_codex_enabled and self.environment is RuntimeEnvironment.PRODUCTION:
+            raise ValueError(
+                "Codex CLI provider is disabled in production pending Phase 8 isolation"
+            )
+        if self.ai_codex_enabled and self.ai_codex_home is None:
+            raise ValueError("Codex CLI requires a separately managed CODEX_HOME")
+        if self.ai_provider == "MOCK" and self.environment is not RuntimeEnvironment.TEST:
+            raise ValueError("Mock AI provider is available only in test environments")
+        if self.ai_provider == "CODEX_CLI" and not self.ai_codex_enabled:
+            raise ValueError("Codex CLI provider must be explicitly enabled")
+        if Path(self.ai_codex_executable).name.casefold() not in {"codex", "codex.exe"}:
+            raise ValueError("Codex CLI executable must be named codex")
         if self.recovery_executor_mode is RecoveryExecutorMode.LOOPBACK_FIXTURE and (
             self.recovery_fixture_token is None
             or len(self.recovery_fixture_token.get_secret_value()) < 32

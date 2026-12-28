@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from homepilot import __version__
+from homepilot.api.ai_routes import router as ai_router
 from homepilot.api.alert_routes import router as alert_router
 from homepilot.api.analysis_routes import router as analysis_router
 from homepilot.api.recovery_routes import router as recovery_router
@@ -28,6 +29,7 @@ from homepilot.db.database import (
 )
 from homepilot.db.models import AnalysisRun, Base
 from homepilot.services.aggregation import aggregate_host_metrics
+from homepilot.services.ai_analysis import ai_worker_loop, mark_interrupted_ai_jobs_unknown
 from homepilot.services.alerting import (
     alert_loop,
     ensure_default_channels,
@@ -156,6 +158,8 @@ def _cleanup_expired(app: FastAPI) -> None:
     from sqlalchemy import and_
 
     from homepilot.db.models import (
+        AIProviderSettings,
+        AIReport,
         AuthSession,
         HostMetric,
         HostMetricAggregate,
@@ -199,6 +203,14 @@ def _cleanup_expired(app: FastAPI) -> None:
                 Incident.resolved_at
                 < now - timedelta(days=settings.resolved_incident_retention_days),
             ),
+        )
+        provider_config = session.get(AIProviderSettings, "default")
+        report_retention_days = provider_config.report_retention_days if provider_config else 365
+        _delete_batched(
+            session,
+            AIReport,
+            AIReport.id,
+            AIReport.generated_at < now - timedelta(days=report_retention_days),
         )
         aggregate_keys = (
             HostMetricAggregate.host_id,
@@ -265,6 +277,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 await asyncio.to_thread(ensure_default_rules, session_factory)
                 await asyncio.to_thread(recover_inflight_deliveries, session_factory)
                 await asyncio.to_thread(mark_interrupted_actions_unknown, session_factory)
+                await asyncio.to_thread(mark_interrupted_ai_jobs_unknown, session_factory)
         except Exception as exc:
             logger.error("database initialization failed", extra={"error_type": type(exc).__name__})
         collector.prime()
@@ -285,6 +298,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.analysis_task = asyncio.create_task(
             analysis_loop(app), name="statistical-analysis"
         )
+        app.state.ai_task = asyncio.create_task(ai_worker_loop(app), name="ai-analysis-worker")
         try:
             yield
         finally:
@@ -315,6 +329,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 app.state.analysis_task.cancel()
                 try:
                     await app.state.analysis_task
+                except asyncio.CancelledError:
+                    pass
+            if app.state.ai_task is not None:
+                app.state.ai_task.cancel()
+                try:
+                    await app.state.ai_task
                 except asyncio.CancelledError:
                     pass
             await asyncio.to_thread(engine.dispose)
@@ -402,6 +422,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.include_router(alert_router)
     app.include_router(recovery_router)
     app.include_router(analysis_router)
+    app.include_router(ai_router)
 
     # Serve the built SPA from the same origin in runtime images. In development,
     # Vite serves the frontend separately and proxies API requests to port 8094.

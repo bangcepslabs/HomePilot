@@ -16,6 +16,30 @@ async function signedIn(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { name: /좋은 하루예요/ })).toBeVisible();
 }
 
+test("AI analysis panel submits a read-only job and renders the saved result", async ({ page }) => {
+  const now = new Date().toISOString();
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "ai-fixture-admin" } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.1.0", environment: "test", started_at_utc: now, uptime_seconds: 20, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: now, consecutive_failures: 0, database_size_bytes: 4096, database_wal_size_bytes: 0 } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/dashboard/summary", (route) => route.fulfill({ json: { services: { total: 0, enabled: 0, health: {} }, events_last_24h: {}, docker: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED" } } }));
+  await page.route("**/api/v1/analysis/status", (route) => route.fulfill({ json: { enabled: true, algorithm_version: "stat-v1", interval_seconds: 60, min_samples: 30, short_baseline_hours: 1, baseline_hours: 24, last_run: null } }));
+  await page.route("**/api/v1/analysis/anomalies?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/analysis/trends?*", (route) => route.fulfill({ json: { items: [], total: 0 } }));
+  await page.route("**/api/v1/analysis/incidents?*", (route) => route.fulfill({ json: { incident_count: 0, open_count: 0, resolved_count: 0, mean_resolution_seconds: null, repeated_target_count: 0, action_count: 0, verified_recovery_count: 0, execution_success_count: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { selected_provider: "RULE", provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/usage", (route) => route.fulfill({ json: { scope: "HomePilot-local-provider-calls", provider_calls_today: 0, daily_limit: 3, timezone: "Asia/Seoul", tokens: null, cost: null } }));
+  await page.route("**/api/v1/ai/reports?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
+  const savedJob = { id: "ai-fixture-job", analysis_type: "ANOMALY_ANALYSIS", target_key: "system", provider: "RULE", status: "SUCCEEDED", created_at: now, started_at: now, completed_at: now, error_code: null, result: { schema_version: "1", analysis_type: "ANOMALY_ANALYSIS", summary: "Fixture result uses observed evidence only.", severity: "UNKNOWN", findings: [], possible_causes: [], evidence_refs: [], uncertainty: ["Insufficient evidence."], recommended_checks: [], recommended_actions: [], limitations: [], generated_at: now } };
+  let created = false;
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: created ? [savedJob] : [], total: created ? 1 : 0, limit: 20, offset: 0 } }));
+  await page.route("**/api/v1/ai/jobs", async (route) => { created = true; await route.fulfill({ status: 202, json: { deduplicated: false, job: savedJob } }); });
+  await page.goto("/analysis");
+  await expect(page.locator(".ai-provider-row")).toContainText("RULE");
+  await page.locator(".ai-form button").click();
+  await expect(page.locator(".ai-result")).toContainText("Fixture result uses observed evidence only.");
+  await expect(page.locator(".ai-safety-note")).toBeVisible();
+});
+
 test("dashboard distinguishes fixture metrics and unknown data without fabricating missing values", async ({ page }) => {
   await signedIn(page);
   await expect(page.getByText("MOCK", { exact: true })).toBeVisible();

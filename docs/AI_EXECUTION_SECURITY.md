@@ -1,0 +1,19 @@
+# AI 실행 보안
+
+## 권한 경계
+
+AI 결과는 읽기 전용 분석과 관리자 점검 권고다. AI에는 ActionRequest, 관리자 승인, Executor, Docker daemon, Circuit Breaker 또는 기존 복구 정책을 변경할 권한이 없다. 실제 복구는 Phase 6의 기존 인증·재인증·승인 절차를 그대로 거쳐야 한다.
+
+## 입력 제한
+
+전체 DB, 원본 로그, 환경변수, 세션, 쿠키, 비밀번호, hash, token, SSH 키, DB 연결 문자열, 내부 URL/IP를 Provider에 넘기지 않는다. 입력은 기간으로 잘라낸 통계 anomaly, trend, Incident 및 제한된 복구 결과 JSON이다. 외부 문자열을 제한 길이 텍스트로 정제하며 URL, IP 및 알려진 credential 형태를 제거한다. JSON은 최대 32 KiB 기본 제한을 가지며 초과하면 일부 항목을 줄이고 `TRUNCATED` 품질을 표시한다.
+
+## Codex CLI
+
+현재 설치된 Codex CLI 도움말에서 `codex exec`, `--ephemeral`, `--sandbox`, `--output-schema`, `--output-last-message`, `--ignore-user-config` 옵션을 확인했다. CLI adapter는 고정된 실행 파일과 인자만 구성하고 `shell=False`, 제한된 임시 작업 폴더, 정제된 환경변수, 읽기 전용 sandbox, 출력 상한과 timeout을 사용한다. timeout이면 프로세스 트리를 종료하고 원문 stderr는 API·DB·로그로 전달하지 않는다.
+
+Codex CLI 자체 sandbox는 OS 수준 격리와 같지 않다. 현재 HomePilot 프로세스와 같은 호스트에서 CLI가 실행되면 운영 파일 접근 및 네트워크 권한을 완전히 경계 짓지 못할 수 있다. 그러므로 운영 Provider는 기본 비활성화이며 활성화·인증 및 격리 검증은 Phase 8 항목이다. 이번 단계에서는 가짜 CLI만 실행했고 실제 인증이나 생성 요청은 하지 않았다.
+
+## 응답 안전
+
+JSON schema와 Pydantic 모델을 모두 적용한다. 과도한 목록·문자열, enum 오류, 잘못된 JSON, 존재하지 않는 evidence ID 및 명령형 추천은 성공 결과로 저장하지 않는다. 검증 실패는 `INVALID_RESPONSE`로 분류하고 정상 분석으로 렌더링하지 않는다. 결과 텍스트는 React의 일반 텍스트 렌더링으로 표시한다.

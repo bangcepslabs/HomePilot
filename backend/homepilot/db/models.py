@@ -229,6 +229,83 @@ class TrendEstimate(Base):
     quality: Mapped[str] = mapped_column(String(24), nullable=False)
 
 
+class AIAnalysisJob(Base):
+    __tablename__ = "ai_analysis_jobs"
+    __table_args__ = (
+        UniqueConstraint("request_fingerprint", name="uq_ai_analysis_job_fingerprint"),
+        Index("ix_ai_analysis_jobs_status_created", "status", "created_at"),
+        Index(
+            "ix_ai_analysis_jobs_target_type_period",
+            "target_key",
+            "analysis_type",
+            "period_start",
+            "period_end",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    analysis_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_key: Mapped[str] = mapped_column(String(128), nullable=False, default="system")
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="PENDING")
+    request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    input_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    result_json: Mapped[dict | None] = mapped_column(JSON)
+    error_code: Mapped[str | None] = mapped_column(String(48))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class AIReport(Base):
+    __tablename__ = "ai_analysis_reports"
+    __table_args__ = (
+        UniqueConstraint("analysis_type", "period_start", "period_end", name="uq_ai_report_period"),
+        Index("ix_ai_reports_generated", "generated_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    analysis_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    content_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class AIProviderSettings(Base):
+    __tablename__ = "ai_provider_settings"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True, default="default")
+    provider: Mapped[str] = mapped_column(String(24), nullable=False, default="RULE")
+    automatic_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    daily_reports_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    daily_report_time: Mapped[str] = mapped_column(String(5), nullable=False, default="08:00")
+    weekly_reports_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    weekly_report_weekday: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    weekly_report_time: Mapped[str] = mapped_column(String(5), nullable=False, default="08:00")
+    report_retention_days: Mapped[int] = mapped_column(Integer, nullable=False, default=365)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
+class AIUsageRecord(Base):
+    __tablename__ = "ai_usage_records"
+    __table_args__ = (Index("ix_ai_usage_created_provider", "created_at", "provider"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    job_id: Mapped[str] = mapped_column(
+        ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utc_now)
+
+
 class Admin(Base):
     __tablename__ = "admins"
 
