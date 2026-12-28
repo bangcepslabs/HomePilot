@@ -35,6 +35,7 @@ from homepilot.services.alerting import (
 )
 from homepilot.services.engine import service_monitor_loop
 from homepilot.services.recovery import mark_interrupted_actions_unknown
+from homepilot.services.recovery_worker import recovery_worker_loop
 
 logger = logging.getLogger("homepilot")
 
@@ -195,6 +196,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.database_ready = False
         app.state.service_monitor_task = None
         app.state.alert_task = None
+        app.state.recovery_worker_task = None
         try:
             prepare_sqlite_directory(settings.database_url)
             if initialize_schema:
@@ -212,6 +214,10 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
             service_monitor_loop(app), name="service-monitor"
         )
         app.state.alert_task = asyncio.create_task(alert_loop(app), name="alert-engine")
+        if settings.environment.value == "test" and settings.recovery_executor_mode.value == "MOCK":
+            app.state.recovery_worker_task = asyncio.create_task(
+                recovery_worker_loop(app), name="recovery-worker"
+            )
         app.state.collector_task = asyncio.create_task(
             _collect_loop(app), name="host-metrics-collector"
         )
@@ -233,6 +239,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                 app.state.alert_task.cancel()
                 try:
                     await app.state.alert_task
+                except asyncio.CancelledError:
+                    pass
+            if app.state.recovery_worker_task is not None:
+                app.state.recovery_worker_task.cancel()
+                try:
+                    await app.state.recovery_worker_task
                 except asyncio.CancelledError:
                     pass
             await asyncio.to_thread(engine.dispose)

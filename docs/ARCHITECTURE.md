@@ -77,4 +77,4 @@ An opt-in Docker Collector is separated from the API container. It alone mounts 
 현재 SQLite 단일 프로세스 구조를 유지한다. 외부 채널의 정확히 한 번 전송은 보장하지 않으며, 재시작 복구로 SENDING 행을 재시도할 수 있다. 운영 Docker Collector와 서비스 제어를 활성화하지 않는다.
 # Phase 6 복구 관리
 
-복구 정책과 action 요청, 단일 사용 승인, attempt, 유지보수 구간 및 감사 로그를 기존 단일 FastAPI/SQLite 프로세스에 추가했습니다. 요청은 최신 관측과 incident 근거를 확인해 평가하며, 운영 executor나 별도 서비스는 도입하지 않았습니다. 테스트 전용 Mock은 no-op입니다. 상세 흐름은 [RECOVERY_ARCHITECTURE.md](RECOVERY_ARCHITECTURE.md)를 참고하세요.
+복구 정책과 action 요청, 단일 사용 승인, attempt, 유지보수 구간 및 감사 로그를 기존 단일 FastAPI/SQLite 프로세스에 추가했습니다. 승인된 요청은 `QUEUED`로 영속화되고, 별도 asyncio background task가 조건부 UPDATE로 한 작업을 claim합니다. executor 호출은 API 요청 이후 이뤄집니다. claim 뒤 프로세스가 종료된 `RUNNING` 작업은 시작 시 `UNKNOWN_OUTCOME`으로 바꾸며 재실행하지 않습니다. `VERIFYING`은 재시작 시 유지합니다. Worker와 Mock executor는 `TEST` 환경에서 `MOCK` 모드일 때만 동작하고 서비스를 제어하지 않습니다. post-action 신규 관측 기반 복구 확정 및 자동 정책 평가 loop는 아직 미구현입니다. 상세 흐름은 [RECOVERY_ARCHITECTURE.md](RECOVERY_ARCHITECTURE.md)를 참고하세요.

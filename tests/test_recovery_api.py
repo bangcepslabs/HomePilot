@@ -280,8 +280,8 @@ def test_manual_action_approval_is_single_use_and_mock_is_non_operational(tmp_pa
             f"/api/v1/recovery/actions/{action_id}/execute", headers={"Origin": "http://testserver"}
         )
         assert executed.status_code == 200
-        assert executed.json()["status"] == "SIMULATED"
-        assert executed.json()["result_code"] == "mock_executor_performed_no_service_operation"
+        assert executed.json()["status"] == "QUEUED"
+        assert executed.json()["result_code"] is None
         assert (
             client.post(
                 f"/api/v1/recovery/actions/{action_id}/execute",
@@ -290,6 +290,9 @@ def test_manual_action_approval_is_single_use_and_mock_is_non_operational(tmp_pa
             == 409
         )
 
+    from homepilot.services.recovery_worker import process_next_action
+
+    assert process_next_action(app.state.session_factory, app.state.settings) is True
     with app.state.session_factory() as session:
         action = session.get(ActionRequest, action_id)
         assert action is not None and action.status == "SIMULATED"
@@ -346,6 +349,52 @@ def test_unknown_outcome_reconcile_requires_observation_after_action_start(tmp_p
         assert result.json()["status"] == "UNKNOWN_OUTCOME"
         assert result.json()["verification_state"] == "UNKNOWN"
         assert "새 관측이 없습니다" in result.json()["result_summary"]
+
+
+def test_worker_restart_marks_only_running_action_unknown(tmp_path):
+    app = make_app(tmp_path)
+    now = datetime.now(UTC)
+    with app.state.session_factory.begin() as session:
+        admin_id = session.scalar(select(Admin.id).where(Admin.username == "admin"))
+        session.add_all(
+            [
+                Service(
+                    id="restart-fixture-running",
+                    name="Running",
+                    service_type="APPLICATION",
+                    adapter_type="HTTP",
+                ),
+                Service(
+                    id="restart-fixture-verifying",
+                    name="Verifying",
+                    service_type="APPLICATION",
+                    adapter_type="HTTP",
+                ),
+            ]
+        )
+        session.flush()
+        for action_id, state in (("running-action", "RUNNING"), ("verifying-action", "VERIFYING")):
+            service_id = f"restart-fixture-{state.casefold()}"
+            session.add(
+                ActionRequest(
+                    id=action_id,
+                    service_id=service_id,
+                    target_snapshot=service_id,
+                    action_type="RESTART",
+                    execution_mode="MANUAL_APPROVAL",
+                    status=state,
+                    request_admin_id=admin_id,
+                    idempotency_key=f"restart-{action_id}",
+                    started_at=now,
+                )
+            )
+
+    from homepilot.services.recovery import mark_interrupted_actions_unknown
+
+    mark_interrupted_actions_unknown(app.state.session_factory)
+    with app.state.session_factory() as session:
+        assert session.get(ActionRequest, "running-action").status == "UNKNOWN_OUTCOME"
+        assert session.get(ActionRequest, "verifying-action").status == "VERIFYING"
 
 
 def test_maintenance_window_expires_by_utc_time_without_clearing_incidents(tmp_path):

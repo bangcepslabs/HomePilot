@@ -33,7 +33,6 @@ from homepilot.db.models import (
     utc_now,
 )
 from homepilot.services.recovery import (
-    MockExecutor,
     assess_service_action,
     service_health_state,
     write_audit,
@@ -536,110 +535,14 @@ def execute_mock_action(
         raise HTTPException(status_code=404, detail="Action request not found")
     if row.status != "APPROVED":
         raise HTTPException(status_code=409, detail="Action is not approved")
-    approval = session.scalar(
-        select(ActionApproval).where(ActionApproval.action_request_id == row.id)
-    )
-    now = utc_now()
-    if approval is None or approval.consumed_at is not None or approval.expires_at <= now:
-        row.status = "EXPIRED" if approval and approval.expires_at <= now else "BLOCKED"
-        row.result_code = "APPROVAL_INVALID"
-        session.commit()
-        raise HTTPException(status_code=409, detail="Approval is expired or already consumed")
-    if approval.action_fingerprint != _fingerprint(row):
-        row.status = "BLOCKED"
-        row.result_code = "APPROVAL_CONTEXT_CHANGED"
-        session.commit()
-        raise HTTPException(status_code=409, detail="Approval does not match the action")
-    service = _service_or_404(session, row.service_id)
-    policy = session.get(RecoveryPolicy, row.policy_id) if row.policy_id else None
-    if service.id != row.target_snapshot or policy is None or policy.version != row.policy_version:
-        row.status = "BLOCKED"
-        row.result_code = "EXECUTION_CONTEXT_CHANGED"
-        session.commit()
-        raise HTTPException(status_code=409, detail="Execution context changed after approval")
-    _service, _policy, decision, _health, _incident = _decision(
-        session,
-        request,
-        row.service_id,
-        row.action_type,
-        row.execution_mode,
-        ignore_action_id=row.id,
-    )
-    if not decision.allowed:
-        row.status = "BLOCKED"
-        row.result_code = "EXECUTION_REVALIDATION_FAILED"
-        row.result_summary = ";".join(decision.reasons)[:500]
-        session.commit()
-        raise HTTPException(status_code=409, detail="Action is no longer eligible")
-    approval.consumed_at = now
-    row.status = "RUNNING"
-    row.started_at = now
-    row.lease_expires_at = now + timedelta(seconds=30)
-    attempt_number = (
-        session.scalar(
-            select(ActionAttempt.attempt_number)
-            .where(ActionAttempt.service_id == service.id)
-            .order_by(ActionAttempt.attempt_number.desc())
-            .limit(1)
-        )
-        or 0
-    ) + 1
-    attempt = ActionAttempt(
-        action_request_id=row.id,
-        service_id=service.id,
-        attempt_number=attempt_number,
-        status="RUNNING",
-        started_at=now,
-    )
-    session.add(attempt)
-    session.flush()
+    row.status = "QUEUED"
     write_audit(
         session,
         actor_admin_id=admin.id,
-        action_type="MOCK_EXECUTION_STARTED",
-        outcome="RUNNING",
+        action_type="RECOVERY_ACTION_QUEUED",
+        outcome="QUEUED",
         action_request=row,
-    )
-    _internal_notification(
-        session,
-        row,
-        "RECOVERY_SIMULATED",
-        "복구 Mock 실행",
-        (
-            f"서비스 {service.id}의 {row.action_type} 요청을 Mock Executor가 모의 처리합니다. "
-            "서비스에는 명령을 실행하지 않습니다."
-        ),
-    )
-    session.commit()
-
-    outcome, result_code = MockExecutor().execute(row.action_type, row.target_snapshot)
-    row = session.get(ActionRequest, action_id)
-    attempt = session.scalar(
-        select(ActionAttempt).where(
-            ActionAttempt.action_request_id == action_id,
-            ActionAttempt.attempt_number == attempt_number,
-        )
-    )
-    finished = utc_now()
-    row.status = "SIMULATED" if outcome == "SIMULATED" else "FAILED"
-    row.completed_at = finished
-    row.lease_expires_at = None
-    row.result_code = result_code
-    row.result_summary = (
-        "Mock Executor는 서비스를 변경하지 않았습니다. 실제 Health 상태는 별도로 관측됩니다."
-    )
-    row.verification_state, _observation = service_health_state(session, service, finished)
-    attempt.status = row.status
-    attempt.completed_at = finished
-    attempt.result_code = result_code
-    attempt.verification_state = row.verification_state
-    write_audit(
-        session,
-        actor_admin_id=admin.id,
-        action_type="MOCK_EXECUTION_FINISHED",
-        outcome=row.status,
-        action_request=row,
-        reason_code=result_code,
+        reason_code="approved_action_enqueued",
     )
     session.commit()
     session.refresh(row)

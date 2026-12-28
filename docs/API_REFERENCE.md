@@ -191,10 +191,10 @@ ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원�
 | POST | `/api/v1/recovery/actions/{id}/approve` | 관리자 승인 및 단일 사용 승인 생성 |
 | POST | `/api/v1/recovery/actions/{id}/reject` | 요청 거부 |
 | POST | `/api/v1/recovery/actions/{id}/cancel` | 요청 취소 |
-| POST | `/api/v1/recovery/actions/{id}/execute` | 테스트 환경 전용 Mock 실행 |
+| POST | `/api/v1/recovery/actions/{id}/execute` | 테스트 환경 전용 대기열 등록. `QUEUED` 반환, 별도 Worker가 처리 |
 | POST | `/api/v1/recovery/actions/{id}/reconcile` | 불확실 결과에 대한 최신 관측 기록 |
 | GET, POST | `/api/v1/recovery/maintenance` | 유지보수 목록/생성 (`service_id` query 필수) |
 | DELETE | `/api/v1/recovery/maintenance/{id}` | 유지보수 구간 비활성화 |
 | GET | `/api/v1/recovery/audit` | 복구 감사 기록 |
 
-`POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. API 반환 `SIMULATED`는 실제 제어 성공을 의미하지 않습니다.
+`POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. `/execute`는 작업 실행 대신 queue 등록을 수행합니다. TEST+MOCK Worker가 반환하는 `SIMULATED`는 실제 제어 또는 복구 성공을 의미하지 않습니다.

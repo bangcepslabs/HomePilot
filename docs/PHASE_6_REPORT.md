@@ -78,3 +78,57 @@ CPU/RSS는 Windows Python soak 프로세스 전체 값이며 HomePilot 컨테이
 ## Git 상태
 
 검증 기준 구현 커밋은 `efb08ce` (`Phase 6 복구 관리 기능과 검증 추가`)입니다. 이 보고서의 최종 보완 변경도 `feature/phase-6-recovery`에 로컬 커밋합니다. 원격 push는 하지 않았고 branch upstream은 설정하지 않았습니다. Phase 7은 시작하지 않습니다.
+
+## 보완 작업 결과
+
+### Worker와 상태 전이
+
+- 승인된 요청의 `/execute` 호출은 executor를 동기 호출하지 않고 `QUEUED` 상태로 반환합니다.
+- TEST 환경과 `MOCK` executor 설정이 모두 맞을 때만 앱 lifespan이 recovery worker를 시작합니다. 기본/운영 설정은 그대로 비활성입니다.
+- Worker는 SQLite 조건부 상태 변경으로 queue 항목을 한 번 claim하고, 승인 사용 여부·만료·fingerprint·대상·정책 버전·서비스 활성 및 최신 건강 상태를 실행 직전에 재확인합니다.
+- claim 및 attempt 기록을 먼저 commit한 다음 Mock executor를 호출합니다. Mock 실행은 외부 서비스를 변경하지 않으며 `SIMULATED` 결과를 내부 알림과 감사 로그에 기록합니다.
+- Worker 프로세스 재시작 시 `RUNNING`만 `UNKNOWN_OUTCOME`으로 바뀝니다. `VERIFYING`은 후속 검증을 재개할 실제 구현이 없으므로 상태를 보존하지만, 이 상태에서 새 관측을 소비하거나 성공을 확정하지는 않습니다.
+- 예외 발생 후 outcome이 불확실하면 `UNKNOWN_OUTCOME`으로 남기고 자동 재실행하지 않습니다. Mock은 no-op이라 실제 실행 timeout, 연결 실패, 권한 거부와 fixture 기반 장애/복구를 검증하지 않았습니다.
+
+### 범위별 상태
+
+| 항목 | 결과 |
+| --- | --- |
+| API와 executor 분리, TEST 전용 queue worker | 구현 및 기존 API 테스트에서 queue → worker → SIMULATED 확인 |
+| 원자적 queue claim | 단일 SQLite 조건부 UPDATE 구현. 다중 프로세스 경쟁 실측은 미완료 |
+| 승인 일회성 소비 | worker claim transaction에서 소비. 중복 요청 API 회귀 테스트 통과 |
+| 재시작 안전성 | RUNNING을 UNKNOWN_OUTCOME으로 변경하고 자동 재시도하지 않음. VERIFYING 보존 테스트 추가 |
+| 자동 복구 평가 loop 및 자동 작업 생성 | 미구현 |
+| circuit breaker 자동 개방 및 제한 영속화 | 미구현. 기존 수동 circuit_open 차단만 유지 |
+| post-action 신규 Health 관측으로 성공 확인 | 미구현 |
+| 실제 fixture executor와 실제 브라우저 복구 E2E | 미구현 |
+| 실패/timeout/lease 만료/다중 worker 경합 테스트 | 미완료 |
+| Phase 5 SQLite 데이터 보존 migration 검증 | 이번 변경은 schema 변경 없음. 격리 Phase 5 DB 복제본 전체 보존 시험은 미실행 |
+| 신규 Worker 15분 안정성 측정 | 미실행. 기존 Dry Run 900.01초 증거는 worker 검증으로 간주하지 않음 |
+
+핵심 복구 확정 경로가 미구현 상태이므로 Phase 6 완료로 표시하지 않습니다. Phase 7 진입은 불가합니다. 운영 executor, automatic recovery와 Docker 권한 경계는 계속 비활성/보류 상태입니다.
+
+### 실행한 추가 검증
+
+- `tests/test_recovery_api.py` 대상 8개 통과
+- `ruff check` 변경 Python 파일 통과
+- 새 재시작 테스트는 구현 전 실패를 확인했습니다. 원인은 기존 시작 정리 함수가 VERIFYING까지 UNKNOWN_OUTCOME으로 변경하던 동작이었습니다.
+- 전체 pytest 79개, Ruff, compileall, runtime/dev pip-audit, 프론트엔드 typecheck·ESLint·Vitest 9개·production build·npm audit 및 Compose 전체 profile config 검증을 이 보완 변경 기준으로 실행했고 모두 통과했습니다.
+- Gitleaks, Trivy, Syft 실행 파일은 로컬에서 확인되지 않아 현재 commit 기준으로 미실행입니다. Docker image build 및 GitHub Actions도 아직 미실행입니다. 이 항목들은 push 후 원격 CI 결과가 확인되기 전까지 미검증입니다.
+- 기존 브라우저 smoke/900초 Dry Run 결과만 재사용했습니다. 요청된 복구 화면별 실제 API 스크린샷은 새로 확보하지 않았습니다.
+
+### 임시 파일 읽기 전용 확인
+
+삭제는 시도하지 않았습니다. 이전 자동 승인 검토가 삭제 작업을 차단한 상태를 유지합니다.
+
+- `C:\Users\Public\Documents\ESTsoft\CreatorTemp\homepilot-phase6-live-uzjxvkfd\phase6.db` — SQLite DB, 4,096 bytes
+- `C:\Users\Public\Documents\ESTsoft\CreatorTemp\homepilot-phase6-soak-4z7pvgbt\phase6-soak.db` — SQLite DB, 348,160 bytes
+- `C:\Users\Public\Documents\ESTsoft\CreatorTemp\homepilot-phase6-soak-q48ipszr\phase6-soak.db` — SQLite DB, 348,160 bytes
+- 위 각 directory에서 WAL/SHM sidecar는 read-only 검사 시 발견되지 않았습니다.
+- `G:\Bang\HomePilot\frontend\test-results-phase6-live\.last-run.json` — Playwright 상태 JSON, 45 bytes. 현재 읽을 수 있는 실패 스크린샷/trace는 발견되지 않았습니다.
+
+사용자 직접 정리가 필요하면 각 파일을 열어 실행 중인 HomePilot/pytest 프로세스가 없고 보존할 DB 증거가 없음을 먼저 확인한 뒤, 위에 열거된 개별 파일만 파일 탐색기에서 제거할 수 있습니다. 폴더 재귀 삭제는 권하지 않습니다. 파일 내용, 인증 hash 및 비밀번호는 출력하거나 보고서에 기록하지 않았습니다.
+
+### Git 및 원격 상태
+
+원격에 `feature/phase-6-recovery` 브랜치가 아직 없어 이번 승인을 통해 새 브랜치로 push할 예정입니다. 작업은 이 feature 브랜치만 대상으로 하며, main, 이전 Phase 브랜치 및 운영 환경은 변경하지 않았습니다. 원격 CI 결과와 최종 SHA는 push 후 확인해 이 보고서 및 완료 메시지에 구분해 기록합니다.

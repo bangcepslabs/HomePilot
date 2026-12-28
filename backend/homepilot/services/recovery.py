@@ -347,7 +347,7 @@ def mark_interrupted_actions_unknown(session_factory) -> int:
     changed = 0
     with session_factory.begin() as session:
         rows = session.scalars(
-            select(ActionRequest).where(ActionRequest.status.in_(("RUNNING", "VERIFYING")))
+            select(ActionRequest).where(ActionRequest.status == "RUNNING")
         )
         for row in rows:
             row.status = "UNKNOWN_OUTCOME"
