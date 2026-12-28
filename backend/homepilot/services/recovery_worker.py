@@ -9,7 +9,7 @@ from hashlib import sha256
 from threading import Event, Thread
 from uuid import uuid4
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from homepilot.core.config import RecoveryExecutorMode, RuntimeEnvironment, Settings
 from homepilot.db.models import (
@@ -17,8 +17,11 @@ from homepilot.db.models import (
     ActionAttempt,
     ActionRequest,
     Notification,
+    NotificationChannel,
+    NotificationDelivery,
     RecoveryPolicy,
     Service,
+    ServiceObservation,
     utc_now,
 )
 from homepilot.services.recovery import (
@@ -288,9 +291,25 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
                 status=executor_status,
                 worker_id=None,
                 lease_expires_at=None,
-                completed_at=now if executor_status in {"SIMULATED", "FAILED", "DENIED"} else None,
+                completed_at=now,
+                execution_result=_execution_result(executor_status),
                 result_code=result_code,
                 result_summary=_result_summary(executor_status),
+                verification_state="VERIFYING"
+                if executor_status == "VERIFYING"
+                else None,
+                verification_started_at=now if executor_status == "VERIFYING" else None,
+                verification_deadline_at=(
+                    now + timedelta(seconds=policy.verification_timeout_seconds)
+                    if executor_status == "VERIFYING"
+                    else None
+                ),
+                verification_last_observation_id=None,
+                verification_last_observed_at=None,
+                verification_consecutive_successes=0,
+                verification_reason="awaiting_post_action_observation"
+                if executor_status == "VERIFYING"
+                else None,
             )
         ).rowcount
         if changed != 1:
@@ -306,6 +325,7 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
             attempt.status = executor_status
             attempt.completed_at = now
             attempt.result_code = result_code
+            attempt.verification_state = "VERIFYING" if executor_status == "VERIFYING" else None
         write_audit(
             session,
             actor_admin_id=row.approver_admin_id,
@@ -314,26 +334,361 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
             action_request=row,
             reason_code=result_code,
         )
-        session.add(
-            Notification(
-                incident_id=row.incident_id,
-                notification_type="RECOVERY_ADMIN_REQUIRED"
-                if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
-                else "RECOVERY_SIMULATED"
-                if executor_status == "SIMULATED"
-                else "RECOVERY_VERIFYING",
-                severity="WARNING"
-                if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
-                else "INFO",
-                title="복구 작업 확인 필요"
-                if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
-                else "복구 Mock 작업 완료"
-                if executor_status == "SIMULATED"
-                else "fixture 작업 실행 완료",
-                message=row.result_summary,
+        if executor_status == "VERIFYING":
+            write_audit(
+                session,
+                actor_admin_id=row.approver_admin_id,
+                action_type="RECOVERY_VERIFICATION_STARTED",
+                outcome="VERIFYING",
+                action_request=row,
+                reason_code="awaiting_post_action_observation",
+            )
+        if executor_status == "VERIFYING":
+            _queue_verification_notification(session, row, "VERIFYING", row.result_summary)
+        else:
+            session.add(
+                Notification(
+                    incident_id=row.incident_id,
+                    notification_type="RECOVERY_ADMIN_REQUIRED"
+                    if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
+                    else "RECOVERY_SIMULATED",
+                    severity="WARNING"
+                    if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
+                    else "INFO",
+                    title="복구 작업 확인 필요"
+                    if executor_status in {"FAILED", "DENIED", "UNKNOWN_OUTCOME"}
+                    else "복구 Mock 작업 완료",
+                    message=row.result_summary,
+                )
+            )
+    return True
+
+
+def evaluate_recovery_verifications(
+    session_factory, *, now=None, limit: int = 100
+) -> int:
+    """Consume fresh stored service observations without probing or executing actions."""
+    now = now or utc_now()
+    with session_factory() as session:
+        action_ids = list(
+            session.scalars(
+                select(ActionRequest.id)
+                .where(ActionRequest.status == "VERIFYING")
+                .order_by(ActionRequest.verification_deadline_at, ActionRequest.id)
+                .limit(limit)
             )
         )
+    processed = 0
+    for action_id in action_ids:
+        if _evaluate_one_verification(session_factory, action_id, now):
+            processed += 1
+    return processed
+
+
+def _evaluate_one_verification(session_factory, action_id: str, now) -> bool:
+    with session_factory.begin() as session:
+        action = session.get(ActionRequest, action_id)
+        if action is None or action.status != "VERIFYING":
+            return False
+        service = session.get(Service, action.service_id)
+        if service is None or not target_snapshot_matches(service, action.target_snapshot):
+            return _finish_verification(
+                session,
+                action,
+                old_observation_id=action.verification_last_observation_id,
+                old_success_count=action.verification_consecutive_successes,
+                now=now,
+                status="BLOCKED",
+                state="BLOCKED",
+                reason="verification_target_changed",
+                summary="복구 검증 중 대상 설정이 달라져 결과를 확정하지 않았습니다.",
+            )
+        if not service.enabled:
+            return _finish_verification(
+                session,
+                action,
+                old_observation_id=action.verification_last_observation_id,
+                old_success_count=action.verification_consecutive_successes,
+                now=now,
+                status="BLOCKED",
+                state="BLOCKED",
+                reason="service_disabled_during_verification",
+                summary="검증 도중 서비스가 비활성화되어 결과 확인이 중단됐습니다.",
+            )
+        if (
+            action.completed_at is None
+            or action.verification_deadline_at is None
+            or action.verification_started_at is None
+        ):
+            return _finish_verification(
+                session,
+                action,
+                old_observation_id=action.verification_last_observation_id,
+                old_success_count=action.verification_consecutive_successes,
+                now=now,
+                status="UNKNOWN_OUTCOME",
+                state="UNKNOWN_OUTCOME",
+                reason="verification_schedule_missing",
+                summary="복구 검증 시간 정보가 없어 결과를 확정할 수 없습니다.",
+            )
+
+        cursor_at = action.verification_last_observed_at
+        observation_query = select(ServiceObservation).where(
+            ServiceObservation.service_id == action.service_id,
+            ServiceObservation.collection_started_at.is_not(None),
+            ServiceObservation.collection_started_at > action.completed_at,
+            ServiceObservation.collection_started_at <= action.verification_deadline_at,
+            ServiceObservation.observed_at > action.completed_at,
+            ServiceObservation.observed_at <= action.verification_deadline_at,
+        )
+        if cursor_at is not None:
+            observation_query = observation_query.where(
+                or_(
+                    ServiceObservation.observed_at > cursor_at,
+                    and_(
+                        ServiceObservation.observed_at == cursor_at,
+                        ServiceObservation.id > action.verification_last_observation_id,
+                    ),
+                )
+            )
+        observation = session.scalar(
+            observation_query.order_by(
+                ServiceObservation.observed_at, ServiceObservation.id
+            ).limit(1)
+        )
+        if observation is not None:
+            return _evaluate_observation(session, action, service, observation, now)
+        if now < action.verification_deadline_at:
+            return False
+        last_observation = session.get(
+            ServiceObservation, action.verification_last_observation_id
+        )
+        fresh_limit = max(60, service.check_interval_seconds * 3)
+        confirmed_failure = _observation_confirms_failure(
+            action, last_observation, now, fresh_limit
+        )
+        return _finish_verification(
+            session,
+            action,
+            old_observation_id=action.verification_last_observation_id,
+            old_success_count=action.verification_consecutive_successes,
+            now=now,
+            status="FAILED" if confirmed_failure else "UNKNOWN_OUTCOME",
+            state="FAILED" if confirmed_failure else "UNKNOWN_OUTCOME",
+            reason="health_not_recovered_by_deadline"
+            if confirmed_failure
+            else "fresh_verification_evidence_insufficient",
+            summary="검증 기한까지 장애 관측이 지속됐습니다."
+            if confirmed_failure
+            else "검증 기한까지 충분한 최신 관측이 없어 결과를 확정하지 않았습니다.",
+        )
+
+
+def _evaluate_observation(session, action, service, observation, now) -> bool:
+    old_id = action.verification_last_observation_id
+    old_count = action.verification_consecutive_successes
+    age_seconds = (now - observation.observed_at).total_seconds()
+    fresh_limit = max(60, service.check_interval_seconds * 3)
+    reason = "fresh_observation_not_healthy"
+    next_count = 0
+    successful = False
+    valid = (
+        observation.target_snapshot == action.target_snapshot
+        and observation.quality == "OBSERVED"
+        and observation.source not in {"MOCK", "UNAVAILABLE", "NONE"}
+        and observation.health_state
+        not in {"STALE", "UNKNOWN", "NOT_CONFIGURED", "UNAVAILABLE"}
+        and age_seconds <= fresh_limit
+    )
+    if not valid:
+        reason = (
+            "observation_target_mismatch"
+            if observation.target_snapshot != action.target_snapshot
+            else "observation_stale_or_unavailable"
+        )
+    elif action.action_type == "HEALTH_CHECK":
+        return _finish_verification(
+            session,
+            action,
+            old_observation_id=old_id,
+            old_success_count=old_count,
+            now=now,
+            status="SUCCEEDED",
+            state=observation.health_state,
+            reason="health_observation_completed",
+            summary=f"새 Health 관측을 완료했습니다. 서비스 상태: {observation.health_state}.",
+            observation=observation,
+        )
+    elif action.action_type == "STOP":
+        successful = observation.execution_state == "STOPPED"
+        reason = "execution_stopped_confirmed" if successful else "execution_not_stopped"
+    elif action.action_type == "START":
+        execution_supported = service.adapter_type == "DOCKER"
+        successful = (
+            (
+                not execution_supported
+                or observation.execution_state in {"RUNNING", "STARTED"}
+            )
+            and observation.health_state == "HEALTHY"
+        )
+        reason = "running_and_healthy_confirmed" if successful else "start_state_not_confirmed"
+    elif action.action_type == "RESTART":
+        execution_supported = service.adapter_type == "DOCKER"
+        execution_ok = observation.execution_state in {"RUNNING", "STARTED"}
+        successful = observation.health_state == "HEALTHY" and (
+            not execution_supported or execution_ok
+        )
+        reason = "healthy_after_restart" if successful else "health_not_recovered"
+    else:
+        reason = "action_verification_not_supported"
+
+    if successful:
+        next_count = old_count + 1
+    required_count = (
+        service.recovery_threshold if action.action_type in {"START", "RESTART"} else 1
+    )
+    if successful and next_count >= required_count:
+        return _finish_verification(
+            session,
+            action,
+            old_observation_id=old_id,
+            old_success_count=old_count,
+            now=now,
+            status="SUCCEEDED",
+            state="SUCCEEDED",
+            reason=reason
+            if action.action_type in {"STOP", "HEALTH_CHECK"}
+            else "consecutive_healthy_observations_confirmed",
+            summary=(
+                f"신규 정상 관측 {next_count}회를 확인했습니다. "
+                "실행 결과와 별도로 복구가 확인됐습니다."
+            ),
+            observation=observation,
+            next_count=next_count,
+        )
+    changed = session.execute(
+        update(ActionRequest)
+        .where(
+            ActionRequest.id == action.id,
+            ActionRequest.status == "VERIFYING",
+            ActionRequest.verification_last_observation_id == old_id,
+            ActionRequest.verification_consecutive_successes == old_count,
+        )
+        .values(
+            verification_last_observation_id=observation.id,
+            verification_last_observed_at=observation.observed_at,
+            verification_consecutive_successes=next_count,
+            verification_reason=reason,
+        )
+    ).rowcount
+    return changed == 1
+
+
+def _observation_confirms_failure(action, observation, now, fresh_limit: int) -> bool:
+    if (
+        observation is None
+        or observation.target_snapshot != action.target_snapshot
+        or observation.quality != "OBSERVED"
+        or observation.health_state in {"STALE", "UNKNOWN", "NOT_CONFIGURED", "UNAVAILABLE"}
+        or (now - observation.observed_at).total_seconds() > fresh_limit
+    ):
+        return False
+    if action.action_type == "STOP":
+        return observation.execution_state not in {"UNKNOWN", "STOPPED"}
+    if action.action_type == "START":
+        return observation.execution_state not in {"RUNNING", "STARTED"} or (
+            observation.health_state in {"UNHEALTHY", "OFFLINE", "DEGRADED"}
+        )
+    return observation.health_state in {"UNHEALTHY", "OFFLINE", "DEGRADED"}
+
+
+def _finish_verification(
+    session,
+    action,
+    *,
+    old_observation_id,
+    old_success_count,
+    now,
+    status,
+    state,
+    reason,
+    summary,
+    observation=None,
+    next_count=None,
+) -> bool:
+    values = {
+        "status": status,
+        "verification_state": state,
+        "verification_completed_at": now,
+        "verification_reason": reason,
+        "result_summary": summary,
+        "verification_last_observation_id": observation.id
+        if observation is not None
+        else old_observation_id,
+        "verification_last_observed_at": observation.observed_at
+        if observation is not None
+        else action.verification_last_observed_at,
+        "verification_consecutive_successes": (
+            old_success_count if next_count is None else next_count
+        ),
+    }
+    changed = session.execute(
+        update(ActionRequest)
+        .where(
+            ActionRequest.id == action.id,
+            ActionRequest.status == "VERIFYING",
+            ActionRequest.verification_last_observation_id == old_observation_id,
+            ActionRequest.verification_consecutive_successes == old_success_count,
+        )
+        .values(**values)
+    ).rowcount
+    if changed != 1:
+        return False
+    action = session.get(ActionRequest, action.id)
+    attempt = session.scalar(
+        select(ActionAttempt).where(ActionAttempt.action_request_id == action.id)
+    )
+    if attempt is not None:
+        attempt.verification_state = state
+    write_audit(
+        session,
+        action_type=f"RECOVERY_VERIFICATION_{status}",
+        outcome=status,
+        action_request=action,
+        reason_code=reason,
+    )
+    _queue_verification_notification(session, action, status, summary)
     return True
+
+
+def _queue_verification_notification(session, action, status: str, summary: str) -> None:
+    notification = Notification(
+        incident_id=action.incident_id,
+        notification_type="RECOVERY_VERIFYING"
+        if status == "VERIFYING"
+        else f"RECOVERY_VERIFICATION_{status}",
+        severity="WARNING" if status in {"FAILED", "UNKNOWN_OUTCOME", "BLOCKED"} else "INFO",
+        title="복구 검증 완료"
+        if status == "SUCCEEDED"
+        else "복구 검증 실패"
+        if status == "FAILED"
+        else "복구 상태 검증 중"
+        if status == "VERIFYING"
+        else "복구 결과 확인 필요",
+        message=summary,
+    )
+    session.add(notification)
+    session.flush()
+    channels = list(
+        session.scalars(
+            select(NotificationChannel).where(
+                NotificationChannel.enabled.is_(True),
+                NotificationChannel.channel_type == "IN_APP",
+            )
+        )
+    )
+    for channel in channels:
+        session.add(NotificationDelivery(notification_id=notification.id, channel_id=channel.id))
 
 
 def _execution_block_reason(session, row, approval, service, policy, settings, now) -> str | None:
@@ -400,12 +755,25 @@ def _result_summary(status: str) -> str:
     }.get(status, "복구 작업 처리가 완료됐습니다.")
 
 
+def _execution_result(status: str) -> str:
+    return {
+        "VERIFYING": "SUCCESS",
+        "SIMULATED": "SIMULATED",
+        "FAILED": "FAILED",
+        "DENIED": "DENIED",
+        "UNKNOWN_OUTCOME": "UNKNOWN_OUTCOME",
+    }.get(status, status)
+
+
 async def recovery_worker_loop(app) -> None:
     while True:
         try:
             await asyncio.to_thread(expire_worker_leases, app.state.session_factory)
             did_work = await asyncio.to_thread(
                 process_next_action, app.state.session_factory, app.state.settings
+            )
+            verified = await asyncio.to_thread(
+                evaluate_recovery_verifications, app.state.session_factory
             )
         except asyncio.CancelledError:
             raise
@@ -415,5 +783,6 @@ async def recovery_worker_loop(app) -> None:
                 extra={"error_type": type(exc).__name__},
             )
             did_work = False
-        if not did_work:
+            verified = 0
+        if not did_work and not verified:
             await asyncio.sleep(0.25)

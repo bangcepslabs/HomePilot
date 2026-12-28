@@ -198,3 +198,5 @@ ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원�
 | GET | `/api/v1/recovery/audit` | 복구 감사 기록 |
 
 `POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. `/execute`는 `QUEUED`로 등록하고 테스트 전용 Worker가 처리합니다. 작업 상태는 `QUEUED`, `RUNNING`, `VERIFYING`, `SIMULATED`, `FAILED`, `DENIED`, `BLOCKED`, `UNKNOWN_OUTCOME` 등으로 서비스 Health와 별도로 관리합니다. `VERIFYING`은 실제 복구 성공을 뜻하지 않습니다. TEST+MOCK의 `SIMULATED`도 실제 제어 또는 복구 성공을 뜻하지 않습니다. TEST+LOOPBACK_FIXTURE는 고정 loopback test fixture만 호출하며 운영에서 사용할 수 없습니다.
+
+Action 상세 응답은 `execution_result`와 `verification_state`를 따로 반환합니다. `completed_at`은 executor 종료 시각이며 `verification_started_at`, `verification_deadline_at`, `verification_completed_at`, `verification_last_observation_id`, `verification_last_observed_at`, `verification_consecutive_successes`, `verification_reason`은 새 Health 관측 기반 확인 과정입니다. START/RESTART의 terminal `SUCCEEDED`는 신규 관측으로 회복 threshold를 충족했다는 뜻입니다. STOP의 성공은 STOPPED 관측을 의미하고 incident 해소를 의미하지 않습니다. HEALTH_CHECK의 검증 상태는 관측된 Health 결과를 담을 수 있으므로 작업 성공과 서비스 HEALTHY를 구분해야 합니다. 결과 알림은 in-app 알림만 생성하며 운영 외부 채널을 발송하지 않습니다.

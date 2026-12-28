@@ -1,0 +1,51 @@
+{
+  "scenario": "isolated_real_fastapi_health_collector_recovery",
+  "action_id": "1ecc4b15-26fa-4135-b47f-3acd9adf373c",
+  "incident_id": "b98cb93f-0d38-4627-ae67-7d40fe9ff7d9",
+  "executor_calls": 1,
+  "action_status": "SUCCEEDED",
+  "execution_result": "SUCCESS",
+  "verification_state": "SUCCEEDED",
+  "verification_started_at": "2026-12-28T02:49:19.329987Z",
+  "verification_deadline_at": "2026-12-28T02:49:49.329987Z",
+  "verification_completed_at": "2026-12-28T02:49:22.200135Z",
+  "verification_consecutive_successes": 2,
+  "observations": [
+    {
+      "id": "94e8ef9f-dc80-4356-9ea8-27f9f162c591",
+      "collection_started_at": "2026-12-28T02:49:20.057945+00:00",
+      "observed_at": "2026-12-28T02:49:20.058950+00:00",
+      "health_state": "UNHEALTHY",
+      "source": "HTTP",
+      "quality": "OBSERVED"
+    },
+    {
+      "id": "70b01c0a-bbf8-4d09-8487-46b4fa3e64da",
+      "collection_started_at": "2026-12-28T02:49:21.060385+00:00",
+      "observed_at": "2026-12-28T02:49:21.062923+00:00",
+      "health_state": "HEALTHY",
+      "source": "HTTP",
+      "quality": "OBSERVED"
+    },
+    {
+      "id": "1caad616-4645-43c8-b5f2-6066fc017e69",
+      "collection_started_at": "2026-12-28T02:49:22.092481+00:00",
+      "observed_at": "2026-12-28T02:49:22.093479+00:00",
+      "health_state": "HEALTHY",
+      "source": "HTTP",
+      "quality": "OBSERVED"
+    },
+    {
+      "id": "4ac4574b-8910-4e78-a575-84dc2f8c1d2b",
+      "collection_started_at": "2026-12-28T02:49:24.101365+00:00",
+      "observed_at": "2026-12-28T02:49:24.103865+00:00",
+      "health_state": "HEALTHY",
+      "source": "HTTP",
+      "quality": "OBSERVED"
+    }
+  ],
+  "incident_status": "RESOLVED",
+  "terminal_audit_count": 1,
+  "terminal_notification_count": 1,
+  "duplicate_re_evaluation_count": 0
+}

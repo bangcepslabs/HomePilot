@@ -14,6 +14,7 @@ from homepilot.db.models import (
 )
 from homepilot.services.adapters import AdapterObservation, MockAdapter
 from homepilot.services.healthcheck import check_http
+from homepilot.services.recovery import service_target_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,14 @@ def _event_type(previous: str, current: str, failed: bool) -> str | None:
     return "HEALTH_CHANGED"
 
 
-def persist_observation(session_factory, service_id: str, result: AdapterObservation) -> None:
+def persist_observation(
+    session_factory,
+    service_id: str,
+    result: AdapterObservation,
+    *,
+    collection_started_at=None,
+    target_snapshot: str | None = None,
+) -> None:
     now = utc_now()
     with session_factory.begin() as session:
         service = session.get(Service, service_id)
@@ -104,6 +112,8 @@ def persist_observation(session_factory, service_id: str, result: AdapterObserva
         observation = ServiceObservation(
             service_id=service.id,
             observed_at=now,
+            collection_started_at=collection_started_at,
+            target_snapshot=target_snapshot or service_target_snapshot(service),
             execution_state=result.execution_state,
             health_state=health,
             task_state=result.task_state,
@@ -215,10 +225,17 @@ async def service_monitor_loop(app) -> None:
 
             async def run_one(service):
                 async with semaphore:
+                    collection_started_at = utc_now()
+                    target_snapshot = service_target_snapshot(service)
                     try:
                         result = await observe_service(service, settings)
                         await asyncio.to_thread(
-                            persist_observation, app.state.session_factory, service.id, result
+                            persist_observation,
+                            app.state.session_factory,
+                            service.id,
+                            result,
+                            collection_started_at=collection_started_at,
+                            target_snapshot=target_snapshot,
                         )
                     except asyncio.CancelledError:
                         raise
@@ -233,7 +250,12 @@ async def service_monitor_loop(app) -> None:
                             success=False,
                         )
                         await asyncio.to_thread(
-                            persist_observation, app.state.session_factory, service.id, result
+                            persist_observation,
+                            app.state.session_factory,
+                            service.id,
+                            result,
+                            collection_started_at=collection_started_at,
+                            target_snapshot=target_snapshot,
                         )
 
             if due:

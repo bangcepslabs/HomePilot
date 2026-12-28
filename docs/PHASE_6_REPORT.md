@@ -184,3 +184,44 @@ Phase 6-B worker 구현과 지정된 격리 테스트는 완료했습니다. 두
 Phase 6-C의 새 Health 관측 기반 복구 확정, incident 종료 및 복구 알림, Phase 6-D 자동 평가/cooldown/circuit breaker, Phase 6-E browser E2E·15분 worker soak·CI/보안 검증은 미완료이며 시작하지 않았습니다. 운영 Docker/host executor, 운영 배포 및 기존 서비스 변경도 없습니다. 기존 900.01초 Dry Run soak은 재사용 증거이며 worker soak으로 계산하지 않습니다.
 
 이번 작업은 `feature/phase-6-recovery`에 로컬 커밋합니다. 원격 push는 하지 않습니다.
+
+## Phase 6-C 실행 후 Health 관측 검증 (2026-12-28)
+
+### 구현 범위
+
+- 기존 Health collector가 각 probe 시작 직전의 UTC `collection_started_at`과 service target fingerprint를 `ServiceObservation`에 기록합니다. 실행 완료 뒤 DB에 늦게 저장된 사전 probe는 복구 근거가 되지 않습니다.
+- `ActionRequest`는 executor `execution_result`와 Health verification 결과를 분리하고, 완료/검증 시작/deadline/완료 시각, 마지막 관측 ID·시각, 연속 성공 수 및 사유를 보존합니다. migration head는 `6d812f3a4b90`입니다. 결과 알림 타입 컬럼도 PostgreSQL 길이 제한에 맞춰 48자로 확장했습니다.
+- 검증기는 기존 저장 observation만 비동기로 읽습니다. 동일 관측 중복 평가 방지, fingerprint·source·quality·freshness 확인, 설정 변경 차단, 연속 성공 threshold, deadline의 FAILED/UNKNOWN_OUTCOME 구분을 적용합니다. executor를 다시 호출하거나 Health probe를 중복 생성하지 않습니다.
+- START/RESTART는 새 HEALTHY 관측을 정책 횟수만큼 요구합니다. Docker adapter가 execution state를 제공하면 RUNNING/STARTED도 요구하며 HTTP adapter처럼 실행 상태가 관측되지 않는 adapter에는 임의 상태를 채우지 않습니다. STOP은 명시적 STOPPED observation으로 작업만 완료하고 incident를 해소하지 않습니다. HEALTH_CHECK는 관측 완료와 실제 health 결과를 분리합니다.
+- incident를 검증 worker에서 직접 바꾸지 않습니다. 기존 Phase 5 규칙 엔진이 별도 신규 정상 observation으로 복구 threshold를 만족할 때만 해결합니다. terminal 감사 이벤트 및 in-app 알림은 한 번 기록하며 Telegram/ntfy를 전송하지 않습니다. CharacterState와 Recovery 화면은 executor 결과 및 검증 결과를 별도로 표시합니다.
+
+### 격리 실측 E2E
+
+`tests/test_recovery_verification.py::test_real_fastapi_worker_health_collector_and_incident_recovery`에서 실제 FastAPI, SQLite, HTTP Health collector, test-only loopback fixture 및 Phase 5 rule engine을 사용했습니다. API 응답을 fixture로 가로채거나 Incident/Observation을 직접 삽입하지 않았습니다. fixture 서비스의 시작 장애 관측으로 incident를 열고, 관리자 acknowledgement 후 승인된 fixture recovery action을 실행했으며, 이후 새 Health 관측으로 복구를 평가했습니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| Executor 호출 | 1회 |
+| Action execution result / verification | `SUCCESS` / `SUCCEEDED` |
+| 연속 신규 HEALTHY observation | 2회로 threshold 충족 |
+| terminal verification audit / notification | 각 1건 |
+| 중복 재평가 결과 | 추가 처리 0건 |
+| Incident 흐름 | OPEN → ACKNOWLEDGED → RESOLVED |
+| 실제 Docker/운영 서비스/외부 알림 | 사용 안 함 |
+
+정제된 비밀정보 없는 JSON 증거: [phase6c-live-recovery.json](../artifacts/verification/phase6/verification/phase6c-live-recovery.json). 서로 다른 신규 관측, 사전 probe 시작 제외, UNKNOWN/STALE/MOCK 제외, 다른 service/fingerprint 제외, timeout에서 장애 지속과 관측 부족 분리, STOP, HEALTH_CHECK, 경쟁 검증 worker, SQLite 재시작 복원도 unit/integration 테스트로 확인했습니다.
+
+### 검증 결과
+
+| 검사 | 결과 |
+| --- | --- |
+| Backend 전체 pytest | 111 passed |
+| Ruff | 통과 |
+| Python compileall | 통과 |
+| Frontend typecheck | 통과 |
+| ESLint | 통과 |
+| Vitest | 3 files / 9 tests 통과 |
+| Frontend production build | 통과 |
+| GitHub Actions / Docker build / 신규 soak | 실행하지 않음 (요청 범위 밖) |
+
+15분 Phase 6-B Dry Run soak의 900.01초 기존 증거는 그대로 재사용했으며 Phase 6-C worker soak으로 간주하지 않았습니다. 운영 executor, 운영 Docker 권한, 실제 외부 알림, Phase 6-D 자동 정책 평가 및 Phase 6 전체 완료는 검증/구현하지 않았습니다. 로컬 작업만 수행하며 원격 push는 하지 않습니다.

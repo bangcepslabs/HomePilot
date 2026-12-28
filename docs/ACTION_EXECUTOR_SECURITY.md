@@ -16,4 +16,4 @@ Worker ID와 lease로 소유권을 확인합니다. lease 연장은 현재 owner
 
 운영 제어를 도입하기 전 별도 설계와 승인이 필요합니다. Docker Authorization Plugin, 제한된 API proxy 또는 최소 권한 Host Agent를 daemon 수준에서 검증해야 합니다. 기본 거부, 조회/action 경로 및 메서드 allowlist, 정규화·우회 차단, 요청 인증, 민감 응답 제거, body 크기와 timeout 제한을 시험해야 합니다. Socket을 별도 컨테이너에 옮기는 것만으로 권한이 제한되지 않으며 해당 구성요소 침해 시 daemon 권한이 남을 수 있습니다.
 
-현재 단계에서는 운영 Collector 및 executor를 활성화하지 않고 실제 Docker daemon, 운영 서비스 또는 외부 알림을 호출하지 않습니다. Phase 6-C의 Health 기반 복구 확정, Phase 6-D의 자동 평가 및 Phase 6-E의 browser/장시간/CI 검증도 아직 별도 범위입니다.
+현재 단계에서는 운영 Collector 및 executor를 활성화하지 않고 실제 Docker daemon, 운영 서비스 또는 외부 알림을 호출하지 않습니다. Phase 6-C 검증기는 기존에 저장된 Health observation만 소비하며 probe나 executor를 다시 실행하지 않습니다. 수집 시작시각, target fingerprint, UTC 완료 시각/deadline, 관측 cursor를 확인하고 중복·오래된·다른 대상 관측을 제외합니다. terminal 결과와 감사/in-app 알림은 조건부 갱신 transaction에서 기록됩니다. 이 검증은 TEST loopback fixture와 격리 FastAPI/SQLite에서만 수행했고 운영 Docker 권한 경계를 입증하지 않습니다. Phase 6-D 자동 정책 평가는 시작하지 않았습니다.

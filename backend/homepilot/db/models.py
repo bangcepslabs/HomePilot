@@ -205,6 +205,8 @@ class ServiceObservation(Base):
         ForeignKey("services.id", ondelete="CASCADE"), nullable=False
     )
     observed_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    collection_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    target_snapshot: Mapped[str | None] = mapped_column(String(64))
     execution_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
     health_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
     task_state: Mapped[str] = mapped_column(String(24), nullable=False, default="UNKNOWN")
@@ -370,7 +372,7 @@ class Notification(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     incident_id: Mapped[str | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"))
-    notification_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    notification_type: Mapped[str] = mapped_column(String(48), nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     message: Mapped[str] = mapped_column(String(1000), nullable=False)
@@ -477,9 +479,19 @@ class ActionRequest(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     worker_id: Mapped[str | None] = mapped_column(String(64))
+    execution_result: Mapped[str | None] = mapped_column(String(24))
     result_code: Mapped[str | None] = mapped_column(String(64))
     result_summary: Mapped[str | None] = mapped_column(String(500))
     verification_state: Mapped[str | None] = mapped_column(String(24))
+    verification_started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    verification_deadline_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    verification_completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    verification_last_observation_id: Mapped[str | None] = mapped_column(String(36))
+    verification_last_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    verification_consecutive_successes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
+    verification_reason: Mapped[str | None] = mapped_column(String(64))
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
 
 

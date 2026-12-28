@@ -97,9 +97,17 @@ class ActionRequestResponse(BaseModel):
     approved_at: datetime | None
     started_at: datetime | None
     completed_at: datetime | None
+    execution_result: str | None
     result_code: str | None
     result_summary: str | None
     verification_state: str | None
+    verification_started_at: datetime | None
+    verification_deadline_at: datetime | None
+    verification_completed_at: datetime | None
+    verification_last_observation_id: str | None
+    verification_last_observed_at: datetime | None
+    verification_consecutive_successes: int
+    verification_reason: str | None
 
 
 class MaintenanceInput(BaseModel):

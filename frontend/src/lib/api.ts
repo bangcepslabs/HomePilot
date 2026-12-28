@@ -99,7 +99,11 @@ export type RecoveryActionRequest = {
   status: string; policy_id: string | null; policy_version: number | null; incident_id: string | null;
   request_admin_id: string; approver_admin_id: string | null; requested_at: string;
   approval_expires_at: string | null; approved_at: string | null; started_at: string | null;
-  completed_at: string | null; result_code: string | null; result_summary: string | null; verification_state: string | null;
+  completed_at: string | null; execution_result: string | null; result_code: string | null; result_summary: string | null;
+  verification_state: string | null; verification_started_at: string | null; verification_deadline_at: string | null;
+  verification_completed_at: string | null; verification_last_observation_id: string | null;
+  verification_last_observed_at: string | null; verification_consecutive_successes: number;
+  verification_reason: string | null;
 };
 
 export class ApiError extends Error {

@@ -5,7 +5,7 @@ from urllib.request import Request as URLRequest
 from urllib.request import urlopen
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -524,18 +524,31 @@ def character_states(session: Session = Depends(get_session)) -> list[CharacterS
             select(ActionRequest)
             .where(
                 ActionRequest.service_id == service.id,
-                ActionRequest.status.in_(
-                    (
-                        "AWAITING_APPROVAL",
-                        "APPROVED",
-                        "QUEUED",
-                        "RUNNING",
-                        "VERIFYING",
-                        "UNKNOWN_OUTCOME",
-                    )
+                or_(
+                    ActionRequest.status.in_(
+                        (
+                            "AWAITING_APPROVAL",
+                            "APPROVED",
+                            "QUEUED",
+                            "RUNNING",
+                            "VERIFYING",
+                            "UNKNOWN_OUTCOME",
+                        )
+                    ),
+                    and_(
+                        ActionRequest.verification_completed_at.is_not(None),
+                        ActionRequest.verification_completed_at
+                        >= utc_now() - timedelta(minutes=15),
+                    ),
                 ),
             )
-            .order_by(ActionRequest.requested_at.desc())
+            .order_by(
+                func.coalesce(
+                    ActionRequest.verification_completed_at,
+                    ActionRequest.started_at,
+                    ActionRequest.requested_at,
+                ).desc()
+            )
             .limit(1)
         )
         if not service.enabled or health == "OFFLINE":
