@@ -214,7 +214,10 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
             service_monitor_loop(app), name="service-monitor"
         )
         app.state.alert_task = asyncio.create_task(alert_loop(app), name="alert-engine")
-        if settings.environment.value == "test" and settings.recovery_executor_mode.value == "MOCK":
+        if settings.environment.value == "test" and settings.recovery_executor_mode.value in {
+            "MOCK",
+            "LOOPBACK_FIXTURE",
+        }:
             app.state.recovery_worker_task = asyncio.create_task(
                 recovery_worker_loop(app), name="recovery-worker"
             )

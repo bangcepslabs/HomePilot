@@ -34,7 +34,10 @@ from homepilot.db.models import (
 )
 from homepilot.services.recovery import (
     assess_service_action,
+    claim_action_approval,
     service_health_state,
+    service_target_snapshot,
+    target_snapshot_matches,
     write_audit,
 )
 
@@ -64,7 +67,7 @@ def _service_or_404(session: Session, service_id: str) -> Service:
 
 
 def _executor_available(request: Request) -> bool:
-    return request.app.state.settings.recovery_executor_mode is RecoveryExecutorMode.MOCK
+    return request.app.state.settings.recovery_executor_mode is not RecoveryExecutorMode.DISABLED
 
 
 def _decision(
@@ -100,7 +103,7 @@ def _decision_response(service, policy, decision, health, action, mode):
         requires_approval=decision.requires_approval,
         execution_available=decision.execution_available,
         service_health=health,
-        target_snapshot=service.id,
+        target_snapshot=service_target_snapshot(service),
         policy_version=policy.version if policy else None,
         reasons=list(decision.reasons),
         expected_impact=(
@@ -206,7 +209,7 @@ def dry_run(
     )
     row = ActionRequest(
         service_id=service.id,
-        target_snapshot=service.id,
+        target_snapshot=service_target_snapshot(service),
         action_type=payload.action.value,
         execution_mode="DRY_RUN",
         status="SIMULATED",
@@ -275,7 +278,7 @@ def create_action(
     status_value = "AWAITING_APPROVAL" if decision.allowed else "BLOCKED"
     row = ActionRequest(
         service_id=service.id,
-        target_snapshot=service.id,
+        target_snapshot=service_target_snapshot(service),
         action_type=payload.action.value,
         execution_mode=payload.mode.value,
         status=status_value,
@@ -401,7 +404,11 @@ def approve_action(
         raise HTTPException(status_code=409, detail="Approval request expired")
     service = _service_or_404(session, row.service_id)
     policy = session.get(RecoveryPolicy, row.policy_id) if row.policy_id else None
-    if service.id != row.target_snapshot or policy is None or policy.version != row.policy_version:
+    if (
+        not target_snapshot_matches(service, row.target_snapshot)
+        or policy is None
+        or policy.version != row.policy_version
+    ):
         row.status = "BLOCKED"
         row.result_code = "APPROVAL_CONTEXT_CHANGED"
         write_audit(
@@ -437,19 +444,19 @@ def approve_action(
         )
         session.commit()
         raise HTTPException(status_code=409, detail="Action is no longer eligible")
+    expires_at = now + timedelta(minutes=request.app.state.settings.recovery_approval_ttl_minutes)
+    if not claim_action_approval(session, row.id, admin.id, now, expires_at):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Action approval was already consumed")
+    session.refresh(row)
     approval = ActionApproval(
         action_request_id=row.id,
         admin_id=admin.id,
         approved_at=now,
-        expires_at=now
-        + timedelta(minutes=request.app.state.settings.recovery_approval_ttl_minutes),
+        expires_at=expires_at,
         action_fingerprint=_fingerprint(row),
     )
     session.add(approval)
-    row.status = "APPROVED"
-    row.approver_admin_id = admin.id
-    row.approved_at = now
-    row.approval_expires_at = approval.expires_at
     write_audit(
         session,
         actor_admin_id=admin.id,

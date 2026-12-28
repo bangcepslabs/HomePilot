@@ -142,3 +142,45 @@ CPU/RSS는 Windows Python soak 프로세스 전체 값이며 HomePilot 컨테이
 - CI annotation에 사용 중 GitHub Actions의 Node.js 20 deprecation 경고가 남았습니다. 검사 단계는 성공했으며 이번 작업 범위에서 workflow dependency를 바꾸지 않았습니다.
 
 이 commit과 보고서 갱신은 `feature/phase-6-recovery`만 변경했습니다. main, 이전 Phase 브랜치, 운영 서버 및 기존 서비스를 변경하지 않았습니다.
+
+## Phase 6-B Worker 안정성 보완 (2026-12-28)
+
+이 절은 위의 이전 검증 기록에서 “worker 미완료”로 적힌 항목을 Phase 6-B 변경으로 갱신합니다. 전체 Phase 6 완료를 의미하지 않습니다.
+
+### 구현 결과
+
+- `/execute`는 승인된 요청을 `QUEUED`로 기록하고 background worker가 처리합니다. Worker는 TEST 환경의 `MOCK` 또는 `LOOPBACK_FIXTURE` 설정에서만 시작합니다. 기본 및 운영 설정은 executor 비활성 상태입니다.
+- SQLite 조건부 UPDATE가 queue claim의 단일 승자를 정하고 `worker_id` 및 lease를 보관합니다. `31a6b8e9c442` migration은 nullable worker 소유자와 `(status, lease_expires_at)` 인덱스를 추가하며 기존 queue 행을 보존합니다.
+- DB partial unique index는 서비스별 `AWAITING_APPROVAL`, `APPROVED`, `QUEUED`, `RUNNING`, `VERIFYING`, `UNKNOWN_OUTCOME` 활성 action 중복을 막습니다.
+- Worker는 승인 일회성 소비 전 approval fingerprint와 만료, 대상 설정 snapshot, 정책 버전, 서비스 활성, incident, 최신 관측 상태, 유지보수 및 정책 제한을 재검증합니다. 검증 실패는 실행 없이 `BLOCKED` 또는 `EXPIRED`로 기록됩니다.
+- 이전 Phase 6 형식의 service-ID-only target snapshot은 target 설정 불변성을 입증할 수 없어 실행 전에 차단합니다. 신규 요청은 서비스 설정 fingerprint를 저장합니다.
+- heartbeat는 worker owner가 유효하고 lease가 만료되지 않았을 때만 연장합니다. 만료된 실행은 `UNKNOWN_OUTCOME`으로 바꾸고 자동 재시도하지 않습니다. 결과 저장도 동일 worker의 유효한 lease에 한정해 늦은 응답을 fencing합니다.
+- Loopback fixture는 고정 ID `phase6-fixture`, `RESTART`, `127.0.0.1`의 고정 HTTP path와 test-only token만 허용합니다. 요청 URL이나 command를 사용자 입력으로 받지 않습니다. 성공 응답은 `VERIFYING`, 명시적 실패는 `FAILED`, 권한 거부는 `DENIED`, timeout/연결 오류/불명확 응답은 `UNKNOWN_OUTCOME`입니다.
+- 프로세스 재시작에서 `RUNNING`을 `UNKNOWN_OUTCOME`으로 바꾸고 lease/owner를 지웁니다. `VERIFYING` 상태와 감사 이력은 보존합니다. 실제 Health 확인 및 incident 해결은 구현하지 않았습니다.
+
+### Phase 6-B 검증 결과
+
+| 검증 항목 | 결과 |
+| --- | --- |
+| Worker/API/migration 집중 테스트 | 32 passed |
+| 단일 queue 항목의 두 SQLite worker 경합 | executor 실제 fixture 호출 1회, 두 번째 worker는 claim하지 않음 |
+| 승인 동시 소비 경쟁 | compare-and-set로 승인 1회만 소비 |
+| 서비스당 동시 활성 요청 | DB partial unique index가 제한 |
+| 거부/실패/timeout/연결 결과 유실 | 각각 DENIED/FAILED/UNKNOWN_OUTCOME으로 저장, 불확실 결과 자동 재시도 0회 |
+| lease 연장/만료/소유권 상실 후 늦은 결과 | owner 검증, UNKNOWN_OUTCOME 전환 및 stale 결과 fencing 테스트 통과 |
+| 실행 직전 승인/대상/정책/유지보수 재검사 | 차단 시 fixture 호출 0회 |
+| 재시작 상태 | RUNNING → UNKNOWN_OUTCOME, VERIFYING 유지 테스트 통과 |
+| migration 데이터 보존 | 기존 queued action 및 target snapshot 유지, 새 worker_id는 null |
+| 전체 backend pytest | 101 passed |
+| Ruff / compileall | 통과 |
+| Frontend typecheck / ESLint / Vitest / production build | 통과; Vitest 3 files / 9 tests |
+
+집중 테스트 명령: `.venv\Scripts\python.exe -m pytest tests/test_recovery_worker.py tests/test_recovery_api.py tests/test_migrations.py -q` — 32 passed. 최종 전체 pytest는 101 passed, Ruff 및 compileall도 통과했습니다. Frontend typecheck, ESLint, Vitest(3 files / 9 tests), production build도 통과했습니다. 이번 backend 보완 후 요청된 범위대로 추가 비용이 있는 GitHub Actions나 Docker build는 실행하지 않았습니다.
+
+### Phase 6-B 판정 및 미완료 범위
+
+Phase 6-B worker 구현과 지정된 격리 테스트는 완료했습니다. 두 경쟁 worker가 같은 queued action을 처리할 때 loopback fixture의 실제 HTTP 호출은 1회였고 다른 worker는 claim하지 못했습니다. timeout/connection uncertainty 뒤 재호출은 0회였습니다. 승인 만료, 대상/정책 변경, 유지보수 중, 비허용 fixture 대상은 fixture 요청 0회였습니다. 서비스별 활성 요청 DB unique index 테스트도 통과했습니다. 이 완료 판정은 worker 실행 안정성 범위에만 적용됩니다. 외부 action의 exactly-once는 보장하지 않으며 fixture mode가 운영 권한 경계를 증명하지 않습니다.
+
+Phase 6-C의 새 Health 관측 기반 복구 확정, incident 종료 및 복구 알림, Phase 6-D 자동 평가/cooldown/circuit breaker, Phase 6-E browser E2E·15분 worker soak·CI/보안 검증은 미완료이며 시작하지 않았습니다. 운영 Docker/host executor, 운영 배포 및 기존 서비스 변경도 없습니다. 기존 900.01초 Dry Run soak은 재사용 증거이며 worker soak으로 계산하지 않습니다.
+
+이번 작업은 `feature/phase-6-recovery`에 로컬 커밋합니다. 원격 push는 하지 않습니다.

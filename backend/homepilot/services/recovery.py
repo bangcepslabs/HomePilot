@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from hashlib import sha256
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from homepilot.db.models import (
@@ -113,6 +114,38 @@ _TRANSITIONS = {
 
 def transition_action(state: str, event: str) -> str | None:
     return _TRANSITIONS.get((state, event))
+
+
+def service_target_snapshot(service: Service) -> str:
+    """Fingerprint the stable service target configuration captured at approval."""
+    value = f"{service.id}|{service.adapter_type}|{service.target_url or ''}|{service.host_id}"
+    return sha256(value.encode()).hexdigest()
+
+
+def target_snapshot_matches(service: Service, snapshot: str) -> bool:
+    # Legacy service-id-only rows cannot prove that their approved target is unchanged.
+    return snapshot == service_target_snapshot(service)
+
+
+def claim_action_approval(
+    session: Session,
+    action_id: str,
+    admin_id: str,
+    approved_at: datetime,
+    expires_at: datetime,
+) -> bool:
+    """Atomically allow one approver to move a request into APPROVED."""
+    changed = session.execute(
+        update(ActionRequest)
+        .where(ActionRequest.id == action_id, ActionRequest.status == "AWAITING_APPROVAL")
+        .values(
+            status="APPROVED",
+            approver_admin_id=admin_id,
+            approved_at=approved_at,
+            approval_expires_at=expires_at,
+        )
+    ).rowcount
+    return changed == 1
 
 
 def latest_service_observation(session: Session, service: Service) -> ServiceObservation | None:
@@ -354,6 +387,19 @@ def mark_interrupted_actions_unknown(session_factory) -> int:
             row.result_code = "PROCESS_RESTARTED"
             row.result_summary = "실행 결과를 확인할 수 없어 자동 재실행하지 않았습니다."
             row.lease_expires_at = None
+            row.worker_id = None
+            session.execute(
+                update(ActionAttempt)
+                .where(
+                    ActionAttempt.action_request_id == row.id,
+                    ActionAttempt.status == "RUNNING",
+                )
+                .values(
+                    status="UNKNOWN_OUTCOME",
+                    completed_at=utc_now(),
+                    result_code="PROCESS_RESTARTED",
+                )
+            )
             write_audit(
                 session,
                 action_type="PROCESS_RESTART_RECONCILIATION",

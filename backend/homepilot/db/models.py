@@ -476,6 +476,7 @@ class ActionRequest(Base):
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    worker_id: Mapped[str | None] = mapped_column(String(64))
     result_code: Mapped[str | None] = mapped_column(String(64))
     result_summary: Mapped[str | None] = mapped_column(String(500))
     verification_state: Mapped[str | None] = mapped_column(String(24))

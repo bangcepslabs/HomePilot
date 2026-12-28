@@ -80,11 +80,66 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "138d874eb9a8"
+                == "31a6b8e9c442"
             )
+            action_columns = {
+                column["name"] for column in inspect(connection).get_columns("action_requests")
+            }
+            assert "worker_id" in action_columns
             columns = {
                 column["name"] for column in inspect(connection).get_columns("auth_sessions")
             }
             assert "last_reauthenticated_at" in columns
+    finally:
+        engine.dispose()
+
+
+def test_phase_six_b_worker_migration_preserves_queued_action(tmp_path) -> None:
+    from sqlalchemy import text
+
+    database_url = f"sqlite:///{(tmp_path / 'phase6-worker-upgrade.db').as_posix()}"
+    root = Path(__file__).resolve().parents[1]
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(config, "138d874eb9a8")
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO admins (id, username, password_hash, enabled, created_at) "
+                    "VALUES ('migration-admin', 'migration-admin', 'test-hash', 1, "
+                    "'2026-12-28 00:00:00')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO services (id, name, service_type, host_id, adapter_type, "
+                    "check_interval_seconds, timeout_seconds, failure_threshold, "
+                    "recovery_threshold, enabled, registered_at, modified_at) "
+                    "VALUES ('migration-service', 'Migration fixture', 'APPLICATION', "
+                    "'local', 'HTTP', 30, 3, 3, 2, 1, '2026-12-28 00:00:00', "
+                    "'2026-12-28 00:00:00')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO action_requests (id, service_id, target_snapshot, action_type, "
+                    "execution_mode, status, request_admin_id, requested_at, idempotency_key) "
+                    "VALUES ('migration-action', 'migration-service', 'snapshot-v1', 'RESTART', "
+                    "'MANUAL_APPROVAL', 'QUEUED', 'migration-admin', "
+                    "'2026-12-28 00:00:00', 'migration-queued-action-001')"
+                )
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            action = connection.execute(
+                text(
+                    "SELECT id, status, worker_id, target_snapshot FROM action_requests "
+                    "WHERE id='migration-action'"
+                )
+            ).one()
+            assert tuple(action) == ("migration-action", "QUEUED", None, "snapshot-v1")
     finally:
         engine.dispose()

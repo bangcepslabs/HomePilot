@@ -394,7 +394,13 @@ def test_worker_restart_marks_only_running_action_unknown(tmp_path):
     mark_interrupted_actions_unknown(app.state.session_factory)
     with app.state.session_factory() as session:
         assert session.get(ActionRequest, "running-action").status == "UNKNOWN_OUTCOME"
+        assert session.get(ActionRequest, "running-action").worker_id is None
         assert session.get(ActionRequest, "verifying-action").status == "VERIFYING"
+        audit = session.scalar(
+            select(AuditLog).where(AuditLog.action_request_id == "running-action")
+        )
+        assert audit.action_type == "PROCESS_RESTART_RECONCILIATION"
+        assert audit.outcome == "UNKNOWN_OUTCOME"
 
 
 def test_maintenance_window_expires_by_utc_time_without_clearing_incidents(tmp_path):

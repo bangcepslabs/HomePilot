@@ -197,4 +197,4 @@ ntfy API 응답은 server URL과 Topic 설정 여부만 제공하고 Topic 원�
 | DELETE | `/api/v1/recovery/maintenance/{id}` | 유지보수 구간 비활성화 |
 | GET | `/api/v1/recovery/audit` | 복구 감사 기록 |
 
-`POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. `/execute`는 작업 실행 대신 queue 등록을 수행합니다. TEST+MOCK Worker가 반환하는 `SIMULATED`는 실제 제어 또는 복구 성공을 의미하지 않습니다.
+`POST /api/v1/auth/reauth`는 `{ "password": "..." }`를 받아 현재 관리자 세션에 최근 재인증 시각을 설정합니다. 암호를 로그/저장소에 기록하지 않습니다. 모든 기본 설정에서 운영 executor는 비활성입니다. `/execute`는 `QUEUED`로 등록하고 테스트 전용 Worker가 처리합니다. 작업 상태는 `QUEUED`, `RUNNING`, `VERIFYING`, `SIMULATED`, `FAILED`, `DENIED`, `BLOCKED`, `UNKNOWN_OUTCOME` 등으로 서비스 Health와 별도로 관리합니다. `VERIFYING`은 실제 복구 성공을 뜻하지 않습니다. TEST+MOCK의 `SIMULATED`도 실제 제어 또는 복구 성공을 뜻하지 않습니다. TEST+LOOPBACK_FIXTURE는 고정 loopback test fixture만 호출하며 운영에서 사용할 수 없습니다.

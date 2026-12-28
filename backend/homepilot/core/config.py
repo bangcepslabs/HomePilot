@@ -24,6 +24,7 @@ class CollectionMode(StrEnum):
 class RecoveryExecutorMode(StrEnum):
     DISABLED = "DISABLED"
     MOCK = "MOCK"
+    LOOPBACK_FIXTURE = "LOOPBACK_FIXTURE"
 
 
 class Settings(BaseSettings):
@@ -84,6 +85,10 @@ class Settings(BaseSettings):
     recovery_automatic_enabled: bool = False
     recovery_approval_ttl_minutes: int = Field(default=5, ge=1, le=30)
     recovery_recent_reauth_minutes: int = Field(default=5, ge=1, le=15)
+    recovery_fixture_port: int = Field(default=18094, ge=1, le=65535)
+    recovery_fixture_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    recovery_worker_lease_seconds: int = Field(default=15, ge=3, le=120)
+    recovery_fixture_token: SecretStr | None = None
 
     @field_validator("health_allowed_targets", mode="before")
     @classmethod
@@ -158,6 +163,11 @@ class Settings(BaseSettings):
             or self.recovery_automatic_enabled
         ):
             raise ValueError("recovery executor and automatic mode are disabled outside tests")
+        if self.recovery_executor_mode is RecoveryExecutorMode.LOOPBACK_FIXTURE and (
+            self.recovery_fixture_token is None
+            or len(self.recovery_fixture_token.get_secret_value()) < 32
+        ):
+            raise ValueError("loopback fixture needs a test token of at least 32 characters")
         return self
 
 
