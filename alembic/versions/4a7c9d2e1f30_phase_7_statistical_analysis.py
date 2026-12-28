@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "4a7c9d2e1f30"
@@ -56,7 +57,9 @@ def upgrade() -> None:
         sa.UniqueConstraint("dedupe_key", name="uq_anomaly_events_dedupe"),
     )
     op.create_index("ix_anomaly_events_state_time", "anomaly_events", ["state", "last_seen_at"])
-    op.create_index("ix_anomaly_events_target_metric", "anomaly_events", ["target_type", "target_id", "metric"])
+    op.create_index(
+        "ix_anomaly_events_target_metric", "anomaly_events", ["target_type", "target_id", "metric"]
+    )
     op.create_table(
         "trend_estimates",
         sa.Column("id", sa.String(36), primary_key=True),
@@ -78,11 +81,19 @@ def upgrade() -> None:
         sa.Column("status", sa.String(24), nullable=False),
         sa.Column("quality", sa.String(24), nullable=False),
         sa.UniqueConstraint(
-            "target_type", "target_id", "metric", "source", "scope",
+            "target_type",
+            "target_id",
+            "metric",
+            "source",
+            "scope",
             name="uq_trend_estimate_target_metric_source_scope",
         ),
     )
-    op.create_index("ix_trend_estimates_target_metric_time", "trend_estimates", ["target_type", "target_id", "metric", "computed_at"])
+    op.create_index(
+        "ix_trend_estimates_target_metric_time",
+        "trend_estimates",
+        ["target_type", "target_id", "metric", "computed_at"],
+    )
 
 
 def downgrade() -> None:

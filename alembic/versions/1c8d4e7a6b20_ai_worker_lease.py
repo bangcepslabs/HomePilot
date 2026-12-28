@@ -1,7 +1,8 @@
 """Add a database-backed AI worker lease for cross-process serialization."""
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "1c8d4e7a6b20"
 down_revision = "8b2f6d1a9c40"

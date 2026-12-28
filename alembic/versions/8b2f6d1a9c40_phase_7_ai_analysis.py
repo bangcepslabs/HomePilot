@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "8b2f6d1a9c40"
@@ -30,19 +31,33 @@ def upgrade() -> None:
         sa.Column("completed_at", sa.DateTime()),
         sa.UniqueConstraint("request_fingerprint", name="uq_ai_analysis_job_fingerprint"),
     )
-    op.create_index("ix_ai_analysis_jobs_status_created", "ai_analysis_jobs", ["status", "created_at"])
-    op.create_index("ix_ai_analysis_jobs_target_type_period", "ai_analysis_jobs", ["target_key", "analysis_type", "period_start", "period_end"])
+    op.create_index(
+        "ix_ai_analysis_jobs_status_created", "ai_analysis_jobs", ["status", "created_at"]
+    )
+    op.create_index(
+        "ix_ai_analysis_jobs_target_type_period",
+        "ai_analysis_jobs",
+        ["target_key", "analysis_type", "period_start", "period_end"],
+    )
     op.create_table(
         "ai_analysis_reports",
         sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("job_id", sa.String(36), sa.ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"), nullable=False, unique=True),
+        sa.Column(
+            "job_id",
+            sa.String(36),
+            sa.ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"),
+            nullable=False,
+            unique=True,
+        ),
         sa.Column("analysis_type", sa.String(32), nullable=False),
         sa.Column("provider", sa.String(24), nullable=False),
         sa.Column("period_start", sa.DateTime(), nullable=False),
         sa.Column("period_end", sa.DateTime(), nullable=False),
         sa.Column("content_json", sa.JSON(), nullable=False),
         sa.Column("generated_at", sa.DateTime(), nullable=False),
-        sa.UniqueConstraint("analysis_type", "period_start", "period_end", name="uq_ai_report_period"),
+        sa.UniqueConstraint(
+            "analysis_type", "period_start", "period_end", name="uq_ai_report_period"
+        ),
     )
     op.create_index("ix_ai_reports_generated", "ai_analysis_reports", ["generated_at"])
     op.create_table(
@@ -61,7 +76,13 @@ def upgrade() -> None:
     op.create_table(
         "ai_usage_records",
         sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("job_id", sa.String(36), sa.ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"), nullable=False, unique=True),
+        sa.Column(
+            "job_id",
+            sa.String(36),
+            sa.ForeignKey("ai_analysis_jobs.id", ondelete="CASCADE"),
+            nullable=False,
+            unique=True,
+        ),
         sa.Column("provider", sa.String(24), nullable=False),
         sa.Column("status", sa.String(24), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
