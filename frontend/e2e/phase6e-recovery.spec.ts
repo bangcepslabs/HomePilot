@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+const apiBase = "http://127.0.0.1:8094";
+const username = process.env.HOMEPILOT_PHASE6_E2E_USERNAME!;
+const password = process.env.HOMEPILOT_PHASE6_E2E_PASSWORD!;
+const fixturePort = Number(process.env.HOMEPILOT_PHASE6_FIXTURE_PORT);
+const fixtureToken = process.env.HOMEPILOT_PHASE6_FIXTURE_TOKEN!;
+const scenario = process.env.HOMEPILOT_PHASE6_SCENARIO!;
+const evidence = join(process.cwd(), "..", "artifacts", "verification", "phase6", "screenshots");
+
+async function api<T>(page: Page, path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  const result = await page.evaluate(async ({ path, method, body, headers }) => {
+    const response = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, value: response.status === 204 ? null : await response.json() };
+  }, { path, method, body, headers });
+  expect(result.status, `${method} ${path} failed: HTTP ${result.status}`).toBeLessThan(300);
+  return result.value as T;
+}
+
+async function setFixture(healthy: boolean, recover: boolean) {
+  const response = await fetch(`http://127.0.0.1:${fixturePort}/__test_control`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Test-Control": fixtureToken },
+    body: JSON.stringify({ healthy, recover }),
+  });
+  expect(response.status, "fixture test control failed").toBe(204);
+}
+
+async function waitFor<T>(page: Page, get: () => Promise<T>, ready: (value: T) => boolean, label: string, timeout = 30_000): Promise<T> {
+  const deadline = Date.now() + timeout;
+  let last: T;
+  do {
+    last = await get();
+    if (ready(last)) return last;
+    await page.waitForTimeout(250);
+  } while (Date.now() < deadline);
+  throw new Error(`${label}: condition not met within ${timeout}ms`);
+}
+
+test(`실제 ${scenario} 복구 시나리오`, async ({ page }) => {
+  test.setTimeout(scenario === "circuit" ? 180_000 : 60_000);
+  const loginResponsePromise = page.waitForResponse((response) =>
+    response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
+  );
+  await page.goto("/login");
+  await page.locator("#username").fill(username);
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: /안전하게 로그인/ }).click();
+  const loginResponse = await loginResponsePromise;
+  expect(loginResponse.status(), "login API stage").toBe(200);
+  await expect(page).toHaveURL("/");
+  expect((await page.request.get(`${apiBase}/api/v1/auth/me`)).status(), "protected page auth stage").toBe(200);
+
+  await setFixture(true, scenario !== "circuit");
+  const service = await api<{ id: string }>(page, "/api/v1/services", "POST", {
+    id: "phase6-fixture", name: `Phase 6 ${scenario} fixture`, service_type: "APPLICATION",
+    adapter_type: "HTTP", target_url: `http://127.0.0.1:${fixturePort}/health`,
+    check_interval_seconds: 5, timeout_seconds: 1, failure_threshold: 1, recovery_threshold: 1, enabled: true,
+  });
+  const rules = await api<Array<{ id: string }>>(page, "/api/v1/alert-rules");
+  const rule = rules.find((item) => item.id && item);
+  expect(rule, "service registration creates actual health rule").toBeTruthy();
+  await api(page, `/api/v1/alert-rules/${rule!.id}`, "PUT", {
+    name: `Phase 6 ${scenario} health`, rule_type: "SERVICE_HEALTH", target_type: "SERVICE",
+    target_id: service.id, enabled: true, consecutive_failures: 1, recovery_successes: 1,
+    cooldown_seconds: 0, channel_ids: [],
+  });
+  await api(page, "/api/v1/auth/reauth", "POST", { password });
+  await api(page, `/api/v1/recovery/policies/${service.id}`, "PUT", {
+    enabled: true, allowed_actions: ["RESTART"], allowed_incident_types: ["SERVICE_HEALTH"],
+    minimum_consecutive_failures: 1, minimum_incident_seconds: 0,
+    maximum_attempts: scenario === "circuit" ? 2 : 1,
+    cooldown_seconds: 60, execution_timeout_seconds: 2, verification_timeout_seconds: 5,
+    hourly_limit: 10, daily_limit: 20, approval_required: scenario === "manual",
+    automatic_dependencies_verified: true,
+  });
+
+  await setFixture(false, scenario !== "circuit");
+  const incidentList = await waitFor(page, () => api<{ items: Array<{ id: string; status: string }> }>(page, "/api/v1/incidents?limit=20"), (value) => value.items.some((item) => item.status === "OPEN"), "incident creation");
+  const incident = incidentList.items.find((item) => item.status === "OPEN")!;
+  await page.goto("/recovery");
+  await expect(page.locator(".page-title h1")).toBeVisible();
+
+  if (scenario === "manual") {
+    await api(page, "/api/v1/recovery/dry-run", "POST", { service_id: service.id, action: "RESTART", mode: "DRY_RUN", incident_id: incident.id });
+    await api(page, "/api/v1/auth/reauth", "POST", { password });
+    const action = await api<{ id: string }>(page, "/api/v1/recovery/actions", "POST", {
+      service_id: service.id, action: "RESTART", mode: "MANUAL_APPROVAL", incident_id: incident.id,
+    }, { "Idempotency-Key": `phase6e-manual-${crypto.randomUUID()}` });
+    await api(page, `/api/v1/recovery/actions/${action.id}/approve`, "POST");
+    await api(page, "/api/v1/auth/reauth", "POST", { password });
+    await api(page, `/api/v1/recovery/actions/${action.id}/execute`, "POST");
+    const final = await waitFor(page, () => api<{ status: string; verification_state: string | null }>(page, `/api/v1/recovery/actions/${action.id}`), (value) => value.status === "SUCCEEDED", "manual Worker verification");
+    expect(final.verification_state).toBe("SUCCEEDED");
+    await waitFor(page, () => api<{ items: Array<{ id: string; status: string }> }>(page, "/api/v1/incidents?limit=20"), (value) => value.items.some((item) => item.id === incident.id && item.status === "RESOLVED"), "manual incident recovery");
+    await page.reload();
+  } else if (scenario === "automatic") {
+    await waitFor(page, () => api<{ items: Array<{ id: string; status: string; verification_state: string | null; execution_mode: string }> }>(page, "/api/v1/recovery/actions?limit=20"), (value) => value.items.some((item) => item.execution_mode === "AUTOMATIC" && item.status === "SUCCEEDED" && item.verification_state === "SUCCEEDED"), "automatic Worker recovery");
+    await page.reload();
+  } else {
+    await waitFor(page, () => api<{ items: Array<{ id: string; status: string }> }>(page, "/api/v1/recovery/actions?limit=20"), (value) => value.items.some((item) => item.status === "FAILED"), "first expected fixture failure");
+    await waitFor(page, () => api<{ items: Array<{ circuit_open: boolean }> }>(page, "/api/v1/recovery/policies"), (value) => value.items.some((item) => item.circuit_open), "circuit breaker opening", 150_000);
+    const policy = (await api<{ items: Array<{ service_id: string; circuit_open: boolean }> }>(page, "/api/v1/recovery/policies")).items.find((item) => item.service_id === service.id)!;
+    expect(policy.circuit_open).toBeTruthy();
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Breaker 수동 해제/ })).toBeVisible();
+    let promptNumber = 0;
+    page.on("dialog", async (dialog) => {
+      promptNumber += 1;
+      await dialog.accept(promptNumber === 1 ? "격리 테스트에서 반복 실행 실패 후 수동 해제 검증" : password);
+    });
+    const resetResponsePromise = page.waitForResponse((response) =>
+      response.url().endsWith(`/api/v1/recovery/policies/${policy.service_id}/circuit-breaker/reset`) && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: /Breaker 수동 해제/ }).click();
+    const resetResponse = await resetResponsePromise;
+    expect(resetResponse.status(), "circuit reset API from UI").toBe(200);
+    const resetPolicy = await resetResponse.json() as { circuit_open: boolean; maximum_attempts: number };
+    expect(resetPolicy.circuit_open, "reset response closes breaker").toBe(false);
+    expect(resetPolicy.maximum_attempts, "reset preserves attempt limit").toBe(2);
+    const audit = await api<{ items: Array<{ action_type: string }> }>(page, "/api/v1/recovery/audit?limit=50");
+    expect(audit.items.some((row) => row.action_type === "RECOVERY_CIRCUIT_RESET"), "circuit reset audit").toBeTruthy();
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mkdir(evidence, { recursive: true });
+  await page.screenshot({ path: join(evidence, `phase6e-${scenario}-desktop.png`), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (await page.locator(".sidebar").evaluate((element) => element.classList.contains("open"))) {
+    await page.getByRole("button", { name: "메뉴 닫기" }).click();
+  }
+  await expect.poll(() => page.locator(".sidebar").evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+  const mobileLayout = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    mainMarginLeft: getComputedStyle(document.querySelector(".main-wrap")!).marginLeft,
+    sidebarRight: document.querySelector(".sidebar")!.getBoundingClientRect().right,
+  }));
+  expect(mobileLayout.viewport, "mobile viewport applied").toBe(390);
+  expect(mobileLayout.mainMarginLeft, "mobile content must use full width").toBe("0px");
+  expect(mobileLayout.sidebarRight, "closed mobile sidebar must leave the viewport").toBeLessThanOrEqual(0);
+  expect(mobileLayout.documentWidth, "mobile page must not overflow horizontally").toBeLessThanOrEqual(390);
+  await page.screenshot({ path: join(evidence, `phase6e-${scenario}-mobile.png`), style: ".user-chip { visibility: hidden !important; }" });
+});

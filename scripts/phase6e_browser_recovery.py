@@ -1,0 +1,234 @@
+"""Run one real browser recovery flow against isolated loopback services."""
+
+import json
+import logging
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from secrets import token_urlsafe
+
+import uvicorn
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from homepilot.core.auth import hash_password  # noqa: E402
+from homepilot.core.config import Settings  # noqa: E402
+from homepilot.db.models import ActionRequest, Admin, Base  # noqa: E402
+from homepilot.main import create_app  # noqa: E402
+
+API_PORT = 8094
+FRONTEND_PORT = 5173
+
+
+class FixtureHandler(BaseHTTPRequestHandler):
+    token = ""
+    healthy = True
+    recover = True
+    calls = 0
+    lock = threading.Lock()
+
+    def do_GET(self):
+        if self.path != "/health":
+            self.send_response(404)
+            self.end_headers()
+            return
+        with type(self).lock:
+            healthy = type(self).healthy
+        self.send_response(200 if healthy else 503)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path == "/__test_control":
+            if self.headers.get("X-Test-Control") != type(self).token:
+                self.send_response(403)
+                self.end_headers()
+                return
+            payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            with type(self).lock:
+                type(self).healthy = bool(payload["healthy"])
+                type(self).recover = bool(payload["recover"])
+            self.send_response(204)
+            self.end_headers()
+            return
+        if self.path != "/__homepilot_fixture__/v1/recovery":
+            self.send_response(404)
+            self.end_headers()
+            return
+        if self.headers.get("X-HomePilot-Fixture-Token") != type(self).token:
+            self.send_response(403)
+            self.end_headers()
+            return
+        with type(self).lock:
+            type(self).calls += 1
+            recover = type(self).recover
+            if recover:
+                type(self).healthy = True
+        body = json.dumps({"result": "executed" if recover else "failed"}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, _format, *_args):
+        return
+
+
+class ErrorCounter(logging.Handler):
+    def __init__(self):
+        super().__init__(level=logging.ERROR)
+        self.records = []
+
+    def emit(self, record):
+        if record.name.startswith("homepilot"):
+            self.records.append(
+                {"logger": record.name, "error_type": getattr(record, "error_type", None)}
+            )
+
+
+def require_free(port: int) -> None:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", port))
+
+
+def main() -> int:
+    scenario = os.environ.get("HOMEPILOT_PHASE6_SCENARIO") or (
+        sys.argv[1] if len(sys.argv) > 1 else ""
+    )
+    if scenario not in {"manual", "automatic", "circuit"}:
+        raise SystemExit("usage: phase6e_browser_recovery.py manual|automatic|circuit")
+    require_free(API_PORT)
+    require_free(FRONTEND_PORT)
+    FixtureHandler.token = token_urlsafe(36)
+    FixtureHandler.healthy = True
+    FixtureHandler.recover = scenario != "circuit"
+    FixtureHandler.calls = 0
+    fixture = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
+    fixture_thread = threading.Thread(target=fixture.serve_forever, daemon=True)
+    fixture_thread.start()
+    error_counter = ErrorCounter()
+    recovery_logger = logging.getLogger("homepilot.recovery")
+    recovery_logger.addHandler(error_counter)
+    with tempfile.TemporaryDirectory(prefix=f"homepilot-phase6e-{scenario}-") as temporary:
+        password = token_urlsafe(32)
+        settings = Settings(
+            _env_file=None,
+            environment="test",
+            bind_host="127.0.0.1",
+            port=API_PORT,
+            database_url=f"sqlite:///{(Path(temporary) / 'isolated.db').as_posix()}",
+            collection_mode="MOCK",
+            metrics_enabled=False,
+            session_cookie_secure=False,
+            health_allowed_targets=[f"127.0.0.1:{fixture.server_port}"],
+            recovery_executor_mode="LOOPBACK_FIXTURE",
+            recovery_automatic_enabled=True,
+            recovery_policy_interval_seconds=1,
+            recovery_worker_lease_seconds=3,
+            recovery_fixture_port=fixture.server_port,
+            recovery_fixture_timeout_seconds=2,
+            recovery_fixture_token=FixtureHandler.token,
+        )
+        app = create_app(settings, initialize_schema=True)
+        Base.metadata.create_all(app.state.engine)
+        with app.state.session_factory.begin() as session:
+            session.add(
+                Admin(username="phase6e-isolated-admin", password_hash=hash_password(password))
+            )
+        server = uvicorn.Server(
+            uvicorn.Config(
+                app, host="127.0.0.1", port=API_PORT, log_level="warning", access_log=False
+            )
+        )
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                try:
+                    import urllib.request
+
+                    with urllib.request.urlopen(
+                        f"http://127.0.0.1:{API_PORT}/ready", timeout=1
+                    ) as response:
+                        if response.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.2)
+            else:
+                raise RuntimeError("isolated API readiness failed")
+            child_env = os.environ.copy()
+            child_env.update(
+                {
+                    "HOMEPILOT_PHASE6_E2E_USERNAME": "phase6e-isolated-admin",
+                    "HOMEPILOT_PHASE6_E2E_PASSWORD": password,
+                    "HOMEPILOT_PHASE6_FIXTURE_PORT": str(fixture.server_port),
+                    "HOMEPILOT_PHASE6_FIXTURE_TOKEN": FixtureHandler.token,
+                    "HOMEPILOT_PHASE6_SCENARIO": scenario,
+                    "CI": "1",
+                }
+            )
+            completed = subprocess.run(
+                [
+                    "cmd.exe",
+                    "/c",
+                    "npm.cmd",
+                    "run",
+                    "e2e",
+                    "--",
+                    "--config=playwright.phase6e-recovery.config.ts",
+                ],
+                cwd=ROOT / "frontend",
+                env=child_env,
+                timeout=210,
+                check=False,
+            )
+            with app.state.session_factory() as session:
+                actions = list(session.query(ActionRequest).order_by(ActionRequest.requested_at))
+                result = {
+                    "scenario": scenario,
+                    "browser_exit_code": completed.returncode,
+                    "action_states": [
+                        {
+                            "status": row.status,
+                            "verification_state": row.verification_state,
+                            "execution_mode": row.execution_mode,
+                        }
+                        for row in actions
+                    ],
+                    "executor_calls": FixtureHandler.calls,
+                    "unexpected_worker_errors": error_counter.records,
+                }
+            out = (
+                ROOT
+                / "artifacts"
+                / "verification"
+                / "phase6"
+                / "integration"
+                / f"phase6e-{scenario}-browser.json"
+            )
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            print(json.dumps(result, indent=2))
+            return completed.returncode
+        finally:
+            password = ""
+            server.should_exit = True
+            thread.join(timeout=10)
+            app.state.engine.dispose()
+            fixture.shutdown()
+            fixture.server_close()
+            fixture_thread.join(timeout=5)
+            recovery_logger.removeHandler(error_counter)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

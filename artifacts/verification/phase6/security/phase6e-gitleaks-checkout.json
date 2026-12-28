@@ -1,0 +1,37 @@
+{
+  "tool": "Gitleaks 8.30.1",
+  "scope": "git checkout detect scope; 49 commits scanned",
+  "finding_count": 4,
+  "working_tree_snapshot": "phase6e-gitleaks-working-tree.json",
+  "secret_match_values_included": false,
+  "findings": [
+    {
+      "rule_id": "generic-api-key",
+      "file": "docs/PHASE_6_REPORT.md",
+      "commit": "0f84dfdf9da5c99501afddf2dfdc39817e3f126f",
+      "line": 281,
+      "classification": "?? ??? fixture ??? ??; ???? ??"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "tests/test_recovery_automation.py",
+      "commit": "02560ba163556477c9dceb4255172ba5e26a43f4",
+      "line": 230,
+      "classification": "?? ??? fixture ???; ???? ??"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "artifacts/verification/homepilot-phase2-trivy.json",
+      "commit": "38a76de9dabde930364abce6a812101c18c792da",
+      "line": 73,
+      "classification": "?? Python ???? ?? GPG_KEY fingerprint metadata"
+    },
+    {
+      "rule_id": "generic-api-key",
+      "file": "artifacts/verification/homepilot-phase2-trivy.json",
+      "commit": "38a76de9dabde930364abce6a812101c18c792da",
+      "line": 221,
+      "classification": "?? Python ???? ?? GPG_KEY fingerprint metadata"
+    }
+  ]
+}

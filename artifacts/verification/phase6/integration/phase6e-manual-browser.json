@@ -1,0 +1,18 @@
+{
+  "scenario": "manual",
+  "browser_exit_code": 0,
+  "action_states": [
+    {
+      "status": "SIMULATED",
+      "verification_state": "UNHEALTHY",
+      "execution_mode": "DRY_RUN"
+    },
+    {
+      "status": "SUCCEEDED",
+      "verification_state": "SUCCEEDED",
+      "execution_mode": "MANUAL_APPROVAL"
+    }
+  ],
+  "executor_calls": 1,
+  "unexpected_worker_errors": []
+}
