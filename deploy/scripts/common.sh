@@ -5,6 +5,7 @@ HP_COMPOSE_FILE="$HP_ROOT/deploy/compose.yaml"
 HP_ENV_FILE="$HP_ROOT/.env.production"
 HP_PROJECT="homepilot"
 HP_STATE_DIR="$HP_ROOT/.state"
+export HP_STATE_DIR
 hp_require_install() {
   [[ -d "$HP_ROOT" ]] || { echo "HomePilot is not installed at the configured path." >&2; return 1; }
   [[ -f "$HP_COMPOSE_FILE" && -f "$HP_ENV_FILE" ]] || { echo "Required Compose or environment file is missing." >&2; return 1; }

@@ -33,7 +33,9 @@ Phase 8 통합 데모는 기존 recovery browser harness를 재사용해 manual,
 
 최초 Linux workflow에서 manual 브라우저 E2E가 실제 API 흐름으로 통과했지만, 다음 시나리오가 곧바로 같은 TCP port를 재사용해 `Address already in use`로 실패했다. 시나리오별 loopback port를 분리했다. ShellCheck는 `deployment_lifecycle.sh`의 `BASH_SOURCE` 배열 인덱싱과 source 탐색 경로를 지적해 검사 기준을 낮추지 않고 수정했다. 수정 commit의 재실행 결과 전까지 이 workflow는 미통과 상태다.
 
-최초 격리 배포 lifecycle은 컨테이너가 120초 안에 ready가 되지 않아 실패했다. 기존 로그에는 컨테이너 상세 정보가 없어 원인은 아직 미확정이다. 후속 실행은 종료 시점에 Compose 상태와 app 로그를 sanitized lifecycle artifact에 기록하도록 진단을 보완했다. timeout 증가는 적용하지 않았다.
+최초 격리 배포 lifecycle은 120초 동안 ready가 되지 않았다. 후속 artifact에서 Pydantic Settings가 운영 템플릿의 CSV `HOMEPILOT_ALLOWED_HOSTS` 및 빈 `HOMEPILOT_TRUSTED_PROXY_IPS`를 JSON으로 decode하다 실패한 것을 확인했다. 템플릿 두 값을 JSON array로 바꿨고 설정 로딩을 격리 Python 컨테이너에서 확인했다. 같은 run은 변경 전 값이므로 수정된 설정의 Linux startup 검증은 새 SHA의 workflow에서 확인해야 한다. timeout 증가는 적용하지 않았다.
+
+Linux integration workflow에서 API server port를 바꿨지만 Vite proxy target은 8094로 고정되어 로그인 연결을 거부했다. Vite proxy가 `HOMEPILOT_API_PROXY_TARGET`을 사용하도록 바꾸고 test harness가 해당 변수를 전달하게 했다. run별 evidence 디렉터리도 나누어 이전 artifact가 섞이지 않도록 했다.
 
 로컬 Gitleaks/Trivy binary가 없어 Phase 8 UI 변경 기준 전체 이력 검사, 이미지별 High/Critical 결과 및 SBOM 갱신은 확인하지 못했다. 기존 커밋의 검사 결과를 이번 변경의 새 검사 결과로 대신하지 않는다. GitHub Actions 새 결과를 확인하지 않았으므로 CI 통과를 주장하지 않는다.
 

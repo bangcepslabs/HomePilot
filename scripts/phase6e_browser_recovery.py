@@ -174,6 +174,7 @@ def main() -> int:
                     "HOMEPILOT_PHASE6_FIXTURE_TOKEN": FixtureHandler.token,
                     "HOMEPILOT_PHASE6_SCENARIO": scenario,
                     "HOMEPILOT_PHASE6_API_URL": f"http://127.0.0.1:{API_PORT}",
+                    "HOMEPILOT_API_PROXY_TARGET": f"http://127.0.0.1:{API_PORT}",
                     "HOMEPILOT_PHASE6_FRONTEND_PORT": str(FRONTEND_PORT),
                     "HOMEPILOT_PHASE6_EVIDENCE_DIR": str(
                         Path(

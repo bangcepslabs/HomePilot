@@ -27,7 +27,9 @@
 - Windows 호스트의 Python 3.11.9에는 `argon2`가 없어 integration harness를 시작할 수 없었다. 이는 기능 실패 판정이 아니며 Linux CI job 결과가 필요하다. Windows 실행 정책으로 `npm` PowerShell shim도 차단됐으나 `npm.cmd`를 사용한 검사는 모두 통과했다.
 - 첫 Linux workflow에서 manual E2E는 실제 API 기반으로 통과하고 JSON/화면 Artifact를 만들었으나, 이어진 시나리오가 같은 API port를 즉시 재사용하면서 `Address already in use`로 종료됐다. 시나리오별 독립 포트를 사용하도록 수정했다.
 - 같은 CI 실행의 ShellCheck는 기존 `deployment_lifecycle.sh`에서 `BASH_SOURCE` 배열을 인덱스 없이 확장한 경고와 common.sh 탐색 경로 설정 부족을 찾았다. 경고를 억제하지 않고 소스 인덱스와 include path를 수정하며, unused preflight 변수도 제거했다.
-- 동일 deployment run의 isolated lifecycle은 120초 안에 `/ready`가 성공하지 않아 실패했다. 원본 로그와 컨테이너 상세 진단은 보존되지 않아 원인은 아직 확정하지 않는다. 후속 실행에서 실패 line, Compose 상태, 최근 app 로그를 격리 artifact로 남기도록 수정했다.
+- isolated lifecycle의 추가 진단은 Pydantic Settings가 `HOMEPILOT_ALLOWED_HOSTS` CSV와 빈 `HOMEPILOT_TRUSTED_PROXY_IPS`를 JSON으로 해석하다 실패하는 것을 보였다. 둘을 JSON array로 바꿨고 `.env.production.example`을 직접 읽는 Pydantic test에서 허용 host 2개와 proxy IP 빈 목록을 확인했다. 같은 CI run은 수정 전 값이라 새 SHA 검증이 필요하다.
+- ShellCheck의 남은 경고는 `common.sh`가 sourced scripts에 제공하는 `HP_STATE_DIR`였다. shellcheck가 외부 사용을 인식하도록 export했다.
+- 새 integration browser job도 Vite proxy가 API port override를 따르지 않는 것을 확인했다. `HOMEPILOT_API_PROXY_TARGET`을 proxy 설정에 연결하고 각 시나리오의 포트를 독립시켰다.
 
 ## 미완료 및 차단 항목
 
