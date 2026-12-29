@@ -6,14 +6,23 @@ from typing import Any, Protocol
 @dataclass(frozen=True)
 class AdapterObservation:
     source: str
+    adapter_version: str = "1"
+    connection_state: str = "UNKNOWN"
     execution_state: str = "UNKNOWN"
     health_state: str = "UNKNOWN"
+    database_state: str = "UNKNOWN"
+    service_version: str | None = None
+    uptime_seconds: float | None = None
     task_state: str = "UNKNOWN"
     task_name: str | None = None
     task_started_at: datetime | None = None
     task_completed_at: datetime | None = None
     error_type: str | None = None
     quality: str = "OBSERVED"
+    capabilities: tuple[str, ...] = ()
+    unresolved_event_count: int | None = None
+    last_job_success_at: datetime | None = None
+    last_job_failure_at: datetime | None = None
     http_status: int | None = None
     response_ms: float | None = None
     success: bool | None = None

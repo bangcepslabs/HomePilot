@@ -14,6 +14,7 @@ from homepilot.db.models import (
 )
 from homepilot.services.adapters import AdapterObservation, MockAdapter
 from homepilot.services.healthcheck import check_http
+from homepilot.services.integrations import build_adapter
 from homepilot.services.recovery import service_target_snapshot
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,10 @@ async def observe_service(service: Service, settings: Settings) -> AdapterObserv
         "PUBLICHUB",
         "IMMICH",
     }:
+        if service.adapter_type != "HTTP":
+            adapter = build_adapter(service.adapter_type, settings)
+            if adapter is not None:
+                return await adapter.observe(service)
         return await check_http(service, settings.health_allowed_targets)
     if service.adapter_type == "MOCK":
         return await MockAdapter().observe(service)
@@ -114,8 +119,17 @@ def persist_observation(
             observed_at=now,
             collection_started_at=collection_started_at,
             target_snapshot=target_snapshot or service_target_snapshot(service),
+            adapter_version=result.adapter_version,
+            connection_state=result.connection_state,
             execution_state=result.execution_state,
             health_state=health,
+            database_state=result.database_state,
+            service_version=result.service_version,
+            uptime_seconds=result.uptime_seconds,
+            capabilities=list(result.capabilities),
+            unresolved_event_count=result.unresolved_event_count,
+            last_job_success_at=result.last_job_success_at,
+            last_job_failure_at=result.last_job_failure_at,
             task_state=result.task_state,
             task_name=result.task_name,
             task_started_at=result.task_started_at,

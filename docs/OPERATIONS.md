@@ -37,3 +37,7 @@ Agent는 성공 후 설정 주기로 재전송하고 통신 실패에는 상한�
 ## Secret 취급
 
 운영 인증정보는 관리자, Host Agent, Collector, Executor, AI와 알림 역할별로 별도 발급하고 서로 재사용하지 않습니다. 진단 출력과 애플리케이션 로그에는 secret 값이나 token 경로의 파일 내용을 출력하지 않습니다. 운영 백업은 DB 내용이 포함될 수 있으므로 접근을 제한하고 별도 보관 정책을 정해야 합니다. Compose secret은 파일 전달 기능이며 at-rest 암호화를 보장하지 않습니다. credential 생성, 소유자와 mode, 교체, 폐기 및 백업 제외 정책은 운영 전 확인 항목입니다.
+
+## Phase 8-C secret 파일
+
+외부 알림을 선택적으로 준비할 때 `deploy/compose.notifications.yaml`을 추가하고 저장소 밖의 권한 제한 디렉터리를 read-only mount합니다. `HOMEPILOT_TELEGRAM_BOT_TOKEN_FILE`, `HOMEPILOT_TELEGRAM_CHAT_ID_FILE`, `HOMEPILOT_NTFY_TOKEN_FILE`은 해당 mount 안의 파일을 가리킵니다. 파일은 정규 일반 파일이어야 하며 Linux에서는 group/other 권한이 없어야 합니다. 값은 API 응답이나 로그에 출력하지 않습니다. 실제 발송 활성화 및 운영 자격 증명 준비는 이번 단계에서 수행하지 않았습니다.

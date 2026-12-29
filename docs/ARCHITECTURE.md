@@ -94,3 +94,7 @@ Ubuntu Host Agent는 HOST_AGENT 출처와 별도 host ID로 CPU, load average, �
 API에는 Docker socket을 연결하지 않습니다. 기존 Collector는 제한된 projection 계약을 제공하지만 Collector가 daemon socket 권한을 가진다면 daemon 자체의 권한 제한을 보장하지 못합니다. 운영 Collector는 기본 비활성입니다. Recovery Executor guard는 서명, 시간, 재전송, allowlist와 대상 fingerprint를 검사하는 정책 계약일 뿐 실제 실행 서비스가 아닙니다.
 
 운영 reverse proxy는 TLS를 종료하고 loopback upstream으로 연결하도록 준비했습니다. trusted proxy는 관측한 정확한 peer IP만 등록하며 임의 Forwarded 헤더를 신뢰하지 않습니다. SSH tunnel 또는 VPN 접근도 외부 포트 개방 없이 가능한 선택지로 문서화했습니다. 실제 Ubuntu 통합과 경계 검증은 미완료입니다.
+
+## Phase 8-C 연동 계약
+
+[서비스 연동 계약](SERVICE_INTEGRATION_CONTRACTS.md)은 현재 코드에서 확인한 endpoint와 사용 필드만 기술합니다. 실제 작업 상태가 제공되지 않는 경우 캐릭터 상태는 `UNKNOWN`이며 HTTP Health만으로 `WORKING`을 만들지 않습니다. Adapter 오류 및 지원되지 않는 기능도 보고서에 분리했습니다.

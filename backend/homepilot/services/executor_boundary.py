@@ -3,11 +3,17 @@
 import hashlib
 import hmac
 import json
+import os
+import re
+import sqlite3
+import stat
 import threading
+from contextlib import closing
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -56,6 +62,181 @@ class MemoryReplayStore:
                 return False
             self._claimed[request_id] = expires_at
             return True
+
+
+class SQLiteReplayStore:
+    """Durable atomic replay claims for a separately mounted Executor database."""
+
+    def __init__(self, path: str, *, busy_timeout_ms: int = 2_000) -> None:
+        if busy_timeout_ms < 1 or busy_timeout_ms > 10_000:
+            raise ValueError("invalid replay store timeout")
+        self._path = path
+        self._busy_timeout_ms = busy_timeout_ms
+        self._owner_id = str(uuid4())
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(
+            self._path, timeout=self._busy_timeout_ms / 1000, isolation_level=None
+        )
+        connection.execute(f"PRAGMA busy_timeout={self._busy_timeout_ms}")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def _initialize(self) -> None:
+        parent = os.path.dirname(os.path.abspath(self._path))
+        parent_info = os.stat(parent, follow_symlinks=False)
+        if not stat.S_ISDIR(parent_info.st_mode):
+            raise OSError("replay store directory is unavailable")
+        if os.name != "nt" and parent_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise PermissionError("replay store directory permissions are too broad")
+        try:
+            fd = os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+        except FileExistsError:
+            db_info = os.lstat(self._path)
+            if not stat.S_ISREG(db_info.st_mode) or stat.S_ISLNK(db_info.st_mode):
+                raise ValueError("replay store must be a regular file") from None
+            if os.name != "nt" and db_info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+                raise PermissionError("replay store permissions are too broad") from None
+        else:
+            os.close(fd)
+        with closing(self._connect()) as connection:
+            existing_tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            if existing_tables - {"replay_claims", "executor_lock"}:
+                raise ValueError("replay store must not share the HomePilot database")
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS replay_claims ("
+                "request_id TEXT PRIMARY KEY, expires_at TEXT NOT NULL, state TEXT NOT NULL, "
+                "created_at TEXT NOT NULL)"
+            )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS executor_lock ("
+                "lock_id INTEGER PRIMARY KEY CHECK(lock_id=1), owner_id TEXT NOT NULL)"
+            )
+
+    def claim(self, request_id: str, expires_at: datetime) -> bool:
+        now = datetime.now(UTC)
+        try:
+            with closing(self._connect()) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    "DELETE FROM replay_claims WHERE expires_at <= ? AND state != 'RUNNING'",
+                    (now.isoformat(),),
+                )
+                connection.execute(
+                    "INSERT INTO replay_claims(request_id, expires_at, state, created_at) "
+                    "VALUES (?, ?, 'CLAIMED', ?)",
+                    (request_id, expires_at.astimezone(UTC).isoformat(), now.isoformat()),
+                )
+                connection.commit()
+                return True
+        except sqlite3.IntegrityError:
+            return False
+
+    def mark_running(self, request_id: str) -> bool:
+        return self._set_state(request_id, "CLAIMED", "RUNNING")
+
+    def mark_outcome(self, request_id: str, outcome: str) -> bool:
+        if outcome not in {"SUCCEEDED", "FAILED", "UNKNOWN_OUTCOME"}:
+            raise ValueError("invalid executor outcome")
+        return self._set_state(request_id, "RUNNING", outcome)
+
+    def try_acquire(self) -> bool:
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    "INSERT INTO executor_lock(lock_id, owner_id) VALUES (1, ?)",
+                    (self._owner_id,),
+                )
+                connection.commit()
+                return True
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return False
+
+    def release(self) -> None:
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                "DELETE FROM executor_lock WHERE lock_id=1 AND owner_id=?", (self._owner_id,)
+            )
+            connection.commit()
+
+    def _set_state(self, request_id: str, expected: str, state: str) -> bool:
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE replay_claims SET state=? WHERE request_id=? AND state=?",
+                (state, request_id, expected),
+            )
+            connection.commit()
+            return cursor.rowcount == 1
+
+
+@dataclass(frozen=True)
+class ExecutorTarget:
+    compose_project: str
+    service_id: str
+    fingerprint: str
+
+
+@dataclass(frozen=True)
+class ExecutorAllowlist:
+    targets: tuple[ExecutorTarget, ...]
+
+    @classmethod
+    def load(cls, path: str) -> "ExecutorAllowlist":
+        info = os.lstat(path)
+        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            raise ValueError("allowlist must be a regular file")
+        if os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            raise PermissionError("allowlist must not be group/world writable")
+        with open(path, encoding="utf-8") as stream:
+            value = json.load(stream)
+        if not isinstance(value, list) or len(value) > 100:
+            raise ValueError("invalid executor allowlist")
+        targets: list[ExecutorTarget] = []
+        protected = (
+            "homepilot",
+            "host-agent",
+            "collector",
+            "executor",
+            "reverse-proxy",
+            "database",
+            "-db",
+        )
+        seen: set[tuple[str, str]] = set()
+        for item in value:
+            if not isinstance(item, dict) or set(item) != {
+                "compose_project", "service_id", "fingerprint"
+            }:
+                raise ValueError("invalid executor allowlist entry")
+            target = ExecutorTarget(**item)
+            key = (target.compose_project, target.service_id)
+            if any(
+                protected_name in value.casefold()
+                for protected_name in protected
+                for value in (target.compose_project, target.service_id)
+            ):
+                raise ValueError("protected executor target is forbidden")
+            if key in seen or not re.fullmatch(r"[a-f0-9]{64}", target.fingerprint):
+                raise ValueError("invalid or duplicate executor target")
+            seen.add(key)
+            targets.append(target)
+        return cls(tuple(targets))
+
+    def as_mapping(self) -> dict[tuple[str, str], str]:
+        return {
+            (target.compose_project, target.service_id): target.fingerprint
+            for target in self.targets
+        }
 
 
 class ExecutorPolicyError(ValueError):
@@ -127,7 +308,14 @@ class ExecutorRequestGuard:
             raise ExecutorPolicyError("request replay was rejected")
 
     def try_acquire(self) -> bool:
+        durable_acquire = getattr(self._replay_store, "try_acquire", None)
+        if durable_acquire is not None:
+            return durable_acquire()
         return self._semaphore.acquire(blocking=False)
 
     def release(self) -> None:
+        durable_release = getattr(self._replay_store, "release", None)
+        if durable_release is not None:
+            durable_release()
+            return
         self._semaphore.release()

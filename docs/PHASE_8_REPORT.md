@@ -102,3 +102,7 @@ Phase 6 회귀 테스트가 기존 Phase 6 증거 JSON 두 개를 다시 생성�
 - 실제 Codex CLI/API, Telegram/ntfy, 운영 서비스와 Ubuntu 서버에는 연결하지 않았습니다.
 
 Phase 8-B 로컬 구현 및 회귀 검증은 완료했습니다. 운영 Docker 권한 경계, Linux runner 보안 검사와 실제 Ubuntu/systemd/HTTPS 검증은 남아 있으므로 운영 보안 완료로 판정하지 않습니다. Phase 8-C는 시작하지 않았습니다.
+
+## Phase 8-C 개발 기록
+
+Phase 8-C의 실제 범위와 미완료 경계는 [Phase 8-C 보고서](PHASE_8_C_REPORT.md)에 기록했습니다. BlogPilot/PublicHub/Immich Adapter와 알림 secret-file 지원, durable replay 저장소 primitive를 추가했습니다. 운영 Docker 권한 경계 및 실행 가능한 운영 Executor는 충족하지 못해 기본 비활성 상태를 유지합니다.

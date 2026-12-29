@@ -8,6 +8,7 @@ on:
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
       - tests/test_phase8_security.py
+      - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
       - backend/**
       - compose.yaml
@@ -17,6 +18,10 @@ on:
       - docs/PHASE_8_REPORT.md
       - docs/HOST_AGENT.md
       - docs/DOCKER_AUTHORIZATION.md
+      - docs/SERVICE_INTEGRATION_CONTRACTS.md
+      - docs/ACTION_EXECUTOR_SECURITY.md
+      - docs/AI_EXECUTION_SECURITY.md
+      - deploy/compose.notifications.yaml
       - .github/workflows/deployment-linux.yml
   pull_request:
     paths:
@@ -24,6 +29,7 @@ on:
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
       - tests/test_phase8_security.py
+      - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
       - backend/**
       - compose.yaml
@@ -33,6 +39,10 @@ on:
       - docs/PHASE_8_REPORT.md
       - docs/HOST_AGENT.md
       - docs/DOCKER_AUTHORIZATION.md
+      - docs/SERVICE_INTEGRATION_CONTRACTS.md
+      - docs/ACTION_EXECUTOR_SECURITY.md
+      - docs/AI_EXECUTION_SECURITY.md
+      - deploy/compose.notifications.yaml
       - .github/workflows/deployment-linux.yml
   workflow_dispatch:
 
@@ -53,7 +63,7 @@ jobs:
       - name: Install locked test dependencies
         run: python -m pip install -r requirements-dev.lock
       - name: Host Agent and Docker boundary unit tests
-        run: python -m pytest -q tests/test_phase8_security.py tests/test_docker_collector.py
+        run: python -m pytest -q tests/test_phase8_security.py tests/test_phase8_adapters_and_replay.py tests/test_docker_collector.py tests/test_ai_analysis.py tests/test_alerting.py
         env:
           PYTHONPATH: backend
       - name: Compile Host Agent
@@ -83,6 +93,11 @@ jobs:
           export HOMEPILOT_HOST_AGENT_HOST_ID=ci-host-observation
           docker compose --project-name homepilot --env-file deploy/.env.production.example -f deploy/compose.yaml -f deploy/compose.host-agent.yaml config --quiet
           rm -f "$RUNNER_TEMP/host-agent-token"
+      - name: Compose optional notification secret overlay
+        run: |
+          mkdir -m 0700 "$RUNNER_TEMP/homepilot-secrets"
+          export HOMEPILOT_SECRET_DIR="$RUNNER_TEMP/homepilot-secrets"
+          docker compose --project-name homepilot --env-file deploy/.env.production.example -f deploy/compose.yaml -f deploy/compose.notifications.yaml config --quiet
       - name: Verify default production Compose excludes Docker socket
         run: |
           docker compose --project-name homepilot --env-file deploy/.env.production.example -f deploy/compose.yaml config --format json | python -c 'import json,sys; data=json.load(sys.stdin); app=data["services"]["app"]; assert not any("docker.sock" in str(v) for v in app.get("volumes", [])); assert app["environment"]["HOMEPILOT_HOST_AGENT_ENABLED"] == "false"; assert app["environment"]["HOMEPILOT_RECOVERY_EXECUTOR_MODE"] == "DISABLED"'

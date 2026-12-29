@@ -100,6 +100,15 @@ def _serialize(service: Service, latest: ServiceObservation | None) -> ServiceRe
                     "consecutive_failures",
                     "last_success_at",
                     "last_failure_at",
+                    "adapter_version",
+                    "connection_state",
+                    "database_state",
+                    "service_version",
+                    "uptime_seconds",
+                    "capabilities",
+                    "unresolved_event_count",
+                    "last_job_success_at",
+                    "last_job_failure_at",
                 )
             }
         )

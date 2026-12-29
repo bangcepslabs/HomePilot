@@ -1,5 +1,7 @@
 import ipaddress
+import os
 import re
+import stat
 from datetime import datetime
 from enum import StrEnum
 from functools import lru_cache
@@ -96,6 +98,9 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: SecretStr | None = None
     ntfy_token: SecretStr | None = None
+    telegram_bot_token_file: Path | None = None
+    telegram_chat_id_file: Path | None = None
+    ntfy_token_file: Path | None = None
     notification_allowed_hosts: list[str] = Field(default_factory=list)
     notification_allowed_private_hosts: list[str] = Field(default_factory=list)
     recovery_default_mode: str = "DRY_RUN"
@@ -136,6 +141,16 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
         return [str(entry).strip().casefold() for entry in value]
+
+    @field_validator(
+        "telegram_bot_token_file",
+        "telegram_chat_id_file",
+        "ntfy_token_file",
+        mode="before",
+    )
+    @classmethod
+    def parse_optional_secret_file(cls, value):
+        return None if value is None or value == "" else value
 
     @field_validator("notification_allowed_hosts", mode="before")
     @classmethod
@@ -233,6 +248,34 @@ class Settings(BaseSettings):
             or len(self.docker_collector_token.get_secret_value()) < 32
         ):
             raise ValueError("Docker collector requires a token of at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def load_notification_secret_files(self) -> Self:
+        for field_name in (
+            "telegram_bot_token",
+            "telegram_chat_id",
+            "ntfy_token",
+        ):
+            path = getattr(self, f"{field_name}_file")
+            if path is None:
+                continue
+            if getattr(self, field_name) is not None:
+                raise ValueError(f"{field_name} and its file setting cannot both be configured")
+            try:
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+                    raise ValueError("secret file must be a regular file")
+                if info.st_size < 1 or info.st_size > 4096:
+                    raise ValueError("secret file size is invalid")
+                if os.name != "nt" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+                    raise PermissionError("secret file permissions are too broad")
+                value = path.read_text(encoding="utf-8").strip()
+                if not value or "\x00" in value:
+                    raise ValueError("secret file is empty or invalid")
+            except (OSError, ValueError) as exc:
+                raise ValueError(f"{field_name} secret file is unavailable or unsafe") from exc
+            setattr(self, field_name, SecretStr(value))
         return self
 
     @model_validator(mode="after")

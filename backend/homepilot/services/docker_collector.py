@@ -181,6 +181,10 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "HomePilotDockerProjection/1"
 
     def do_GET(self):
+        connection_header = self.headers.get("Connection", "").casefold()
+        if self.headers.get("Upgrade") or "upgrade" in connection_header:
+            self._respond(400, {"error": "protocol_upgrade_forbidden"})
+            return
         if self.path == "/health":
             self._respond(200, {"status": "ok"})
         elif self.path == "/ready":

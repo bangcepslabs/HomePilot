@@ -65,3 +65,7 @@ HSTS는 기본 꺼짐이며 운영 TLS 경로와 브라우저 호환성을 확�
 ## Phase 8-B Host Agent와 비밀 값
 
 Host Agent Compose overlay는 기본 구성에 포함되지 않습니다. 새 Agent 전용 토큰 파일, Agent ID와 host ID를 별도로 준비한 뒤 명시적으로 overlay를 검토해야 합니다. Compose secret은 컨테이너에 파일로 전달되는 방식이며 저장 매체에서 자동 암호화된다고 가정하지 않습니다. 호스트 파일 소유자/권한, 백업 포함 여부와 교체 절차를 운영 환경에서 확인해야 합니다. 실제 secret은 저장소에 넣지 않습니다.
+
+## 선택형 알림 secret overlay
+
+기본 운영 Compose는 외부 알림을 활성화하지 않습니다. 명시적으로 준비된 secret directory가 있을 때만 `compose.notifications.yaml`을 추가할 수 있습니다. 실제 token은 환경 파일이나 Git에 저장하지 말고 파일 permission과 backup 정책을 운영 환경에서 검증합니다.

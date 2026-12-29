@@ -100,3 +100,5 @@ Phase 7? ?? ??, AI job/report ? Provider ??? ? ??? ???? ??? ? ??? ?????. ?? ??? 
 ## Phase 8-B 보안 경계
 
 운영 기본값은 localhost 접근, 관리자 인증 필수, Host Agent·Docker Collector·Recovery Executor·자동 복구·Codex·외부 알림 비활성화입니다. Host Agent, Docker 접근 권한과 Executor의 실제 Ubuntu 검증은 완료로 표시하지 않습니다. 상세 내용은 `docs/PHASE_8_REPORT.md`, `docs/HOST_AGENT.md`, `docs/DOCKER_AUTHORIZATION.md`를 참고하세요.
+
+Phase 8-C에서 추가한 Adapter, 알림 secret-file 처리, durable replay primitive 및 미완료 운영 권한 경계는 [Phase 8-C 보고서](docs/PHASE_8_C_REPORT.md)에 정리했습니다. 실제 운영 연동은 검증되지 않았습니다.

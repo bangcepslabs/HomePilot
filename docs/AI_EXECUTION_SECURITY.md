@@ -1,5 +1,11 @@
 # AI 실행 보안
 
+## Phase 8-C 확인
+
+로컬 설치 Codex CLI `0.147.0`에서 `codex --help`와 `codex exec --help`만 실행했습니다. 기존 subprocess adapter가 쓰는 `exec`, `--ephemeral`, `--sandbox read-only`, `--ignore-user-config`, `--output-schema`, `--output-last-message` 옵션을 확인했습니다. 이 확인은 모델 호출이나 인증 정보 접근을 포함하지 않았습니다.
+
+기존 adapter는 `shell=False`, 제한 환경변수, 임시 작업 디렉터리, stdin prompt, timeout, 출력 크기 제한 및 JSON schema validation을 사용합니다. CLI 자체 sandbox는 OS 격리로 보지 않습니다. 별도 Linux runner/user namespace 정책과 실제 격리 검증이 없어 production Codex provider는 비활성으로 유지합니다. 이번 단계의 실제 AI 호출은 0회입니다.
+
 ## 권한 경계
 
 AI 결과는 읽기 전용 분석과 관리자 점검 권고다. AI에는 ActionRequest, 관리자 승인, Executor, Docker daemon, Circuit Breaker 또는 기존 복구 정책을 변경할 권한이 없다. 실제 복구는 Phase 6의 기존 인증·재인증·승인 절차를 그대로 거쳐야 한다.

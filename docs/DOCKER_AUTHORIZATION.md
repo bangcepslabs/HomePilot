@@ -1,5 +1,15 @@
 # Docker Collector 권한 경계
 
+## Phase 8-C 결정
+
+현재 `docker_collector.py`는 Docker socket에 접근 가능한 projection process입니다. method/path/projection 필터는 앱 경계의 노출을 줄이지만 daemon 권한을 제한하지 않으며, process 침해 시 daemon 전체 권한이 남습니다. 단순히 socket을 Collector 컨테이너에만 mount하는 것을 권한 최소화로 취급하지 않습니다.
+
+안전한 운영 경계로는 daemon Authorization Plugin이 요청을 기본 거부하고 목록·inspect·stats에 필요한 제한된 GET만 허용하는 구성이 가장 적합합니다. Docker 공식 문서는 AuthZ plugin의 요청/응답 callback을 정의하지만, 실제 plugin 배포는 daemon 설정과 재시작을 요구할 수 있고 응답 projection 자체는 담당하지 않습니다. 따라서 plugin과 별도 projection process가 모두 필요하며, daemon 변경 전 disposable Linux daemon에서 경로 정규화, API version, query, encoded path, Upgrade/stream, write endpoint 차단을 검증해야 합니다.
+
+Phase 8-C에서는 기존 collector 권한을 운영에 활성화하지 않았고 AuthZ plugin을 설치하거나 daemon을 변경하지 않았습니다. `deploy/compose.yaml`은 socket을 제공하지 않으며 Collector overlay도 운영 기본 구성에 없습니다. 운영 권한 경계는 미완료입니다.
+
+공식 근거: [Docker authorization plugins](https://docs.docker.com/engine/extend/plugins_authorization/), [Docker plugin API](https://docs.docker.com/engine/extend/plugin_api/).
+
 ## 후보 평가
 
 | 구조 | 제한 능력 | 침해 시 위험 | 이번 단계 판단 |

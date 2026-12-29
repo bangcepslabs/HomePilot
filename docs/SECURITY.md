@@ -63,3 +63,7 @@ Host Agent는 전용 bearer token 파일과 Agent/host ID, bounded DTO, 64 KiB b
 Docker read-only socket mount는 daemon 제어 권한을 제한하지 않습니다. 기존 Collector projection allowlist와 금지 경로 검사는 응답 최소화용이지만 실제 daemon 권한 분리를 대신하지 않습니다. Docker Authorization Plugin 또는 권한 제한 proxy의 실제 daemon 통합은 아직 하지 않았습니다. Recovery Executor guard는 HMAC, expiry, allowlist, fingerprint, approval reference, replay protocol과 concurrency를 확인하지만 listener와 durable replay store는 없습니다. 운영 제어 호출은 0건입니다.
 
 Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.
+
+## Phase 8-C 보안 상태
+
+알림 자격 증명은 선택형 Compose overlay를 통해 read-only secret directory에서 파일로 읽을 수 있습니다. 기본 Compose는 외부 알림을 계속 비활성화합니다. Docker Collector socket을 가진 프로세스의 daemon-wide 권한, 운영 Executor transport 미구현, Codex CLI의 OS 격리 미구현은 운영 활성화 차단 사항입니다. 세부사항은 [Phase 8-C 보고서](PHASE_8_C_REPORT.md)를 참조합니다.

@@ -1,0 +1,258 @@
+import asyncio
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from homepilot.core.config import Settings
+from homepilot.services import integrations
+from homepilot.services.executor_boundary import (
+    ExecutorAllowlist,
+    SQLiteReplayStore,
+)
+from homepilot.services.healthcheck import SafeJSONRequestError, SafeJSONResponse, get_json
+
+
+def service(adapter_type: str = "BLOGPILOT"):
+    return SimpleNamespace(
+        adapter_type=adapter_type,
+        target_url="http://fixture.local",
+        timeout_seconds=2,
+    )
+
+
+def run_http_fixture(status: int, body: bytes, *, delay: float = 0.0):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if delay:
+                time.sleep(delay)
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    return server, thread, f"http://127.0.0.1:{port}/status", [f"127.0.0.1:{port}"]
+
+
+def stop_http_fixture(server, thread):
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=1)
+
+
+def test_blogpilot_adapter_projects_only_confirmed_safe_summary(monkeypatch):
+    async def fixture_get(_url, **_kwargs):
+        return SafeJSONResponse(
+            200,
+            {
+                "service": "ok",
+                "database": "ok",
+                "version": "fixture-1.2",
+                "uptime_seconds": 90,
+                "operations": {"worker_status": "RUNNING"},
+                "events": [{"message": "private event detail"}],
+            },
+            1.0,
+        )
+
+    monkeypatch.setattr(integrations, "get_json", fixture_get)
+    observed = asyncio.run(
+        integrations.BlogPilotAdapter(
+            integrations.AdapterContext(["fixture.local:80"])
+        ).observe(service())
+    )
+    assert observed.health_state == "HEALTHY"
+    assert observed.database_state == "HEALTHY"
+    assert observed.task_state == "UNKNOWN"
+    assert observed.unresolved_event_count == 1
+    assert "private event detail" not in repr(observed)
+
+
+def test_publichub_adapter_does_not_invent_job_state(monkeypatch):
+    async def fixture_get(_url, **_kwargs):
+        return SafeJSONResponse(200, {"status": "UP"}, 0.5)
+
+    monkeypatch.setattr(integrations, "get_json", fixture_get)
+    observed = asyncio.run(
+        integrations.PublicHubAdapter(
+            integrations.AdapterContext(["fixture.local:80"])
+        ).observe(service("PUBLICHUB"))
+    )
+    assert observed.health_state == "HEALTHY"
+    assert observed.task_state == "UNKNOWN"
+    assert observed.capabilities == ("service_health", "database_health")
+
+
+def test_immich_adapter_uses_public_ping_and_version_only(monkeypatch):
+    requested = []
+
+    async def fixture_get(url, **_kwargs):
+        requested.append(url)
+        if url.endswith("/api/server/ping"):
+            return SafeJSONResponse(200, {"res": "pong"}, 0.2)
+        return SafeJSONResponse(
+            200, {"major": 2, "minor": 1, "patch": 0, "prerelease": "stable"}, 0.2
+        )
+
+    monkeypatch.setattr(integrations, "get_json", fixture_get)
+    observed = asyncio.run(
+        integrations.ImmichAdapter(
+            integrations.AdapterContext(["fixture.local:80"])
+        ).observe(service("IMMICH"))
+    )
+    assert observed.health_state == "HEALTHY"
+    assert observed.service_version == "2.1.0-stable"
+    assert observed.task_state == "UNKNOWN"
+    assert requested == [
+        "http://fixture.local/api/server/ping",
+        "http://fixture.local/api/server/version",
+    ]
+
+
+def test_adapter_auth_failure_is_normalized(monkeypatch):
+    async def fixture_get(_url, **_kwargs):
+        raise SafeJSONRequestError("authentication_required", status=401)
+
+    monkeypatch.setattr(integrations, "get_json", fixture_get)
+    observed = asyncio.run(
+        integrations.BlogPilotAdapter(
+            integrations.AdapterContext(["fixture.local:80"])
+        ).observe(service())
+    )
+    assert observed.connection_state == "AUTH_REQUIRED"
+    assert observed.error_type == "authentication_required"
+
+
+def test_bounded_json_request_rejects_auth_redirect_invalid_and_oversize():
+    cases = [
+        (401, b'{"error":"auth"}', 1024, "authentication_required"),
+        (302, b"{}", 1024, "redirect_disabled"),
+        (200, b"not-json", 1024, "invalid_json"),
+        (200, b'{"too":"large"}', 4, "response_too_large"),
+    ]
+    for status, body, max_bytes, expected in cases:
+        server, thread, url, allowed = run_http_fixture(status, body)
+        try:
+            with pytest.raises(SafeJSONRequestError, match=expected):
+                asyncio.run(
+                    get_json(url, allowed_targets=allowed, timeout=1, max_bytes=max_bytes)
+                )
+        finally:
+            stop_http_fixture(server, thread)
+
+
+def test_bounded_json_request_timeout_is_bounded():
+    server, thread, url, allowed = run_http_fixture(200, b"{}", delay=0.4)
+    started = time.monotonic()
+    try:
+        with pytest.raises(SafeJSONRequestError, match="timeout"):
+            asyncio.run(get_json(url, allowed_targets=allowed, timeout=0.1))
+        assert time.monotonic() - started < 0.35
+    finally:
+        stop_http_fixture(server, thread)
+
+
+def test_sqlite_replay_store_survives_process_object_restart_and_marks_unknown(tmp_path):
+    path = tmp_path / "executor-replay.sqlite3"
+    request_id = str(uuid4())
+    expiry = datetime.now(UTC) + timedelta(minutes=1)
+    first = SQLiteReplayStore(str(path))
+    assert first.claim(request_id, expiry)
+    assert first.mark_running(request_id)
+    assert first.mark_outcome(request_id, "UNKNOWN_OUTCOME")
+    restarted = SQLiteReplayStore(str(path))
+    assert not restarted.claim(request_id, expiry)
+
+
+def test_sqlite_replay_store_serializes_independent_executor_instances(tmp_path):
+    path = str(tmp_path / "executor-replay.sqlite3")
+    first = SQLiteReplayStore(path)
+    second = SQLiteReplayStore(path)
+    assert first.try_acquire()
+    assert not second.try_acquire()
+    first.release()
+    assert second.try_acquire()
+    second.release()
+
+
+def test_sqlite_replay_store_rejects_existing_application_database_before_mutating_it(
+    tmp_path,
+):
+    import sqlite3
+
+    path = tmp_path / "protected.sqlite3"
+    with sqlite3.connect(path) as connection:
+        connection.execute("CREATE TABLE services (id TEXT PRIMARY KEY)")
+        connection.commit()
+    with pytest.raises(ValueError, match="must not share"):
+        SQLiteReplayStore(str(path))
+    with sqlite3.connect(path) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+    assert tables == {"services"}
+
+
+def test_executor_allowlist_rejects_protected_targets_and_accepts_exact_target(tmp_path):
+    path = tmp_path / "allowlist.json"
+    path.write_text(
+        '[{"compose_project":"blog-test","service_id":"web",'
+        f'"fingerprint":"{"a" * 64}"}}]',
+        encoding="utf-8",
+    )
+    allowlist = ExecutorAllowlist.load(str(path))
+    assert allowlist.as_mapping() == {("blog-test", "web"): "a" * 64}
+    path.write_text(
+        '[{"compose_project":"homepilot","service_id":"web",'
+        f'"fingerprint":"{"a" * 64}"}}]',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="protected"):
+        ExecutorAllowlist.load(str(path))
+
+
+def test_notification_secret_file_is_read_without_exposing_value(tmp_path):
+    path = tmp_path / "ntfy-token"
+    path.write_text("fixture-secret\n", encoding="utf-8")
+    settings = Settings(_env_file=None, ntfy_token_file=path)
+    assert settings.ntfy_token is not None
+    assert settings.ntfy_token.get_secret_value() == "fixture-secret"
+    assert "fixture-secret" not in repr(settings)
+
+
+def test_production_template_empty_secret_paths_are_unconfigured():
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token_file="",
+        telegram_chat_id_file="",
+        ntfy_token_file="",
+    )
+    assert settings.telegram_bot_token_file is None
+    assert settings.telegram_chat_id_file is None
+    assert settings.ntfy_token_file is None
+
+
+def test_notification_secret_file_rejects_symlink_and_missing_files(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("fixture-secret", encoding="utf-8")
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("this Windows account cannot create a symlink")
+    with pytest.raises(ValueError, match="secret file"):
+        Settings(_env_file=None, ntfy_token_file=link)
+    with pytest.raises(ValueError, match="secret file"):
+        Settings(_env_file=None, ntfy_token_file=tmp_path / "missing")

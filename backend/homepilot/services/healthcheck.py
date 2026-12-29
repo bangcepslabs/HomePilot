@@ -1,9 +1,11 @@
 import asyncio
 import http.client
 import ipaddress
+import json
 import socket
 import ssl
 import time
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from homepilot.services.adapters import AdapterObservation
@@ -23,6 +25,21 @@ _METADATA_IPS = tuple(
 
 class HealthTargetError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class SafeJSONResponse:
+    status: int
+    value: dict
+    response_ms: float
+
+
+class SafeJSONRequestError(ValueError):
+    def __init__(self, code: str, status: int | None = None, response_ms: float | None = None):
+        super().__init__(code)
+        self.code = code
+        self.status = status
+        self.response_ms = response_ms
 
 
 def validate_health_target(url: str | None, allowed_targets: list[str]) -> tuple[str, int]:
@@ -63,6 +80,110 @@ def validate_health_target(url: str | None, allowed_targets: list[str]) -> tuple
     if (host, port) not in allowed:
         raise HealthTargetError("target_not_allowlisted")
     return host, port
+
+
+async def get_json(
+    url: str,
+    *,
+    allowed_targets: list[str],
+    timeout: int,
+    max_bytes: int = 16_384,
+) -> SafeJSONResponse:
+    try:
+        host, port = validate_health_target(url, allowed_targets)
+    except HealthTargetError as exc:
+        raise SafeJSONRequestError(str(exc)) from exc
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(_request_json, url, host, port, timeout, max_bytes),
+            timeout=timeout + 0.25,
+        )
+    except TimeoutError as exc:
+        raise SafeJSONRequestError("timeout") from exc
+
+
+def _request_json(
+    url: str, host: str, port: int, timeout: int, max_bytes: int
+) -> SafeJSONResponse:
+    parsed = urlsplit(url)
+    if parsed.query or parsed.fragment or parsed.username or parsed.password:
+        raise SafeJSONRequestError("unsafe_url")
+    try:
+        records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise SafeJSONRequestError("dns_error") from exc
+    addresses = []
+    for record in records:
+        ip = record[4][0]
+        if ip not in addresses:
+            addresses.append(ip)
+    if not addresses:
+        raise SafeJSONRequestError("dns_error")
+    for value in addresses:
+        try:
+            address = ipaddress.ip_address(value)
+            address = (
+                address.ipv4_mapped
+                if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped
+                else address
+            )
+            if any(address in network for network in _METADATA_IPS):
+                raise SafeJSONRequestError("metadata_target_forbidden")
+        except ValueError as exc:
+            if isinstance(exc, SafeJSONRequestError):
+                raise
+            raise SafeJSONRequestError("dns_error") from exc
+    connection_cls = _PinnedHTTPSConnection if parsed.scheme == "https" else _PinnedHTTPConnection
+    path = parsed.path or "/"
+    started = time.perf_counter()
+    last_code = "connection_error"
+    for ip in addresses[:4]:
+        connection = connection_cls(host, port, ip, timeout)
+        try:
+            connection.request(
+                "GET",
+                path,
+                headers={
+                    "Host": parsed.netloc,
+                    "Connection": "close",
+                    "Accept": "application/json",
+                    "User-Agent": "HomePilot-Adapter/1",
+                },
+            )
+            response = connection.getresponse()
+            elapsed = round((time.perf_counter() - started) * 1000, 3)
+            if 300 <= response.status < 400:
+                raise SafeJSONRequestError("redirect_disabled", response.status, elapsed)
+            if not 200 <= response.status < 300:
+                code = "authentication_required" if response.status in {401, 403} else "http_error"
+                raise SafeJSONRequestError(code, response.status, elapsed)
+            content_type = (
+                response.getheader("Content-Type", "").split(";", 1)[0].strip().casefold()
+            )
+            if content_type != "application/json" and not content_type.endswith("+json"):
+                raise SafeJSONRequestError("unexpected_content_type", response.status, elapsed)
+            body = response.read(max_bytes + 1)
+            if len(body) > max_bytes:
+                raise SafeJSONRequestError("response_too_large", response.status, elapsed)
+            try:
+                value = json.loads(body)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise SafeJSONRequestError("invalid_json", response.status, elapsed) from exc
+            if not isinstance(value, dict):
+                raise SafeJSONRequestError("invalid_schema", response.status, elapsed)
+            return SafeJSONResponse(response.status, value, elapsed)
+        except SafeJSONRequestError:
+            raise
+        except TimeoutError:
+            last_code = "timeout"
+        except ssl.SSLError:
+            last_code = "tls_error"
+        except (OSError, http.client.HTTPException):
+            last_code = "connection_error"
+        finally:
+            connection.close()
+    elapsed = round((time.perf_counter() - started) * 1000, 3)
+    raise SafeJSONRequestError(last_code, response_ms=elapsed)
 
 
 async def check_http(service, allowed_targets: list[str]) -> AdapterObservation:

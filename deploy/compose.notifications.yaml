@@ -1,0 +1,13 @@
+name: homepilot
+
+services:
+  app:
+    environment:
+      HOMEPILOT_TELEGRAM_BOT_TOKEN_FILE: ${HOMEPILOT_TELEGRAM_BOT_TOKEN_FILE:-}
+      HOMEPILOT_TELEGRAM_CHAT_ID_FILE: ${HOMEPILOT_TELEGRAM_CHAT_ID_FILE:-}
+      HOMEPILOT_NTFY_TOKEN_FILE: ${HOMEPILOT_NTFY_TOKEN_FILE:-}
+    volumes:
+      - type: bind
+        source: ${HOMEPILOT_SECRET_DIR:?Set a protected secret directory outside the repository}
+        target: /run/secrets
+        read_only: true

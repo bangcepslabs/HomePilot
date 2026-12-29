@@ -1,5 +1,11 @@
 # Action Executor 보안 경계
 
+## Phase 8-C durable replay primitive
+
+`SQLiteReplayStore`는 Executor 전용 경로의 별도 SQLite 파일에서 `BEGIN IMMEDIATE` 및 unique request ID로 atomic claim을 수행합니다. DB 오류는 예외로 전파되며 메모리 store로 fallback하지 않습니다. 시작/완료/실행 불명 상태는 `CLAIMED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `UNKNOWN_OUTCOME`으로 남길 수 있습니다. durable singleton lock은 독립된 store instance 사이 실행을 직렬화합니다. 프로세스가 lock 해제 전에 죽으면 lock은 안전하게 계속 유지되므로, 실제 실행 여부를 수동 조사하기 전에는 운영자가 lock을 해제하면 안 됩니다. DB 파일은 private permission을 요구하고 기존 다른 테이블이 있으면 HomePilot DB 공유 가능성으로 거부합니다. `ExecutorAllowlist`는 별도 JSON 파일의 정확한 project/service/fingerprint 항목만 읽으며 HomePilot 핵심 컴포넌트 이름을 거부하고 Linux에서 group/world 쓰기 가능한 파일을 거부합니다.
+
+이것은 Executor transport나 Docker 권한 경계가 아닙니다. 운영 Docker transport, daemon-side authorization, durable store backup/restore와 독립 프로세스 동시성은 구현/검증되지 않았습니다. 운영 실행 및 자동 STOP은 계속 비활성입니다. 실행 기록을 과거 시점으로 복구하면 replay 방지가 되돌아갈 수 있으므로 Executor를 차단한 상태에서 복원 검토가 필요합니다.
+
 ## 현재 경계
 
 HomePilot API 컨테이너에는 Docker Socket을 연결하지 않습니다. 기존 Docker Collector는 읽기 전용 projection만 제공하며 복구 action을 받지 않습니다. `DEVELOPMENT`와 `PRODUCTION` 환경에서는 recovery executor와 자동 복구가 설정 검증 단계에서 거부됩니다. 운영 executor는 없습니다.

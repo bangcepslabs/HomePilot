@@ -85,6 +85,15 @@ class ServiceResponse(BaseModel):
     registered_at: datetime
     modified_at: datetime
     last_observed_at: datetime | None
+    adapter_version: str | None = None
+    connection_state: str = "UNKNOWN"
+    database_state: str = "UNKNOWN"
+    service_version: str | None = None
+    uptime_seconds: float | None = None
+    capabilities: list[str] = Field(default_factory=list)
+    unresolved_event_count: int | None = None
+    last_job_success_at: datetime | None = None
+    last_job_failure_at: datetime | None = None
     execution_state: ExecutionState = ExecutionState.UNKNOWN
     health_state: HealthState = HealthState.UNKNOWN
     task_state: TaskState = TaskState.UNKNOWN

@@ -3,6 +3,9 @@ export type Service = {
   id: string; name: string; service_type: string; description: string | null; target_url: string | null;
   host_id: string; adapter_type: string; enabled: boolean; execution_state: string; health_state: Health;
   task_state: string; task_name: string | null; source: string; quality: string;
+  adapter_version?: string | null; connection_state?: string; database_state?: string;
+  service_version?: string | null; uptime_seconds?: number | null; capabilities?: string[];
+  unresolved_event_count?: number | null; last_job_success_at?: string | null; last_job_failure_at?: string | null;
   last_observed_at: string | null; response_ms: number | null; error_type: string | null;
   last_success_at: string | null; last_failure_at: string | null;
   check_interval_seconds: number; timeout_seconds: number; failure_threshold: number; recovery_threshold: number;

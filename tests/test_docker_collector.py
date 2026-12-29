@@ -93,6 +93,16 @@ def test_collector_http_surface_rejects_control_methods():
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
+        upgrade = Request(
+            f"http://127.0.0.1:{server.server_port}/v1/containers",
+            headers={"Connection": "Upgrade", "Upgrade": "websocket"},
+        )
+        try:
+            urlopen(upgrade)
+        except HTTPError as error:
+            assert error.code == 400
+        else:
+            raise AssertionError("collector accepted a protocol upgrade")
         request = Request(
             f"http://127.0.0.1:{server.server_port}/containers/demo/start", method="POST"
         )
