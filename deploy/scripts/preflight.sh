@@ -3,6 +3,10 @@ set -Eeuo pipefail
 INSTALL_DIR="${HOMEPILOT_INSTALL_DIR:-/opt/HomePilot}"
 ENV_FILE="${HOMEPILOT_ENV_FILE:-$INSTALL_DIR/.env.production}"
 PORT="${HOMEPILOT_HOST_PORT:-8094}"
+if [[ -f "$ENV_FILE" && -z "${HOMEPILOT_HOST_PORT:-}" ]]; then
+  configured_port="$(sed -n 's/^HOMEPILOT_HOST_PORT=//p' "$ENV_FILE" | tail -n 1)"
+  if [[ -n "$configured_port" ]]; then PORT="$configured_port"; fi
+fi
 fail=0
 ok() { printf 'OK   %s\n' "$1"; }
 warn() { printf 'WARN %s\n' "$1"; }
@@ -105,7 +109,6 @@ else
 fi
 
 if [[ -f "$ENV_FILE" ]]; then
-  PORT="$(sed -n 's/^HOMEPILOT_HOST_PORT=//p' "$ENV_FILE" | tail -n 1)"
   mode="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || true)"
   if [[ "$mode" == 600 || "$mode" == 400 ]]; then
     ok "Environment file mode is private"
