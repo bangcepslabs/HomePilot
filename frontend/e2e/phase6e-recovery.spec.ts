@@ -1,14 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-const apiBase = "http://127.0.0.1:8094";
+const apiBase = process.env.HOMEPILOT_PHASE6_API_URL ?? "http://127.0.0.1:8094";
 const username = process.env.HOMEPILOT_PHASE6_E2E_USERNAME!;
 const password = process.env.HOMEPILOT_PHASE6_E2E_PASSWORD!;
 const fixturePort = Number(process.env.HOMEPILOT_PHASE6_FIXTURE_PORT);
 const fixtureToken = process.env.HOMEPILOT_PHASE6_FIXTURE_TOKEN!;
 const scenario = process.env.HOMEPILOT_PHASE6_SCENARIO!;
-const evidence = join(process.cwd(), "..", "artifacts", "verification", "phase6", "screenshots");
+const evidence = process.env.HOMEPILOT_PHASE6_EVIDENCE_DIR
+  ? resolve(process.env.HOMEPILOT_PHASE6_EVIDENCE_DIR)
+  : join(process.cwd(), "..", "artifacts", "verification", "phase6", "screenshots");
 
 async function api<T>(page: Page, path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const result = await page.evaluate(async ({ path, method, body, headers }) => {

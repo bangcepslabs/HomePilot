@@ -46,3 +46,23 @@
 - TLS, 관리자 초기 설정, 백업/복원, 업데이트/롤백 절차를 운영 환경에서 확인한다.
 - 실제 알림 대상과 AI provider는 별도 계정·비밀 관리·비용 검토 후 승인한다.
 - 모바일 PWA 설치, 실제 GPU의 렌더링과 장시간 브라우저 자원 사용을 실기기에서 측정한다.
+- Ubuntu 호스트, 운영 Docker 권한, 외부 알림, AI CLI 격리 및 실제 executor는 운영 적용 전 별도 검증한다.
+
+## 전체 시스템 구현 점검
+
+기존 27개 항목은 Phase 8 UI 제품 범위 점검이다. 아래는 백엔드·운영 영역을 보완해서 구분한다.
+
+| 영역 | 코드/문서 근거 | 구현과 남은 제한 |
+| --- | --- | --- |
+| 호스트 collector | `backend/homepilot/collectors/host.py`, `deploy/host-agent/` | 인터페이스 및 agent 코드가 있다. Ubuntu host scope·권한·systemd 실환경은 미검증. |
+| Docker 관측 | `backend/homepilot/services/docker_collector.py`, `docs/DOCKER_AUTHORIZATION.md` | 기본 비활성. Docker daemon 권한이 collector 침해 시 남을 수 있어 운영 준비 완료가 아니다. |
+| Service registry/adapter | `backend/homepilot/api/service_routes.py`, `backend/homepilot/services/adapters.py`, `docs/SERVICE_INTEGRATION_CONTRACTS.md` | 확장 경로와 HTTP health 구현이 있다. BlogPilot, PublicHub, Immich 실제 계약·credentials 검증은 보류. |
+| 상태·이력·집계 | backend API, `backend/homepilot/services/aggregation.py`, `docs/DATA_RETENTION.md` | SQLite 기반 구현/테스트가 있다. 장기 실데이터량, Ubuntu 정확성, 운영 retention은 재확인 필요. |
+| 알림/incident | `backend/homepilot/services/alerting.py`, `docs/ALERTING_ARCHITECTURE.md` | 내부 outbox 및 mock 경로 검증. 실제 외부 채널은 기본 비활성. |
+| 인증·감사 | `backend/homepilot/core/auth.py`, API routes 및 DB models | 관리자 인증/세션/감사 흐름이 있다. HTTPS proxy·운영 계정 정책은 Ubuntu에서 검증해야 한다. |
+| recovery worker/executor | `backend/homepilot/services/recovery_worker.py`, `backend/homepilot/services/executor_boundary.py` | TEST loopback 통합에서 검증. 운영 Executor·daemon 권한 경계는 활성화하지 않는다. |
+| AI analysis/provider | `backend/homepilot/services/analysis.py`, `backend/homepilot/services/ai_analysis.py` | provider 구조가 있다. Codex CLI 실행 및 OS sandbox의 실효성은 미검증이라 운영 호출하지 않는다. |
+| 배포/보호 | `deploy/compose.yaml`, `deploy/scripts/`, `docs/BACKUP_RESTORE.md` | 설치·backup·restore·rollback·진단 코드와 격리 lifecycle이 있다. 실제 NAS 설치·storage target 검증은 미완료. |
+| 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
+
+현재 checkout에서는 backend pytest 170개, Ruff, compileall, frontend typecheck/ESLint/Vitest 10개/production build, Docker Compose 설정 및 추적 파일 Gitleaks snapshot을 실행했다. 실제 FastAPI/SQLite 브라우저 통합 Linux job은 workflow에 추가했으며, runner 결과가 나기 전에는 통과로 판정하지 않는다.

@@ -278,7 +278,7 @@ Phase 6-D 코드는 TEST 전용으로만 활성화할 수 있습니다. 운영 �
 - 해당 run의 Gitleaks는 checkout 범위에서 1 commit을 검사해 leak 없음으로 종료했다. 전체 Git 이력 검사는 별도 증거가 아니며 이번 결과로 전체 이력 통과를 주장하지 않는다.
 - 수정 커밋의 기본 CI [run 52239161911](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161911)은 pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime build/Trivy 및 frontend typecheck, ESLint, Vitest, build, Playwright를 포함해 성공했다.
 - 수정 커밋 Docker workflow [run 52239161834](https://github.com/bangcepslabs/HomePilot/actions/runs/52239161834)의 Docker integration 및 image-security는 성공했다. 통합 JSON은 [docker-integration.json](../artifacts/verification/phase6/integration/run-52239161834/docker-integration.json)에 저장했다. 실제 격리 daemon과 collector/API projection, 중지/복구/삭제/재생성 처리 통과, collector 준비 2043.819ms, 첫 API 요청 25.234ms, 5/10/30 container short-scale 21/45/74 요청에서 누락 및 중복 logical ID 0건을 기록했다. 동적 metric 값 자체는 daemon과 직접 비교하지 않았다.
-- 기준 SHA `0f84dfdf9da5c99501afddf2dfdc39817e3f126f`의 shallow checkout Gitleaks 검사에서 rule `generic-api-key`가 `docs/PHASE_6_REPORT.md:281`을 탐지했다. 원인은 테스트 incident grouping 식별자를 보고서 예시에 다시 적은 것이며 인증정보가 아니다. 문서에서 식별자 문자열을 제거했고 Gitleaks 예외는 추가하지 않았다.
+- 기준 SHA `Phase 6 ?? ??`의 shallow checkout Gitleaks 검사에서 rule `generic-api-key`가 `docs/PHASE_6_REPORT.md:281`을 탐지했다. 원인은 테스트 incident grouping 식별자를 보고서 예시에 다시 적은 것이며 인증정보가 아니다. 문서에서 식별자 문자열을 제거했고 Gitleaks 예외는 추가하지 않았다.
 
 ### 구현 결함과 데이터 보존 수정
 

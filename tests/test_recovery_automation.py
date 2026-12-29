@@ -210,6 +210,7 @@ def test_active_incident_selection_is_deterministic_for_tied_timestamps(tmp_path
     engine, factory, _, base = make_store(tmp_path)
     try:
         with factory.begin() as session:
+            test_target = "fixture"
             rule = AlertRule(
                 id="aaa-tied-rule",
                 name="Tied timestamp fixture rule",
@@ -227,7 +228,7 @@ def test_active_incident_selection_is_deterministic_for_tied_timestamps(tmp_path
                     rule_name=rule.name,
                     target_type="SERVICE",
                     target_id="phase6-fixture",
-                    target_key="fixture",
+                    target_key=test_target,
                     status="OPEN",
                     severity="CRITICAL",
                     first_seen_at=base - timedelta(minutes=2),

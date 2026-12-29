@@ -10,6 +10,7 @@ Phase 8은 회사 개발 환경에서 배포 준비와 제품 구현을 진행�
 | 8-B | Host Agent, 보안 설정, Docker/Executor 권한 경계 | 코드와 통합 테스트가 있으나 Ubuntu/systemd/HTTPS 및 daemon 권한 운영 검증 미완료 |
 | 8-C | 외부 서비스 adapter, secret-file 처리, durable replay 기반 | 개발/격리 검증 범위. 실제 외부 계정 및 서비스 연동 미검증 |
 | 8-UI | 제품 화면, 가상 사무실, 사용자 설정과 독립 데모 | 로컬 검증 결과는 [Phase 8 UI 보고서](PHASE_8_UI_REPORT.md) 참조 |
+| 8-Integration Demo | 실제 FastAPI/격리 SQLite와 브라우저 recovery 흐름 | 공통 Windows/Linux harness와 GitHub Linux job 구현. 새 workflow 실행 증거 대기 |
 | 8-D | Linux 배포 사전 검증 및 90분 장기 검증 | 시작 전 또는 결과 미확인 상태. 완료로 표시하지 않음 |
 | 8-E~8-G | Ubuntu 배포, 운영 서비스 연결, 운영 안정성 | 수행하지 않음. 별도 승인 필요 |
 
@@ -27,6 +28,8 @@ Phase 8은 회사 개발 환경에서 배포 준비와 제품 구현을 진행�
 Phase 8-A/B/C 상세는 각 하위 보고서를 참조한다. 지금까지 확인된 범위에는 backend/frontend 테스트, Ruff, compileall, 로컬 Compose parse, 그리고 격리된 UI demo가 포함된다. Windows 호스트 환경에서 실제 Ubuntu 운영 검증은 하지 않았다.
 
 Phase 8 UI 작업에서 backend 170개 테스트와 frontend Vitest 10개가 통과했다. 기존 Playwright 실행은 24개 통과와 계정이 없어 실행할 수 없던 실제 서비스 통합 2개 건너뜀이다. UI bundle/렌더링과 시연 증거의 세부사항은 `docs/PHASE_8_UI_REPORT.md`에 있다.
+
+Phase 8 통합 데모는 기존 recovery browser harness를 재사용해 manual, automatic, circuit 시나리오에서 실제 FastAPI/SQLite, loopback health/recovery fixture와 TEST executor를 사용한다. 임시 관리자 secret은 실행 중 생성하며 결과 파일에 포함하지 않는다. API/frontend port와 evidence 경로는 workflow 환경 변수로 설정할 수 있다. Linux job 결과는 아직 확보하지 않았다. [통합 데모 안내](INTEGRATION_DEMO.md)를 참조한다.
 
 로컬 Gitleaks/Trivy binary가 없어 Phase 8 UI 변경 기준 전체 이력 검사, 이미지별 High/Critical 결과 및 SBOM 갱신은 확인하지 못했다. 기존 커밋의 검사 결과를 이번 변경의 새 검사 결과로 대신하지 않는다. GitHub Actions 새 결과를 확인하지 않았으므로 CI 통과를 주장하지 않는다.
 

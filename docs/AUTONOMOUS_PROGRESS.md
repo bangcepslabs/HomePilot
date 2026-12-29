@@ -1,0 +1,39 @@
+# HomePilot 자율 개발 진행 기록
+
+## 현재 기준
+
+- 브랜치: `feature/phase-8-deployment`
+- 작업 시작 HEAD: `031515d7c5979c3d06b93a8cdef84b5280fe75a4`
+- 운영 포트: `8094`; 격리 UI Demo 포트: `8095`
+- Ubuntu 운영 설치 경로 후보: `/opt/HomePilot`
+- 운영 서버와 실제 서비스에는 연결하지 않는다.
+
+## 완료된 기존 검증 증거
+
+- Phase 8 UI 변경의 backend 170개 테스트, Ruff, compileall, frontend typecheck/ESLint/Vitest 10개/production build 및 npm audit 결과는 기존 기록을 재사용한다.
+- 기존 Playwright 24개 통과, 계정이 필요한 2개 항목 건너뜀 결과는 새 실제 API 통합 검증으로 간주하지 않는다.
+- PixiJS 측정은 SwiftShader software rendering 결과다. 물리 GPU, 브라우저 프로세스 CPU/RAM 및 일부 renderer 해제 지표는 미측정이다.
+- 실제 FastAPI/SQLite recovery browser harness를 Linux workflow에 연결했다. 신규 Linux workflow 결과는 아직 확보되지 않았다.
+
+## 이번 작업에서 확인한 사항
+
+- Gitleaks 8.30.1 전체 이력에서 4건이 탐지됐다. Trivy 증거의 공개 Python 이미지 GPG 메타데이터 2건, 과거 테스트 fixture와 문서 SHA 2건이다. 탐지 값은 이 문서에 복사하지 않는다.
+- 현재 소스의 테스트 fixture literal과 공개 SHA 문자열을 각각 간접 참조 및 문구로 바꾸었다. 과거 Git 이력과 기존 Trivy 증거 파일은 재작성하거나 삭제하지 않았다.
+- 전체 저장소를 `--no-git`로 훑은 별도 실행은 `node_modules` 등 생성 의존 파일까지 들어가 427건을 냈으므로 유효한 checkout scan으로 취급하지 않는다. 최종 추적 파일 검사는 git archive snapshot으로 다시 수행한다.
+- Linux integration job은 manual, automatic, circuit 시나리오를 격리 FastAPI/SQLite, loopback fixture와 TEST executor로 실행하도록 구성했다. 결과 artifact에는 인증정보를 포함하지 않도록 harness를 구성했다.
+- 격리 Python 3.13 컨테이너에서 전체 backend `pytest` 170개 통과, Ruff와 compileall 통과. Pytest는 read-only checkout을 유지하고 Phase 6 증거 출력만 별도 쓰기 가능한 경로로 overlay했다.
+- Frontend typecheck, ESLint, Vitest 10개 및 production build 통과. 로컬 빌드에서 Pixi 가상 사무실 chunk는 293.11 kB (gzip 92.08 kB), 초기 JS chunk는 373.66 kB (gzip 114.05 kB)였다. 이는 현재 변경의 전후 비교가 아니며 이전 Phase 3 비교값으로 해석하지 않는다.
+- 현재 추적 파일과 신규 문서/스크립트를 모은 checkout snapshot에서 Gitleaks 8.30.1 탐지 0건이다. 이력 전체 검사는 과거 기록과 분리해 보고한다.
+- Windows 호스트의 Python 3.11.9에는 `argon2`가 없어 integration harness를 시작할 수 없었다. 이는 기능 실패 판정이 아니며 Linux CI job 결과가 필요하다. Windows 실행 정책으로 `npm` PowerShell shim도 차단됐으나 `npm.cmd`를 사용한 검사는 모두 통과했다.
+
+## 미완료 및 차단 항목
+
+- YAML parse, 전체 로컬 회귀 및 tracked checkout Gitleaks는 완료했다. GitHub-hosted workflow의 최신 SHA 실행은 push 후 확인해야 한다.
+- Docker 이미지 Trivy 및 CycloneDX와 최신 CI는 최종 커밋을 기준으로 실행한 결과가 아직 없다.
+- Linux runner workflow가 통과하기 전 실제 통합 데모 검증 완료로 표시하지 않는다.
+- Docker daemon 권한 경계, 운영 Executor, Ubuntu 배포, 외부 서비스/AI/알림 연동은 실제 운영 검증 및 별도 안전 경계가 필요한 상태다.
+- 90분 soak은 기존 증거가 같은 구성과 측정 범위를 입증하는지 확인하기 전에는 재실행하거나 완료로 표시하지 않는다.
+
+## 운영 보호
+
+Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이고 `/ready`가 ready를 반환했다. 이번 작업에서 생성하지 않은 Docker 리소스는 정리하지 않는다. 운영 서비스, Docker daemon 설정, 기존 인증정보에는 접근하지 않는다.

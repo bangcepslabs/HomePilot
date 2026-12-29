@@ -23,8 +23,8 @@ from homepilot.core.config import Settings  # noqa: E402
 from homepilot.db.models import ActionRequest, Admin, Base  # noqa: E402
 from homepilot.main import create_app  # noqa: E402
 
-API_PORT = 8094
-FRONTEND_PORT = 5173
+API_PORT = int(os.environ.get("HOMEPILOT_PHASE6_API_PORT", "8094"))
+FRONTEND_PORT = int(os.environ.get("HOMEPILOT_PHASE6_FRONTEND_PORT", "5173"))
 
 
 class FixtureHandler(BaseHTTPRequestHandler):
@@ -173,14 +173,31 @@ def main() -> int:
                     "HOMEPILOT_PHASE6_FIXTURE_PORT": str(fixture.server_port),
                     "HOMEPILOT_PHASE6_FIXTURE_TOKEN": FixtureHandler.token,
                     "HOMEPILOT_PHASE6_SCENARIO": scenario,
+                    "HOMEPILOT_PHASE6_API_URL": f"http://127.0.0.1:{API_PORT}",
+                    "HOMEPILOT_PHASE6_FRONTEND_PORT": str(FRONTEND_PORT),
+                    "HOMEPILOT_PHASE6_EVIDENCE_DIR": str(
+                        Path(
+                            os.environ.get(
+                                "HOMEPILOT_PHASE6_EVIDENCE_DIR",
+                                ROOT
+                                / "artifacts"
+                                / "verification"
+                                / "phase6"
+                                / "integration",
+                            )
+                        ).resolve()
+                    ),
                     "CI": "1",
                 }
             )
+            npm_command = (
+                ["cmd.exe", "/c", "npm.cmd"]
+                if os.name == "nt"
+                else ["npm"]
+            )
             completed = subprocess.run(
                 [
-                    "cmd.exe",
-                    "/c",
-                    "npm.cmd",
+                    *npm_command,
                     "run",
                     "e2e",
                     "--",
@@ -207,14 +224,13 @@ def main() -> int:
                     "executor_calls": FixtureHandler.calls,
                     "unexpected_worker_errors": error_counter.records,
                 }
-            out = (
-                ROOT
-                / "artifacts"
-                / "verification"
-                / "phase6"
-                / "integration"
-                / f"phase6e-{scenario}-browser.json"
+            evidence_dir = Path(
+                os.environ.get(
+                    "HOMEPILOT_PHASE6_EVIDENCE_DIR",
+                    ROOT / "artifacts" / "verification" / "phase6" / "integration",
+                )
             )
+            out = evidence_dir / f"phase6e-{scenario}-browser.json"
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(json.dumps(result, indent=2), encoding="utf-8")
             print(json.dumps(result, indent=2))
