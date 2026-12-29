@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-async function signedIn(page: import("@playwright/test").Page) {
+async function signedIn(page: import("@playwright/test").Page, notificationFixture: { items: unknown[]; total: number; unread_count: number; limit: number; offset: number } = { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 }) {
   await page.route("**/api/v1/auth/me", async (route) => {
     if (route.request().method() === "GET") await route.fulfill({ status: 200, json: { username: "테스트 관리자" } });
     else await route.continue();
   });
-  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: notificationFixture }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.3.0", environment: "test-fixture", started_at_utc: "2026-12-21T00:00:00Z", uptime_seconds: 2400, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: "2026-12-21T00:00:00Z", consecutive_failures: 0, database_size_bytes: 65536, database_wal_size_bytes: 0 } }));
   await page.route("**/api/v1/dashboard/summary", (route) => route.fulfill({ json: { services: { total: 1, enabled: 1, health: { UNKNOWN: 0, HEALTHY: 1, DEGRADED: 0, UNHEALTHY: 0, OFFLINE: 0, STALE: 0 } }, events_last_24h: {}, docker: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED" } } }));
   await page.route("**/api/v1/host/metrics/current", (route) => route.fulfill({ json: { host_id: "fixture-host", measured_at_utc: "2026-12-21T00:00:00Z", freshness: "FRESH", collection_mode: "MOCK", observed_scope: "synthetic test fixture", collection_state: "RUNNING", quality: "MOCK", quality_reason: null, cpu_percent: 31.4, cpu_per_core_percent: [31.4], memory_total_bytes: 8_589_934_592, memory_available_bytes: 4_294_967_296, memory_used_bytes: 4_294_967_296, memory_percent: 50, swap_total_bytes: null, swap_used_bytes: null, swap_percent: null, disk_total_bytes: null, disk_used_bytes: null, disk_free_bytes: null, disk_percent: null, network_bytes_sent: 1024, network_bytes_received: 2048, uptime_seconds: 3600, temperatures_celsius: {}, unsupported: {} } }));
@@ -27,6 +27,7 @@ test("AI analysis panel submits a read-only job and renders the saved result", a
   await page.route("**/api/v1/analysis/anomalies?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/analysis/trends?*", (route) => route.fulfill({ json: { items: [], total: 0 } }));
   await page.route("**/api/v1/analysis/incidents?*", (route) => route.fulfill({ json: { incident_count: 0, open_count: 0, resolved_count: 0, mean_resolution_seconds: null, repeated_target_count: 0, action_count: 0, verified_recovery_count: 0, execution_success_count: 0 } }));
+  await page.route("**/api/v1/services?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { selected_provider: "RULE", provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
   await page.route("**/api/v1/ai/usage", (route) => route.fulfill({ json: { scope: "HomePilot-local-provider-calls", provider_calls_today: 0, daily_limit: 3, timezone: "Asia/Seoul", tokens: null, cost: null } }));
   await page.route("**/api/v1/ai/reports?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
@@ -109,8 +110,7 @@ test("service registration and settings use only the existing same-origin regist
 });
 
 test("alert center renders notification and incident states from explicit API fixtures", async ({ page }) => {
-  await signedIn(page);
-  await page.route("**/api/v1/notifications?**", (route) => route.fulfill({ json: { items: [{ id: "notification-fixture", incident_id: "incident-fixture", notification_type: "TRIGGERED", severity: "CRITICAL", title: "Fixture CPU alert", message: "Synthetic fixture threshold breach", created_at: "2026-12-22T00:00:00Z", read_at: null }], total: 1, unread_count: 1, limit: 50, offset: 0 } }));
+  await signedIn(page, { items: [{ id: "notification-fixture", incident_id: "incident-fixture", notification_type: "TRIGGERED", severity: "CRITICAL", title: "Fixture CPU alert", message: "Synthetic fixture threshold breach", created_at: "2026-12-22T00:00:00Z", read_at: null }], total: 1, unread_count: 1, limit: 50, offset: 0 });
   await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [{ id: "incident-fixture", rule_id: "rule-fixture", rule_name: "CPU fixture", target_type: "HOST", target_id: null, status: "OPEN", severity: "CRITICAL", first_seen_at: "2026-12-22T00:00:00Z", last_observed_at: "2026-12-22T00:01:00Z", resolved_at: null, observed_value: 96, cause: "Synthetic threshold breach", acknowledgement_note: null, closure_reason: null }], total: 1, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/alert-rules", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/notification-channels", (route) => route.fulfill({ json: [{ id: "in-app", name: "HomePilot internal", channel_type: "IN_APP", enabled: true, config: {}, created_at: "2026-12-22T00:00:00Z", updated_at: "2026-12-22T00:00:00Z" }] }));
@@ -136,6 +136,9 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: "blogpilot-fixture", state: "WORKING", reason: "fixture only", observed_at: "2026-12-21T00:00:00Z", task_completed_at: null }] }));
   await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
   await page.goto("/office");
   await expect(page.getByTestId("office-page-title")).toBeVisible();
   await expect(page.getByText("BlogPilot fixture").first()).toBeVisible();
@@ -161,6 +164,9 @@ test("virtual office fixture presents each API character state without inferred 
   await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: states.map((state) => ({ service_id: `state-${state.toLowerCase()}`, state, reason: "fixture only", observed_at: now, task_completed_at: null })) }));
   await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
   await page.goto("/office");
   await expect(page.getByTestId("office-page-title")).toBeVisible();
   await expect(page.locator(".office-service-list li")).toHaveCount(7);
