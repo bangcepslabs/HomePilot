@@ -27,7 +27,8 @@ export function officeLayout(count: number, columns = 5) {
   const safeCount = Math.max(0, count);
   const safeColumns = Math.max(1, columns);
   const rowColumns = Math.min(safeColumns, safeCount || 1);
-  const firstColumnX = safeCount > safeColumns ? 144 : (1020 - (rowColumns - 1) * 182) / 2;
+  const layoutColumns = safeCount > safeColumns ? safeColumns : rowColumns;
+  const firstColumnX = (1020 - (layoutColumns - 1) * 182) / 2;
   return Array.from({ length: safeCount }, (_, index) => ({
     index,
     x: firstColumnX + (index % safeColumns) * 182,

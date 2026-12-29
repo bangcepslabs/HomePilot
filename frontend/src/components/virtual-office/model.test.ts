@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
 import { combineOfficeServices, officeLayout, officeState, serviceRole } from "./model";
+import { safeDisplayName } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
   id: "sample", name: "Sample", service_type: "APPLICATION", description: null, target_url: null,
@@ -27,7 +28,7 @@ describe("virtual office status mapping", () => {
     expect(officeLayout(1)[0]).toEqual({ index: 0, x: 510, y: 360 });
     expect(officeLayout(2).map(({ x }) => x)).toEqual([419, 601]);
     expect(officeLayout(30)).toHaveLength(30);
-    expect(officeLayout(30)[29]).toEqual({ index: 29, x: 872, y: 990 });
+    expect(officeLayout(30)[29]).toEqual({ index: 29, x: 874, y: 990 });
   });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");
@@ -36,5 +37,10 @@ describe("virtual office status mapping", () => {
     expect(serviceRole(service({ id: "immich-main" }))).toBe("사진 관리자");
     expect(serviceRole(service({ id: "docker-collector" }))).toBe("서버 엔지니어");
     expect(serviceRole(service({ id: "custom" }))).toBe("기본 캐릭터");
+  });
+  it("keeps local display names separate and bounded", () => {
+    expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");
+    expect(safeDisplayName("   ", "Service name")).toBe("Service name");
+    expect(safeDisplayName("x".repeat(80), "fallback")).toHaveLength(32);
   });
 });

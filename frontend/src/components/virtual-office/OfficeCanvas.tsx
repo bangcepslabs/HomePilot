@@ -2,17 +2,18 @@ import { useEffect, useRef } from "react";
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from "pixi.js";
 import type { OfficeService } from "./model";
 import { officeLayout } from "./model";
+import type { CharacterPreference } from "./officePreferences";
 
-type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; onReady: (ready: boolean) => void };
+type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
 const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db };
 const palette = ["#478e88", "#5974c1", "#bc7758", "#805a9b", "#5286a6", "#b66b85", "#768e54", "#bf8a3c"];
 
-function charTexture(state: string, index: number, id: string) {
+function charTexture(state: string, index: number, id: string, preference?: CharacterPreference) {
   const canvas = document.createElement("canvas"); canvas.width = 40; canvas.height = 54;
   const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("2D canvas is unavailable");
   ctx.imageSmoothingEnabled = false;
   const hash = [...id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
-  const coat = palette[(hash + index) % palette.length] ?? palette[0]!;
+  const coat = palette[preference?.palette ?? ((hash + index) % palette.length)] ?? palette[0]!;
   const hair = ["#352d38", "#604338", "#353f50", "#76523f"][hash % 4] ?? "#352d38";
   ctx.fillStyle = "#39404b"; ctx.fillRect(10, 44, 7, 9); ctx.fillRect(23, 44, 7, 9);
   ctx.fillStyle = "#d5b393"; ctx.fillRect(7, 46, 11, 4); ctx.fillRect(22, 46, 11, 4);
@@ -24,9 +25,11 @@ function charTexture(state: string, index: number, id: string) {
   ctx.fillStyle = "#f1d69b"; ctx.fillRect(18, 22, 4, 2);
   ctx.fillStyle = "#e9e5dc"; ctx.fillRect(16, 30, 8, 10);
   ctx.fillStyle = `#${(stateColors[state] ?? stateColors.UNKNOWN!).toString(16).padStart(6, "0")}`; ctx.fillRect(17, 31, 6, 6);
-  if (hash % 3 === 0) { ctx.fillStyle = "#f4d47f"; ctx.fillRect(29, 28, 5, 6); } // badge
-  if (hash % 3 === 1) { ctx.fillStyle = "#d7eef3"; ctx.fillRect(10, 14, 5, 2); ctx.fillRect(24, 14, 5, 2); } // glasses
-  if (hash % 3 === 2) { ctx.fillStyle = "#d2e9dc"; ctx.fillRect(28, 31, 5, 11); } // notebook
+  const role = preference?.role ?? ["operator", "engineer", "analyst", "archivist", "coordinator"][hash % 5];
+  if (role === "engineer") { ctx.fillStyle = "#edbd57"; ctx.fillRect(7, 7, 26, 4); ctx.fillRect(9, 4, 4, 5); ctx.fillRect(27, 4, 4, 5); }
+  if (role === "analyst") { ctx.fillStyle = "#d7eef3"; ctx.fillRect(10, 14, 7, 2); ctx.fillRect(23, 14, 7, 2); ctx.fillRect(18, 14, 4, 2); }
+  if (role === "archivist") { ctx.fillStyle = "#f2d893"; ctx.fillRect(9, 8, 22, 3); }
+  if (role === "coordinator") { ctx.fillStyle = "#e47a69"; ctx.fillRect(17, 28, 7, 5); }
   const texture = Texture.from(canvas); texture.source.scaleMode = "nearest"; return texture;
 }
 
@@ -44,7 +47,7 @@ function drawPlant(g: Graphics, x: number, y: number, scale = 1) {
   }
 }
 
-function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number) {
+function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number, decorations: boolean) {
   const dark = theme === "dark";
   g.rect(0, 0, width, height).fill(dark ? 0x29333f : 0xc8bfae);
   g.rect(0, 0, width, 315).fill(dark ? 0x34414d : 0xd5cebf);
@@ -75,13 +78,13 @@ function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: n
   // Command center on the left
   panel(g, 36, 142, 210, 26, dark ? 0x536b78 : 0x8e9f9d); g.rect(46, 147, 190, 5).fill(0xd4b378);
   for (const x of [56, 114, 172]) { g.rect(x, 108, 42, 31).fill(0x35424f); g.rect(x + 4, 112, 34, 22).fill(0x5797a2); g.rect(x + 7, 116, 28, 3).fill(0x91d3ce); }
-  drawPlant(g, 286, 123, 0.95);
+  if (decorations) drawPlant(g, 286, 123, 0.95);
   // AI lab in the middle
   panel(g, 374, 142, 271, 26, dark ? 0x536b78 : 0x8e9f9d); g.rect(385, 147, 249, 5).fill(0xb58161);
   g.rect(396, 87, 72, 48).fill(0x35404c); g.rect(402, 92, 60, 35).fill(0x7563a8); g.rect(409, 98, 19, 3).fill(0x85d5dd); g.rect(409, 105, 43, 3).fill(0xf1d58e);
   g.rect(486, 96, 53, 38).fill(0x455663); g.rect(491, 101, 43, 28).fill(0x2e7585); g.circle(512, 115, 7).fill(0x87d6c6);
   g.rect(556, 95, 60, 40).fill(0x424b58); g.rect(561, 100, 50, 29).fill(0x8c789e); g.rect(568, 106, 36, 3).fill(0xf3ca75);
-  drawPlant(g, 620, 120, 0.75);
+  if (decorations) drawPlant(g, 620, 120, 0.75);
   // Server room racks at right, no Docker integration implied
   for (const x of [704, 774, 844, 914]) {
     panel(g, x, 78, 56, 75, dark ? 0x282d39 : 0x444752, 0x252c37);
@@ -99,23 +102,23 @@ function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: n
   // Lounge vignette at left lower edge
   g.roundRect(43, 245, 120, 57, 9).fill(dark ? 0x495563 : 0x82909a);
   g.roundRect(56, 252, 95, 30, 7).fill(0x528c9a); g.rect(62, 256, 82, 5).fill(0x79b7b4);
-  g.circle(192, 274, 18).fill(0xc39261); g.circle(192, 268, 18).fill(0xdab778); drawPlant(g, 278, 273, 0.75);
+  g.circle(192, 274, 18).fill(0xc39261); g.circle(192, 268, 18).fill(0xdab778); if (decorations) drawPlant(g, 278, 273, 0.75);
   // Office desktop row frames, repeated workspaces below room zones
   for (let y = 326; y < height; y += 126) {
     g.rect(20, y - 12, width - 40, 3).fill(dark ? 0x43505c : 0x9b8d7e);
-    for (let x = 28; x < width; x += 182) drawPlant(g, x + 86, y + 5, 0.32);
+    if (decorations) for (let x = 28; x < width; x += 182) drawPlant(g, x + 86, y + 5, 0.32);
   }
 }
 
-export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, onReady }: Props) {
+export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, characterPreferences = {}, decorations = true, columns = 5, onReady }: Props) {
   const mountRef = useRef<HTMLDivElement>(null); const appRef = useRef<Application | null>(null); const redrawRef = useRef<() => void>(() => undefined);
-  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const readyRef = useRef(onReady);
-  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; readyRef.current = onReady; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onReady]);
+  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const readyRef = useRef(onReady); const preferencesRef = useRef(characterPreferences); const decorationsRef = useRef(decorations); const columnsRef = useRef(columns);
+  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; readyRef.current = onReady; preferencesRef.current = characterPreferences; decorationsRef.current = decorations; columnsRef.current = columns; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onReady, characterPreferences, decorations, columns]);
   useEffect(() => { if (reducedMotion) { appRef.current?.stop(); appRef.current?.render(); } else if (document.visibilityState === "visible") appRef.current?.start(); }, [reducedMotion]);
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    let textures: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; index: number }> = [];
+    let textures: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; index: number }> = [];
     let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let signature = "";
     const scale = () => app && mount.clientWidth ? app.canvas.width / mount.clientWidth : 1;
     const point = (event: PointerEvent) => ({ x: (event.clientX * scale() - scene.x) / scene.scale.x, y: (event.clientY * scale() - scene.y) / scene.scale.y });
@@ -125,14 +128,14 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     mount.addEventListener("pointerdown", down); mount.addEventListener("pointermove", move); mount.addEventListener("pointerup", up); mount.addEventListener("pointercancel", up);
     const draw = () => {
       if (!app) return;
-      const list = servicesRef.current; const height = Math.max(470, 342 + Math.ceil(list.length / 5) * 126); app.renderer.resize(1020, height);
-      const nextSignature = `${themeRef.current}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}`).join("/")}|${selectedRef.current ?? ""}`;
+      const list = servicesRef.current; const height = Math.max(470, 342 + Math.ceil(list.length / columnsRef.current) * 126); app.renderer.resize(1020, height);
+      const nextSignature = `${themeRef.current}|${decorationsRef.current}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
       if (nextSignature === signature) { scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render(); return; }
       signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: true, textureSource: true })); textures = []; characters = [];
-      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height); scene.addChild(background);
+      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); scene.addChild(background);
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x, w] of [["COMMAND", 43, 210], ["AI LAB", 380, 248], ["SERVER ROOM", 704, 270], ["MEETING", 724, 190], ["LOUNGE", 58, 92]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = label === "MEETING" || label === "LOUNGE" ? 285 : 23; scene.addChild(text); if (w < 0) break; }
-      const slots = officeLayout(list.length);
+      const slots = officeLayout(list.length, columnsRef.current);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const c = new Graphics();
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
@@ -140,25 +143,26 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
         c.roundRect(pos.x - 30, pos.y - 8, 60, 34, 4).fill(0x35404c); c.rect(pos.x - 25, pos.y - 3, 50, 24).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); c.rect(pos.x - 21, pos.y + 1, 42, 16).fill(themeRef.current === "dark" ? 0x162832 : 0x203f4b); c.rect(pos.x - 17, pos.y + 5, 25, 2).fill(0x79d0d3); c.rect(pos.x - 17, pos.y + 10, 35, 2).fill(0xe9d78b);
         c.roundRect(pos.x - 19, pos.y + 29, 38, 6, 2).fill(0xd8c9ab); c.rect(pos.x - 8, pos.y + 31, 17, 2).fill(0x667583);
         c.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); c.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); c.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b); scene.addChild(c);
-        if (item.state !== "OFFLINE") { const texture = charTexture(item.state, index, id); textures.push(texture); const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, index }); }
+        const preference = preferencesRef.current[id];
+        if (item.state !== "OFFLINE") { const texture = charTexture(item.state, index, id, preference); textures.push(texture); const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, index }); }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
-        const label = new Text({ text: item.service.name.slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
+        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
         const status = new Text({ text: item.state, style: new TextStyle({ fontFamily: "system-ui", fontSize: 9, fill: stateColors[item.state] ?? stateColors.UNKNOWN! }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
-        if (item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS") { const bubble = new Graphics(); bubble.roundRect(pos.x + 24, pos.y - 28, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8); bubble.circle(pos.x + 32, pos.y - 18, 3).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); const mark = new Text({ text: item.state === "ERROR" ? "!" : item.state === "SUCCESS" ? "✓" : "…", style: new TextStyle({ fontSize: 12, fill: 0x303640, fontWeight: "700" }) }); mark.x = pos.x + 37; mark.y = pos.y - 29; scene.addChild(bubble, mark); }
+        if (preference?.bubble !== false && (item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS")) { const bubble = new Graphics(); bubble.roundRect(pos.x + 24, pos.y - 28, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8); bubble.circle(pos.x + 32, pos.y - 18, 3).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); const mark = new Text({ text: item.state === "ERROR" ? "!" : item.state === "SUCCESS" ? "✓" : "…", style: new TextStyle({ fontSize: 12, fill: 0x303640, fontWeight: "700" }) }); mark.x = pos.x + 37; mark.y = pos.y - 29; scene.addChild(bubble, mark); }
       });
       app.stage.removeChildren(); app.stage.addChild(scene); scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render();
     };
     redrawRef.current = draw;
     void (async () => { try {
-      const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / 5) * 126), background: themeRef.current === "dark" ? "#29333f" : "#c8bfae", antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
+      const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), background: themeRef.current === "dark" ? "#29333f" : "#c8bfae", antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
       if (cancelled) { next.destroy(true); return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
-      next.ticker.add((ticker) => { if (ticker.lastTime % 500 < ticker.deltaMS) mount.dataset.fps = String(Math.round(ticker.FPS)); if (motionRef.current) return; for (const item of characters) { const phase = ticker.lastTime / 440 + item.index; item.sprite.y = item.baseY + (item.state === "IDLE" ? Math.sin(phase) * 1.4 : item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0); if (item.state === "WORKING") item.sprite.x += Math.sin(phase * 2) * 0.06; } });
+      next.ticker.add((ticker) => { if (ticker.lastTime % 500 < ticker.deltaMS) mount.dataset.fps = String(Math.round(ticker.FPS)); if (motionRef.current) return; for (const item of characters) { if (preferencesRef.current[item.id]?.animation === false) continue; const phase = ticker.lastTime / 440 + item.index; item.sprite.y = item.baseY + (item.state === "IDLE" ? Math.sin(phase) * 1.4 : item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0); item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); } });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
     return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: true, textureSource: true }); mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
   }, []);
-  const sceneHeight = Math.max(470, 342 + Math.ceil(services.length / 5) * 126);
+  const sceneHeight = Math.max(470, 342 + Math.ceil(services.length / columns) * 126);
   return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`Virtual office with ${services.length} registered services`} /></div>;
 }
