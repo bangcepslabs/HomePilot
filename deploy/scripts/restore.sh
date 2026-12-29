@@ -15,17 +15,22 @@ stamp="$(date -u +%Y%m%dT%H%M%S)-$(date +%s%N)"
 dest="$HP_ROOT/data/restored-$stamp.db"
 [[ ! -e "$dest" ]] || { echo "Refusing to overwrite restore destination" >&2; exit 1; }
 hp_confirm "${2:-}" "Restore as separate database $dest? Active database will not change." || exit 1
-hp_compose run --rm --no-deps -T app sh -c 'cat > /tmp/homepilot-restore-source.db && chmod 0600 /tmp/homepilot-restore-source.db && python -c '\''import os, shutil, sqlite3, tempfile; destination="/data/restored-'"$stamp"'.db"; fd, temporary=tempfile.mkstemp(prefix="homepilot-restore-",suffix=".db",dir="/tmp"); os.close(fd); s=None; d=None; created=False; complete=False
-try:
- s=sqlite3.connect("file:/tmp/homepilot-restore-source.db?mode=ro",uri=True,timeout=30); d=sqlite3.connect(temporary,timeout=30); s.backup(d); assert d.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; d.close(); d=None; s.close(); s=None
- with open(temporary,"rb") as source:
-  out=os.open(destination,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
-  created=True
-  with os.fdopen(out,"wb") as target: shutil.copyfileobj(source,target,1024*1024); target.flush(); os.fsync(target.fileno())
- complete=True
-finally:
- if d is not None: d.close()
- if s is not None: s.close()
- if created and not complete and os.path.exists(destination): os.unlink(destination)
- if os.path.exists(temporary): os.unlink(temporary)\''' < "$backup"
+container_dest="/data/restored-$stamp.db"
+hp_compose run --rm --no-deps -T app sh -c '
+set -eu
+destination="$1"
+source=/tmp/homepilot-restore-source.db
+restored=/tmp/homepilot-restore-verified.db
+complete=0
+cleanup() {
+  if [[ "$complete" != 1 ]]; then rm -f -- "$destination"; fi
+  rm -f -- "$source" "$restored"
+}
+trap cleanup EXIT
+cat > "$source"
+chmod 0600 "$source"
+python -c "import sqlite3; s=sqlite3.connect(\"file:$source?mode=ro\",uri=True,timeout=30); d=sqlite3.connect(\"$restored\",timeout=30); s.backup(d); assert d.execute(\"PRAGMA integrity_check\").fetchone()[0] == \"ok\"; d.close(); s.close()"
+(set -C; cat "$restored" > "$destination")
+complete=1
+' restore "$container_dest" < "$backup"
 echo "Restored as a separate file. The active database was not replaced: $dest"
