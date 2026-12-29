@@ -13,7 +13,9 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.add_column("service_observations", sa.Column("adapter_version", sa.String(32), nullable=True))
+    op.add_column(
+        "service_observations", sa.Column("adapter_version", sa.String(32), nullable=True)
+    )
     op.add_column(
         "service_observations",
         sa.Column("connection_state", sa.String(24), nullable=False, server_default="UNKNOWN"),
@@ -22,7 +24,9 @@ def upgrade() -> None:
         "service_observations",
         sa.Column("database_state", sa.String(24), nullable=False, server_default="UNKNOWN"),
     )
-    op.add_column("service_observations", sa.Column("service_version", sa.String(128), nullable=True))
+    op.add_column(
+        "service_observations", sa.Column("service_version", sa.String(128), nullable=True)
+    )
     op.add_column("service_observations", sa.Column("uptime_seconds", sa.Float(), nullable=True))
     op.add_column(
         "service_observations",

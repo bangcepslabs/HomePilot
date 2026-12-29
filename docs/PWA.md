@@ -1,18 +1,13 @@
-# PWA 구성과 캐시 정책
+# PWA 및 캐시 경계
 
-## 현재 구현
+## 구현
 
-- `frontend/index.html`이 Web App Manifest와 theme color를 연결합니다.
-- manifest는 standalone display, 저장소 자체 SVG 192/512 아이콘, `any maskable` 아이콘 용도를 선언합니다.
-- Service Worker 등록은 secure context 및 브라우저 지원 확인 뒤에 수행합니다. 로컬 HTTP loopback도 secure context로 취급될 수 있습니다.
-- 설정 화면은 Service Worker 준비 및 브라우저 설치 이벤트를 안내합니다. 설치 이벤트가 없는 브라우저에서는 설치 버튼을 임의로 노출하지 않습니다.
+Frontend에는 Web App Manifest, 앱 아이콘과 theme color가 있다. Service Worker는 지원 브라우저의 secure context에서 등록한다. localhost는 브라우저의 secure-context 예외로 취급될 수 있다.
 
-## 캐시 allowlist
+Service Worker 캐시는 같은 origin의 정적 `/assets/` 및 `/icons/` GET 리소스로 제한한다. HTML navigation, API, 인증 세션, CSRF, 운영 데이터, incident, 복구 및 AI 결과는 캐시하지 않는다. 따라서 오프라인 상태에서도 최신 운영 현황을 사용할 수 있다고 보장하지 않는다.
 
-Service Worker는 same-origin GET의 `/assets/`와 `/icons/` 자원만 캐시합니다. `/`, HTML navigation, `/api/`, 로그인·세션·CSRF, 메트릭, 장애/복구, AI 결과는 캐시하지 않습니다. 네트워크가 끊긴 상태에서 저장된 운영 데이터를 정상 최신값처럼 표시하지 않습니다.
+## 확인된 상태와 제한
 
-새 정적 자산 경로를 캐시 대상으로 추가할 때에는 경로 allowlist와 개인정보 영향부터 다시 검토합니다. HTTPS를 사용하지 않는 LAN 접근에서는 Service Worker 설치가 브라우저에 의해 제한될 수 있습니다.
+개발 Chromium에서 manifest, worker 등록 경로 및 정적 자산 cache allowlist를 확인했다. Phase 8 UI 데모 Compose의 화면 반응형 검사는 별도로 수행했지만 실제 Android/iOS 설치, push 알림, 오프라인 재로그인 또는 브라우저별 캐시 제거는 확인하지 않았다.
 
-## 검증 경계
-
-개발 브라우저에서 manifest, secure-context 등록 코드, 정적 아이콘 캐시 경계를 확인할 수 있습니다. 실제 모바일 홈 화면 설치, 앱 아이콘 렌더링, HTTPS reverse proxy 구성 및 실기기 오프라인 동작은 운영 환경 검증 전입니다.
+모바일에서 설치 여부를 확인하고, 로그아웃과 사용자 전환 때 민감한 정보가 캐시되지 않는지 운영 HTTPS 구성에서 검증해야 한다. 정적 자산 캐시 경로를 늘릴 경우 API 또는 사용자 데이터가 포함되지 않는지 다시 검토한다.

@@ -1,66 +1,77 @@
-# Phase 8 UI 제품 완성도 보고서
+# Phase 8 UI 보완 결과
 
-## 범위와 기준
+## 범위
 
-기준 커밋은 `1344057c1596975777a9552bdee08c08a362561d`이며 작업 브랜치는 `feature/phase-8-deployment`입니다. 이 작업은 기존 관제·복구·분석 API를 다시 만들지 않고, 현재 UI의 대시보드 설정, 전체 화면 보기, 가상 사무실 장면의 가독성, 사용자 설정과 정적 PWA 진입점을 보완했습니다. Demo 전용 Compose/DB와 캐릭터·공간 편집 기능은 아직 구현하지 않았습니다.
+이번 변경은 제품 화면과 가상 사무실 사용성, 격리 데모 환경에 한정했다. API 계약, 데이터베이스 schema, 운영 배포 구성은 변경하지 않았다. 데모 시나리오 데이터는 브라우저 메모리에서 만드는 합성 fixture로, 실제 서비스 관측이나 백엔드 연동 증거로 간주하지 않는다.
 
-## 구현 내용
+## 구현 및 화면 구성
 
-- 설정 화면에서 대시보드 차트, 호스트 리소스, 이벤트, 시스템 카드의 표시, 순서, 조밀도, 기본값 복원을 브라우저에 저장합니다. 감춘 카드는 polling도 멈춥니다.
-- 전체 화면 버튼은 Fullscreen API를 쓰고, 미지원 환경에서는 메뉴와 footer를 접는 집중 모드로 전환합니다.
-- 가상 사무실 배경을 바닥 타일, 창문, 안내판, 서버 상태 보드, 작업 공간, 화분으로 정리했습니다. 캐릭터는 서비스 역할별 색/소품을 가지며, 상태 표시는 실제 character state API 결과에서 옵니다.
-- 1~4개 서비스 배치를 중앙 정렬하고 30개까지의 세로 장면 크기를 캔버스 비율에 반영합니다. 관측 서비스가 늘어도 마지막 row가 부모 영역에 잘리지 않게 합니다.
-- PWA manifest, 직접 만든 SVG 아이콘, secure-context에서만 등록하는 Service Worker와 설치 상태 안내를 추가했습니다. Service Worker는 정적 `/assets/`, `/icons/` GET 자원만 캐시하며 HTML, API, 세션, CSRF, 운영 데이터를 캐시하지 않습니다.
-- 테마, 시간대, 차트 기간, 자동 갱신, 위젯 배치와 조밀도 설정은 기존 브라우저 localStorage 설정에 저장합니다. 서버 저장이나 사용자 간 동기화는 없습니다.
+- 가상 사무실을 픽셀 아트 사무 공간으로 구성했다. 작업 구역, 회의 공간, 서버 랙, 휴게 공간과 서비스별 책상을 배치한다.
+- 서비스 수에 따라 3·4·5열 배치 옵션을 제공하고, 최대 30개 서비스까지 장면을 구성한다.
+- 캐릭터를 선택하면 기존 서비스 상세 정보로 연결한다. 서비스 상태와 작업 상태를 분리하고, 알 수 없는 상태를 정상으로 표시하지 않는다. 중지 상태는 빈자리 표현을 사용한다.
+- 이름, 역할, 색상 계열, 말풍선 및 움직임 설정은 브라우저 localStorage에 보관한다. 서버로 전송하지 않는다.
+- 라이트/다크 외형, 확대·축소, 장식 및 애니메이션 줄이기 설정을 제공한다.
+- `/demo/office`는 15개 합성 시나리오를 제공한다. 실제 API 요청은 없으며 외부 서비스, DB, 알림, AI, Docker 또는 복구 작업을 호출하지 않는다.
+- 운영 기능 화면과 데모를 구분하는 안내를 표시한다. PixiJS 장면은 lazy chunk로 분리했다.
 
 ## 검증 결과
 
-| 항목 | 결과 |
+| 검사 | 결과 |
 | --- | --- |
-| 기준 커밋 및 변경 확인 | 로컬 기준 `1344057c1596975777a9552bdee08c08a362561d`; 구현 중 |
-| 프런트엔드 typecheck/lint/test/build | 최종 UI 코드 기준 typecheck, ESLint, Vitest 9개, production build 통과. gzip: 초기 JS 113.97 kB, lazy MetricChart 115.40 kB, lazy OfficeCanvas 90.48 kB |
-| 브라우저 화면 | 별도 격리 API에 연결해 로그인/대시보드/가상 사무실/설정 등을 확인한 기존 캡처가 `artifacts/verification/phase8/ui/`에 있음. 이 경로는 `.gitignore` 대상 |
-| 반응형 | 1440px/390px에서 문서 바깥 가로 overflow 0건을 관찰. UI fixture의 desktop/mobile 위젯 설정과 전체 화면 fallback 테스트 2개 통과 |
-| 실제 API와 Mock | 격리 SQLite 및 Mock collection API 응답임. 운영 서비스와 연결하지 않았고, Mock 표기를 유지 |
-| PWA 캐시 경계 | 격리 Chromium에서 worker 준비, cache `homepilot-static-v1`에 SVG 아이콘 2개, API URL 0개 확인 |
-| Pixi 성능 및 자원 해제 | 이전 단일 서비스 화면에서 약 30 FPS 관찰. 5/10/30 서비스, 실제 GPU/브라우저 CPU/RAM/heap, 페이지 이동 후 WebGL 해제 계측은 미완료 |
-| Backend pytest | 170 passed |
-| Python compileall | 통과 |
-| Ruff | 전체 검사 실패: 기존 `alembic/versions/b271f0e9c82a_service_adapter_contract.py`에서 E501 2건. 해당 migration은 이번 UI 범위 밖이라 수정하지 않음 |
-| Playwright 전체 | 전체 24-case 실행은 7 passed, 15 failed, 2 skipped. 다수 fixture가 Shell의 알림 API 응답을 제공하지 않아 401 후 로그인 화면으로 이동했고, 나머지 일부 테스트는 현재 UI의 오래된 selector/문구를 기대함. 공통 알림 fixture를 보완하고 신규 UI 전용 desktop/mobile 테스트 2개를 별도 통과시켰으나 전체 suite는 재실행하지 않음 |
-| npm audit | 0 vulnerabilities |
-| pip-audit | runtime 및 dev lock 각각 `No known vulnerabilities found` |
-| Compose | 개발 기본, `docker-collector`, `test` profile 및 운영 Compose `config --quiet` 통과. 운영 설정 검사는 예시 파일과 동일 형식의 비실제 digest를 주입한 구성 파싱만 수행 |
-| Gitleaks/Trivy/SBOM | 로컬 실행 파일 없음. 이번 변경 기준 검사는 미실행이며 성공으로 간주하지 않음 |
-| Demo 분리 | 미구현. 별도 Compose project, DB, volume, port와 안전한 seed가 필요 |
+| Frontend typecheck | 통과 |
+| ESLint | 통과 |
+| Vitest | 10개 통과 |
+| npm audit | high 이상 취약점 0개 |
+| Production build | 통과. 초기 JS 373.66 kB, gzip 114.06 kB. 가상 사무실 renderer chunk 293.11 kB, gzip 92.07 kB. 데모 페이지 chunk 5.67 kB, gzip 2.69 kB |
+| 기존 Playwright 전체 실행 | 24개 통과, 2개 건너뜀. 건너뛴 항목은 disposable 계정이 필요한 실제 서비스 연동 검증으로, 이 환경에 계정이 없어 실행하지 않았다. |
+| 데모 브라우저 검사 | 15개 시나리오, API 요청 0건, 페이지 오류 0건. 1920×1080, 1440×900, 768×1024, 390×844, 360×800에서 가로 넘침 없음 |
+| 백엔드 회귀 | 격리된 Docker test 이미지에서 170개 통과. 호스트 Python에는 해당 프로젝트 의존성이 없어 직접 실행하지 않았다. |
+| Ruff 및 compileall | 격리 test 이미지에서 통과 |
+| Compose 설정 | 기본, `docker-collector`, `test`, 운영 및 demo Compose 구성을 `config --quiet`로 확인. 운영/기본 profile 검사는 YAML 구성 확인이며 운영 서비스를 시작하지 않았다. |
 
-## 남은 범위
+### 가상 사무실 렌더링 관측
 
-- Demo 모드, 캐릭터 이름/외형/위치 저장, 사무실 배치 프리셋은 구현되지 않았습니다.
-- PixiJS는 화면 이탈·탭 비활성·reduced-motion 동작을 기존 구현대로 유지하지만, WebGL context loss 복구, 저사양 설정, pinch zoom, 휠 줌, 캐릭터 충돌 없는 이동, 30개 장면 검증은 확인되지 않았습니다.
-- 주요 상세 화면 전체를 여러 viewport와 라이트/다크로 재검토하고, 화면 전후 캡처의 인증정보 마스킹 여부를 확인해야 합니다.
-- 설치 가능 안내는 브라우저의 설치 이벤트가 있을 때만 버튼이 생깁니다. 모바일 홈 화면 추가 안내와 실기기 설치는 검증하지 않았습니다.
-- 이 변경은 Phase 8-D Linux runner 사전 검증 또는 Ubuntu 운영 배포를 의미하지 않습니다.
+측정 JSON은 `artifacts/verification/phase8/ui/performance/rendering-5-10-30.json`에 있다. Chromium headless와 SwiftShader 소프트웨어 렌더링을 사용했다. 물리 GPU 결과로 해석해서는 안 된다.
 
-## 브라우저 테스트 메모
+| 서비스 수 | 관측 FPS | 프레임 평균 | 프레임 p95 | 프레임 최대 | JS heap 관측 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 30 | 33.89 ms | 33.40 ms | 50.0 ms | 약 15.2 MB |
+| 10 | 30 | 34.03 ms | 33.40 ms | 50.0 ms | 약 15.2 MB |
+| 30 | 20 | 51.94 ms | 66.60 ms | 66.7 ms | 약 15.2 MB |
 
-기존 `frontend/e2e/dashboard.spec.ts` 전체 실행은 통과하지 않았습니다. 최초 실행에서 공통 `signedIn` fixture에 알림 요약 API stub이 없어 Shell이 401을 받아 로그인으로 이동하는 원인을 확인해 fixture를 보완했습니다. 보완 뒤에도 전체 suite를 재실행하지 않았고, 기존 selector/화면 문구 테스트의 현재 호환성은 미해결입니다. 새 위젯 설정/모바일 메뉴/전체 화면 테스트는 격리 fixture로 desktop과 mobile 각각 통과했습니다. 기존 E2E 파일이 쓰는 Phase 3/4 캡처 경로는 이번 UI 증거 저장 위치와 별개입니다.
+표본은 각 배치 전환 후 약 8초 구간이다. FPS가 ticker의 보고값이며 Chromium SwiftShader에서 측정되어, 실제 GPU 성능이나 장시간 평균을 뜻하지 않는다. 브라우저 프로세스 CPU/RAM은 미측정이다. `performance.memory`는 Chromium 전용 heap 지표다. Sprite/texture 개수, 페이지 이동 뒤 WebGL context 해제는 이 측정에서 직접 계측하지 않았다.
 
-## 화면 증거
+## 격리 데모 실행
 
-현재 캡처는 테스트 사용자 chip을 숨긴 뒤 만든 파일이며, 경로는 로컬 검증 전용으로 `.gitignore` 처리되어 있습니다.
+전용 Compose project `homepilot-ui-demo`, volume, network, `127.0.0.1:8095` 포트를 사용한다. 실제 실행 확인에서 `/ready`가 `ready`를 반환했고 컨테이너가 healthy였다. 데모의 Compose network는 host port publish를 위해 일반 bridge로 구성되어 egress 차단을 보장하지 않는다. 외부 기능은 설정상 비활성화되어 있고 Docker socket도 연결하지 않는다.
 
-| 화면 | 데스크톱 | 모바일 |
-| --- | --- | --- |
-| 대시보드 | `artifacts/verification/phase8/ui/after/dashboard-desktop.png` | `artifacts/verification/phase8/ui/after/dashboard-mobile.png` |
-| 가상 사무실 | `artifacts/verification/phase8/ui/after/office-desktop.png` | `artifacts/verification/phase8/ui/after/office-mobile.png` |
-| 환경 설정 | `artifacts/verification/phase8/ui/after/preferences-desktop.png` | `artifacts/verification/phase8/ui/after/preferences-mobile.png` |
-| 서비스 목록 | `artifacts/verification/phase8/ui/after/services-desktop.png` | 해당 캡처 없음 |
-| 호스트 | `artifacts/verification/phase8/ui/after/host-desktop.png` | 해당 캡처 없음 |
-| Docker 발견 | `artifacts/verification/phase8/ui/after/docker-desktop.png` | 해당 캡처 없음 |
+```powershell
+docker compose -f deploy/compose.demo.yaml --env-file .env.demo.example up --build -d
+```
 
-알림, 분석, 복구 및 서비스 상세 캡처도 `after/` 폴더에 있으나 이번 변경의 실 API 동작 증거로 보지 않습니다. Demo 시나리오와 가상 사무실 30개 상태 캡처는 없습니다.
+데모 컨테이너는 사용자가 직접 확인할 수 있도록 검증 후 실행 상태로 남겼다. 중지하되 데이터 volume은 보존하려면 다음을 쓴다.
 
-## 완료 평가
+```powershell
+docker compose -f deploy/compose.demo.yaml --env-file .env.demo.example stop
+```
 
-UI 보완의 일부는 구현됐지만 첨부 요청의 모든 완료 조건을 충족하지 않았습니다. Demo 환경, 사용자별 캐릭터/공간 편집, 서비스 규모별 렌더링 측정, 전체 Playwright suite와 Gitleaks/Trivy 검증 전까지 최종 제품 완성도 작업은 부분 완료입니다. 현재 Git 변경은 로컬 작업 중이며 push는 수행하지 않습니다.
+## 보존 증거
+
+- `artifacts/verification/phase8/ui/after/`에 데스크톱, 태블릿, 모바일과 라이트/다크 캡처를 보존한다.
+- 최신 데모 스크린샷은 `demo-office-desktop-1920-light.png`, `demo-office-desktop-1440-light.png`, `demo-office-desktop-1440-dark.png`, `demo-office-tablet-768-light.png`, `demo-office-mobile-390-light.png`, `demo-office-mobile-360-light.png`다.
+- `artifacts/verification/phase8/ui/performance/demo-browser-check.json`에 반응형/오류 검사 결과를 보존한다.
+- `artifacts/verification/phase8/ui/performance/rendering-5-10-30.json`에 렌더링 지표를 보존한다.
+- `artifacts/verification/phase8/ui/video/phase8-ui-demo-30s.webm`에 30초 시연 녹화를 보존한다. 운영 정보나 인증정보는 포함하지 않는다.
+
+## 제한 및 미완료 검증
+
+- 운영 Ubuntu 환경의 실제 브라우저 및 GPU 검증은 수행하지 않았다.
+- 실제 운영 API, Docker collector, AI, 외부 알림 및 복구 executor는 데모에서 사용하지 않았다.
+- 브라우저 CPU/RAM, 다중 장시간 렌더링, WebGL context 해제와 저사양 물리 기기 결과는 미측정이다.
+- PWA 설치와 오프라인 동작은 별도 모바일 실기기 검증이 필요하다.
+- 로컬에 Gitleaks와 Trivy 실행 파일이 없어 이번 변경 기준 검사 및 이미지 SBOM 갱신은 실행하지 않았다. 기존 CI 결과를 이번 새 커밋 검증으로 대체하지 않는다.
+- 전체 Git 이력 Gitleaks, Trivy DB revision 및 Linux runner 배포 검증도 미완료다.
+
+## Git 상태
+
+이 보고서는 `feature/phase-8-deployment` 브랜치의 로컬 Phase 8 UI 작업에 포함된다. 원격 push는 승인되지 않아 수행하지 않았다. 최종 로컬 commit과 작업 트리 상태는 작업 완료 보고에서 별도로 확인한다.

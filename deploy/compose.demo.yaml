@@ -14,7 +14,7 @@ services:
       HOMEPILOT_CONTAINERIZED: "true"
       HOMEPILOT_PORT: 8000
       HOMEPILOT_DATABASE_URL: sqlite:////data/homepilot-demo.db
-      HOMEPILOT_COLLECTION_MODE: MOCK
+      HOMEPILOT_COLLECTION_MODE: CONTAINER
       HOMEPILOT_SESSION_COOKIE_SECURE: "false"
       HOMEPILOT_EXTERNAL_NOTIFICATIONS_ENABLED: "false"
       HOMEPILOT_AI_PROVIDER: RULE
@@ -25,7 +25,7 @@ services:
       - "127.0.0.1:${HOMEPILOT_DEMO_PORT:-8095}:8000"
     volumes:
       - demo-data:/data
-    networks: [demo-private]
+    networks: [demo-bridge]
     restart: unless-stopped
     init: true
     read_only: true
@@ -44,8 +44,7 @@ services:
       retries: 3
 
 networks:
-  demo-private:
-    internal: true
+  demo-bridge:
     driver: bridge
 
 volumes:

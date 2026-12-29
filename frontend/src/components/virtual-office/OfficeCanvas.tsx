@@ -156,7 +156,16 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     void (async () => { try {
       const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), background: themeRef.current === "dark" ? "#29333f" : "#c8bfae", antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
       if (cancelled) { next.destroy(true); return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
-      next.ticker.add((ticker) => { if (ticker.lastTime % 500 < ticker.deltaMS) mount.dataset.fps = String(Math.round(ticker.FPS)); if (motionRef.current) return; for (const item of characters) { if (preferencesRef.current[item.id]?.animation === false) continue; const phase = ticker.lastTime / 440 + item.index; item.sprite.y = item.baseY + (item.state === "IDLE" ? Math.sin(phase) * 1.4 : item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0); item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); } });
+      const frameTimes: number[] = []; let lastPerformanceSample = 0;
+      next.ticker.add((ticker) => {
+        frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
+        if (ticker.lastTime - lastPerformanceSample >= 1000 && frameTimes.length) {
+          const sorted = [...frameTimes].sort((a, b) => a - b); const mean = sorted.reduce((total, frame) => total + frame, 0) / sorted.length;
+          mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
+        }
+        if (motionRef.current) return;
+        for (const item of characters) { if (preferencesRef.current[item.id]?.animation === false) continue; const phase = ticker.lastTime / 440 + item.index; item.sprite.y = item.baseY + (item.state === "IDLE" ? Math.sin(phase) * 1.4 : item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0); item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); }
+      });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);

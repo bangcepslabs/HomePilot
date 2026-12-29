@@ -195,6 +195,7 @@ def test_sqlite_replay_store_rejects_existing_application_database_before_mutati
     with sqlite3.connect(path) as connection:
         connection.execute("CREATE TABLE services (id TEXT PRIMARY KEY)")
         connection.commit()
+    path.chmod(0o600)
     with pytest.raises(ValueError, match="must not share"):
         SQLiteReplayStore(str(path))
     with sqlite3.connect(path) as connection:
@@ -226,6 +227,7 @@ def test_executor_allowlist_rejects_protected_targets_and_accepts_exact_target(t
 def test_notification_secret_file_is_read_without_exposing_value(tmp_path):
     path = tmp_path / "ntfy-token"
     path.write_text("fixture-secret\n", encoding="utf-8")
+    path.chmod(0o600)
     settings = Settings(_env_file=None, ntfy_token_file=path)
     assert settings.ntfy_token is not None
     assert settings.ntfy_token.get_secret_value() == "fixture-secret"
