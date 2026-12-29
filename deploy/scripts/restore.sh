@@ -15,9 +15,9 @@ stamp="$(date -u +%Y%m%dT%H%M%S)-$(date +%s%N)"
 dest="$HP_ROOT/data/restored-$stamp.db"
 [[ ! -e "$dest" ]] || { echo "Refusing to overwrite restore destination" >&2; exit 1; }
 hp_confirm "${2:-}" "Restore as separate database $dest? Active database will not change." || exit 1
-hp_compose run --rm --no-deps -v "$backup:/restore.db:ro" app python -c 'import os, shutil, sqlite3, tempfile; destination="/data/restored-'"$stamp"'.db"; fd, temporary=tempfile.mkstemp(prefix="homepilot-restore-",suffix=".db",dir="/tmp"); os.close(fd); s=None; d=None; created=False; complete=False
+hp_compose run --rm --no-deps -T app sh -c 'cat > /tmp/homepilot-restore-source.db && chmod 0600 /tmp/homepilot-restore-source.db && python -c '\''import os, shutil, sqlite3, tempfile; destination="/data/restored-'"$stamp"'.db"; fd, temporary=tempfile.mkstemp(prefix="homepilot-restore-",suffix=".db",dir="/tmp"); os.close(fd); s=None; d=None; created=False; complete=False
 try:
- s=sqlite3.connect("file:/restore.db?mode=ro",uri=True,timeout=30); d=sqlite3.connect(temporary,timeout=30); s.backup(d); assert d.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; d.close(); d=None; s.close(); s=None
+ s=sqlite3.connect("file:/tmp/homepilot-restore-source.db?mode=ro",uri=True,timeout=30); d=sqlite3.connect(temporary,timeout=30); s.backup(d); assert d.execute("PRAGMA integrity_check").fetchone()[0] == "ok"; d.close(); d=None; s.close(); s=None
  with open(temporary,"rb") as source:
   out=os.open(destination,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
   created=True
@@ -27,5 +27,5 @@ finally:
  if d is not None: d.close()
  if s is not None: s.close()
  if created and not complete and os.path.exists(destination): os.unlink(destination)
- if os.path.exists(temporary): os.unlink(temporary)'
+ if os.path.exists(temporary): os.unlink(temporary)\''' < "$backup"
 echo "Restored as a separate file. The active database was not replaced: $dest"
