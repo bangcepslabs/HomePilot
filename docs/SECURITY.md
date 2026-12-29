@@ -67,3 +67,7 @@ Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저�
 ## Phase 8-C 보안 상태
 
 알림 자격 증명은 선택형 Compose overlay를 통해 read-only secret directory에서 파일로 읽을 수 있습니다. 기본 Compose는 외부 알림을 계속 비활성화합니다. Docker Collector socket을 가진 프로세스의 daemon-wide 권한, 운영 Executor transport 미구현, Codex CLI의 OS 격리 미구현은 운영 활성화 차단 사항입니다. 세부사항은 [Phase 8-C 보고서](PHASE_8_C_REPORT.md)를 참조합니다.
+
+## PWA 캐시 경계
+
+Service Worker는 same-origin 정적 `/assets/`와 `/icons/` 경로만 GET 캐시 후보로 받으며 HTML navigation과 `/api/` 응답은 처리하지 않습니다. 로그인 세션, CSRF, 운영 메트릭, 장애/복구 및 AI 결과를 캐시하지 않습니다. 실제 HTTPS proxy와 모바일 실기기 동작은 운영 검증에서 확인해야 합니다. [PWA 정책](PWA.md)에 경로 allowlist와 현재 구현 범위를 기록했습니다.

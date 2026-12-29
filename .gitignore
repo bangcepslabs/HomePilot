@@ -32,6 +32,7 @@ frontend/test-results-phase5-live/
 artifacts/verification/phase3/
 artifacts/verification/phase4/
 artifacts/verification/phase5*/
+artifacts/verification/phase8/ui/
 
 # Runtime data, databases, and logs
 *.db

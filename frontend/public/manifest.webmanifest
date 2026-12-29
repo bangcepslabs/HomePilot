@@ -1,0 +1,1 @@
+﻿{"name":"HomePilot","short_name":"HomePilot","description":"개인 서버 통합 관제","start_url":"/","scope":"/","display":"standalone","background_color":"#f5f7fa","theme_color":"#4263eb","icons":[{"src":"/icons/homepilot-192.svg","sizes":"192x192","type":"image/svg+xml","purpose":"any"},{"src":"/icons/homepilot-512.svg","sizes":"512x512","type":"image/svg+xml","purpose":"any maskable"}]}

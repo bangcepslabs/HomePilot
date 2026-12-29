@@ -26,9 +26,11 @@ export function serviceRole(service: Service): string {
 export function officeLayout(count: number, columns = 5) {
   const safeCount = Math.max(0, count);
   const safeColumns = Math.max(1, columns);
+  const rowColumns = Math.min(safeColumns, safeCount || 1);
+  const firstColumnX = safeCount > safeColumns ? 130 : (1020 - (rowColumns - 1) * 174) / 2;
   return Array.from({ length: safeCount }, (_, index) => ({
     index,
-    x: 130 + (index % safeColumns) * 174,
+    x: firstColumnX + (index % safeColumns) * 174,
     y: 142 + Math.floor(index / safeColumns) * 126,
   }));
 }

@@ -24,6 +24,8 @@ describe("virtual office status mapping", () => {
     const joined = combineOfficeServices([service()], [character("SUCCESS"), { ...character("ERROR"), service_id: "unregistered" }]);
     expect(joined).toHaveLength(1);
     expect(joined[0]?.state).toBe("SUCCESS");
+    expect(officeLayout(1)[0]).toEqual({ index: 0, x: 510, y: 142 });
+    expect(officeLayout(2).map(({ x }) => x)).toEqual([423, 597]);
     expect(officeLayout(30)).toHaveLength(30);
     expect(officeLayout(30)[29]).toEqual({ index: 29, x: 826, y: 772 });
   });

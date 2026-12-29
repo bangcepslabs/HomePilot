@@ -6,6 +6,7 @@ async function signedIn(page: import("@playwright/test").Page) {
     if (route.request().method() === "GET") await route.fulfill({ status: 200, json: { username: "테스트 관리자" } });
     else await route.continue();
   });
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.3.0", environment: "test-fixture", started_at_utc: "2026-12-21T00:00:00Z", uptime_seconds: 2400, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: "2026-12-21T00:00:00Z", consecutive_failures: 0, database_size_bytes: 65536, database_wal_size_bytes: 0 } }));
   await page.route("**/api/v1/dashboard/summary", (route) => route.fulfill({ json: { services: { total: 1, enabled: 1, health: { UNKNOWN: 0, HEALTHY: 1, DEGRADED: 0, UNHEALTHY: 0, OFFLINE: 0, STALE: 0 } }, events_last_24h: {}, docker: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED" } } }));
   await page.route("**/api/v1/host/metrics/current", (route) => route.fulfill({ json: { host_id: "fixture-host", measured_at_utc: "2026-12-21T00:00:00Z", freshness: "FRESH", collection_mode: "MOCK", observed_scope: "synthetic test fixture", collection_state: "RUNNING", quality: "MOCK", quality_reason: null, cpu_percent: 31.4, cpu_per_core_percent: [31.4], memory_total_bytes: 8_589_934_592, memory_available_bytes: 4_294_967_296, memory_used_bytes: 4_294_967_296, memory_percent: 50, swap_total_bytes: null, swap_used_bytes: null, swap_percent: null, disk_total_bytes: null, disk_used_bytes: null, disk_free_bytes: null, disk_percent: null, network_bytes_sent: 1024, network_bytes_received: 2048, uptime_seconds: 3600, temperatures_celsius: {}, unsupported: {} } }));
@@ -129,6 +130,7 @@ test("alert center renders notification and incident states from explicit API fi
 
 test("virtual office shows registered services, keeps stale separate, and provides a text list", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
   await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: 1, limit: 100, offset: 0, items: [{ id: "blogpilot-fixture", name: "BlogPilot fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "BLOGPILOT", enabled: true, execution_state: "RUNNING", health_state: "STALE", task_state: "RUNNING", task_name: "fixture task", source: "MOCK", quality: "MOCK", last_observed_at: "2026-12-21T00:00:00Z", response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }] } }));
   await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: "blogpilot-fixture", state: "WORKING", reason: "fixture only", observed_at: "2026-12-21T00:00:00Z", task_completed_at: null }] }));
@@ -150,6 +152,7 @@ test("virtual office shows registered services, keeps stale separate, and provid
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "character-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
   const states = ["UNKNOWN", "IDLE", "WORKING", "SUCCESS", "WARNING", "ERROR", "OFFLINE"] as const;
   const now = new Date().toISOString();
@@ -252,4 +255,19 @@ test("Preferences distinguish configured components from verified security bound
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+});
+
+test("dashboard layout preferences persist locally and fullscreen has a graceful fallback", async ({ page }) => {
+  await signedIn(page);
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: "환경 설정" }).click();
+  await expect(page.getByRole("heading", { name: "위젯 배치" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "최근 이벤트" }).uncheck();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("homepilot-dashboard-widgets"))).not.toContain('"events"');
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: "개요" }).click();
+  await expect(page.locator('.lower-grid [data-visible="false"]')).toHaveCount(1);
+  await page.getByRole("button", { name: "전체 화면" }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement) || document.querySelector(".app-shell")?.classList.contains("focus-mode"))).toBe(true);
+  if (await page.evaluate(() => Boolean(document.fullscreenElement))) await page.evaluate(() => document.exitFullscreen());
 });

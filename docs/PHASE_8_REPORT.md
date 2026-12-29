@@ -1,5 +1,7 @@
 # Phase 8-A 보고서
 
+> 현재 브랜치의 제품 UI 보완 기록은 [Phase 8 UI 보고서](PHASE_8_UI_REPORT.md)를 참고하세요. UI 작업은 별도 Demo 환경이나 Phase 8-D Linux 통합 검증을 완료한 것으로 간주하지 않습니다.
+
 ## 범위
 
 이 보고서는 배포 자동화와 운영 스크립트의 구현 상태를 기록합니다. Phase 8-B 이후 작업, 실제 Ubuntu 접속/배포, 운영 Docker Collector/Executor 권한 경계, 외부 Adapter/AI/알림 연동은 수행하지 않았습니다.

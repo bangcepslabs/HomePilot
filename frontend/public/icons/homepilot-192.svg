@@ -1,0 +1,6 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HomePilot">
+  <rect width="512" height="512" rx="112" fill="#4263eb"/>
+  <rect x="64" y="64" width="384" height="384" rx="84" fill="#fff" fill-opacity=".14"/>
+  <path d="M140 357V155h53v74h126v-74h53v202h-53v-78H193v78z" fill="#fff"/>
+  <circle cx="389" cy="123" r="22" fill="#9ee7c0"/>
+</svg>

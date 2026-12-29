@@ -44,6 +44,12 @@ Phase 8-A에서는 Ubuntu용 전용 Compose와 운영 스크립트를 준비했�
 - [개발자 지침](AGENTS.md)
 - [프런트엔드 구조](docs/FRONTEND_ARCHITECTURE.md)
 - [UI 디자인 시스템](docs/UI_DESIGN_SYSTEM.md)
+- [Phase 8 UI 제품 완성도 보고서](docs/PHASE_8_UI_REPORT.md)
+- [가상 사무실](docs/VIRTUAL_OFFICE.md)
+- [캐릭터 및 시각 자산](docs/CHARACTER_ASSETS.md)
+- [사용자 설정](docs/USER_SETTINGS.md)
+- [Demo 모드](docs/DEMO_MODE.md)
+- [PWA 구성](docs/PWA.md)
 - [대시보드 사용 안내](docs/DASHBOARD_GUIDE.md)
 - [프런트엔드 검증](docs/FRONTEND_TESTING.md)
 - [Phase 3 보고서](docs/PHASE_3_REPORT.md)
@@ -73,6 +79,10 @@ docker compose run --rm app python -m homepilot.cli bootstrap-admin --username a
 - [캐릭터 상태 매핑](docs/CHARACTER_STATE_MAPPING.md)
 - [에셋 및 라이선스](docs/ASSET_LICENSES.md)
 - [Phase 4 보고서](docs/PHASE_4_REPORT.md)
+
+## Phase 8 UI 보완
+
+대시보드 위젯 설정, 집중 보기, 가상 사무실 장면 및 정적 자산만 캐시하는 PWA 기반을 추가했습니다. 설정은 브라우저 localStorage에 저장됩니다. 독립 Demo Compose/DB와 사용자별 캐릭터·배치 편집은 아직 제공하지 않습니다. 상세 결과와 미완료 검증은 [Phase 8 UI 보고서](docs/PHASE_8_UI_REPORT.md), [Demo 상태](docs/DEMO_MODE.md), [PWA 정책](docs/PWA.md)를 참고하세요.
 
 ## Phase 6: 복구 요청 및 감사
 
