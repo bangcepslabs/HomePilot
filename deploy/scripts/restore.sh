@@ -16,21 +16,33 @@ dest="$HP_ROOT/data/restored-$stamp.db"
 [[ ! -e "$dest" ]] || { echo "Refusing to overwrite restore destination" >&2; exit 1; }
 hp_confirm "${2:-}" "Restore as separate database $dest? Active database will not change." || exit 1
 container_dest="/data/restored-$stamp.db"
-hp_compose run --rm --no-deps -T app sh -c '
-set -eu
-destination="$1"
-source=/tmp/homepilot-restore-source.db
-restored=/tmp/homepilot-restore-verified.db
-complete=0
-cleanup() {
-  if [[ "$complete" != 1 ]]; then rm -f -- "$destination"; fi
-  rm -f -- "$source" "$restored"
-}
-trap cleanup EXIT
-cat > "$source"
-chmod 0600 "$source"
-python -c "import sqlite3; s=sqlite3.connect(\"file:$source?mode=ro\",uri=True,timeout=30); d=sqlite3.connect(\"$restored\",timeout=30); s.backup(d); assert d.execute(\"PRAGMA integrity_check\").fetchone()[0] == \"ok\"; d.close(); s.close()"
-(set -C; cat "$restored" > "$destination")
-complete=1
-' restore "$container_dest" < "$backup"
+hp_compose run --rm --no-deps -T app python -c '
+import contextlib, os, shutil, sqlite3, sys, tempfile
+destination = sys.argv[1]
+source_fd, source = tempfile.mkstemp(prefix="homepilot-restore-source-", suffix=".db", dir="/tmp")
+restored_fd, restored = tempfile.mkstemp(prefix="homepilot-restore-verified-", suffix=".db", dir="/tmp")
+os.close(restored_fd)
+created = False
+try:
+    with os.fdopen(source_fd, "wb") as target:
+        shutil.copyfileobj(sys.stdin.buffer, target, 1024 * 1024)
+    with contextlib.closing(sqlite3.connect("file:" + source + "?mode=ro", uri=True, timeout=30)) as backup_db:
+        with contextlib.closing(sqlite3.connect(restored, timeout=30)) as restored_db:
+            backup_db.backup(restored_db)
+            if restored_db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RuntimeError("Restored SQLite integrity check failed")
+    output_fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    created = True
+    with os.fdopen(output_fd, "wb") as output, open(restored, "rb") as input_file:
+        shutil.copyfileobj(input_file, output, 1024 * 1024)
+        output.flush()
+        os.fsync(output.fileno())
+except BaseException:
+    if created and os.path.exists(destination):
+        os.unlink(destination)
+    raise
+finally:
+    os.unlink(source)
+    os.unlink(restored)
+' "$container_dest" < "$backup"
 echo "Restored as a separate file. The active database was not replaced: $dest"

@@ -151,7 +151,15 @@ if [[ -f "$INSTALL_DIR/deploy/compose.yaml" && -f "$ENV_FILE" ]] && command -v d
 fi
 
 if command -v docker >/dev/null; then
-  if docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null | grep -Eq "127\.0\.0\.1:$PORT->|0\.0\.0\.0:$PORT->|:::${PORT}->"; then bad "A running container publishes the selected port"; else ok "No running container publishes the selected port"; fi
+  if docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null | grep -Eq "127\.0\.0\.1:$PORT->|0\.0\.0\.0:$PORT->|:::${PORT}->"; then
+    if [[ "$port_owned" == 1 ]]; then
+      ok "Port $PORT is used by the existing HomePilot project"
+    else
+      bad "A running container outside the HomePilot project publishes the selected port"
+    fi
+  else
+    ok "No running container publishes the selected port"
+  fi
   if docker ps -a --filter "label=com.docker.compose.project=homepilot" --format '{{.Names}}' 2>/dev/null | grep -q .; then warn "HomePilot project containers already exist; review before modifying"; else ok "No existing HomePilot Compose container detected"; fi
 fi
 
