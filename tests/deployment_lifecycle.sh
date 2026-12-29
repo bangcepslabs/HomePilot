@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+repo="$(cd -- "$(dirname -- "$BASH_SOURCE")/.." && pwd)"
+install_dir="$RUNNER_TEMP/homepilot-phase8-install"
+volume="homepilot-phase8-ci"
+if [[ -n "$GITHUB_RUN_ID" ]]; then volume="$volume-$GITHUB_RUN_ID"; fi
+port=18194
+registry=localhost:5001/homepilot
+evidence="$repo/artifacts/verification/phase8/deployment-lifecycle.md"
+mkdir -p "$(dirname "$evidence")"
+printf '# Phase 8 isolated deployment lifecycle\n\nResult: running\n' > "$evidence"
+cleanup() {
+  if [[ -f "$install_dir/.env.production" ]]; then
+    docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" down --remove-orphans >/dev/null 2>&1 || true
+  fi
+  docker volume rm "$volume" >/dev/null 2>&1 || true
+  docker rm -f homepilot-phase8-registry >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker run -d --name homepilot-phase8-registry -p 127.0.0.1:5001:5000 registry:2 >/dev/null
+docker build --target runtime -t "$registry:ci" "$repo"
+docker push "$registry:ci" >/dev/null
+docker pull "$registry:ci" >/dev/null
+image="$(docker image inspect --format '{{index .RepoDigests 0}}' "$registry:ci")"
+[[ "$image" =~ @sha256:[a-f0-9]{64}$ ]]
+
+mkdir -p "$install_dir"
+cp "$repo/deploy/.env.production.example" "$install_dir/.env.production"
+sed -i "s#^HOMEPILOT_IMAGE=.*#HOMEPILOT_IMAGE=$image#; s#^HOMEPILOT_HOST_PORT=.*#HOMEPILOT_HOST_PORT=$port#; s#^HOMEPILOT_VOLUME_NAME=.*#HOMEPILOT_VOLUME_NAME=$volume#" "$install_dir/.env.production"
+chmod 0600 "$install_dir/.env.production"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$repo/deploy/scripts/deploy.sh"
+for _ in $(seq 1 60); do curl --fail --silent "http://127.0.0.1:$port/ready" >/dev/null && break; sleep 2; done
+curl --fail --silent "http://127.0.0.1:$port/ready" >/dev/null
+
+backup="$RUNNER_TEMP/homepilot-phase8-backup.db"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/backup.sh" "$backup" --yes
+python3 - "$backup" <<'PY'
+import sqlite3, sys
+with sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True) as db:
+    assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+PY
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/restore.sh" "$backup" --yes
+restored="$(docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" exec -T app python -c 'import os; print(sum(n.startswith("restored-") for n in os.listdir("/data")))' | tr -d '\r')"
+test "$restored" = 1
+
+cat > "$RUNNER_TEMP/Dockerfile.updated" <<EOF
+FROM $image
+LABEL org.homepilot.ci.update="phase8"
+EOF
+docker build -f "$RUNNER_TEMP/Dockerfile.updated" -t "$registry:update" "$repo"
+docker push "$registry:update" >/dev/null
+docker pull "$registry:update" >/dev/null
+updated_image="$(docker image inspect --format '{{index .RepoDigests 0}}' "$registry:update")"
+sed -i "s#^HOMEPILOT_IMAGE=.*#HOMEPILOT_IMAGE=$updated_image#" "$install_dir/.env.production"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/update.sh"
+curl --retry 30 --retry-delay 2 --retry-connrefused --fail --silent "http://127.0.0.1:$port/ready" >/dev/null
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/rollback.sh" --yes
+curl --retry 30 --retry-delay 2 --retry-connrefused --fail --silent "http://127.0.0.1:$port/ready" >/dev/null
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/status.sh"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/diagnose.sh"
+
+cat > "$evidence" <<EOF
+# Phase 8 isolated deployment lifecycle
+
+- Linux runner: $(uname -a)
+- Deployment: passed using isolated project homepilot, test port $port, and dedicated volume $volume.
+- Update: passed after migration check on a disposable SQLite copy.
+- Online backup: passed and SQLite integrity check passed.
+- Restore: passed to a separate database file; active DB was retained.
+- Image rollback: passed with DB retained.
+- Readiness before/after update and rollback: passed.
+- Cleanup: workflow removes only the project resources and volume named above; registry container is test-only.
+- No production services or credentials were connected.
+EOF

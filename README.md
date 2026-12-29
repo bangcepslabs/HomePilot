@@ -4,9 +4,7 @@ HomePilot은 Ubuntu 홈서버와 그 위에서 운영하는 Docker 및 개인 �
 
 ## 현재 단계
 
-Phase 5에서는 기존 호스트 메트릭과 서비스 관측을 재사용하는 알림 규칙, 장애 사건, 내부 알림 및 선택형 외부 채널 outbox를 추가합니다. Telegram/ntfy는 기본 비활성이고 실제 계정에 메시지를 발송하지 않습니다. Docker Collector는 계속 기본 비활성입니다. 서비스 자동 재시작, Ubuntu 운영 배포 및 운영 Docker 권한 설정은 포함하지 않습니다.
-
-알림 사건은 OPEN, ACKNOWLEDGED, RESOLVED 상태로 관리합니다. 확인 표시는 실제 복구와 별개이며, 근거가 있는 정상 관측 표본만 복구로 기록합니다. 채널 secret은 환경변수로 관리하고, ntfy는 명시된 host allowlist가 없으면 요청하지 않습니다.
+Phase 8-A는 Ubuntu CLI 배포를 준비합니다. 운영 Compose와 스크립트, SQLite 백업 및 보수적 롤백 절차를 준비 중이며 실제 Ubuntu 운영 배포는 하지 않았습니다. Docker Collector, 운영 Executor, 자동 복구, Codex CLI 및 외부 알림은 꺼진 상태로 유지합니다.
 
 ## 운영 원칙
 
@@ -15,7 +13,11 @@ Phase 5에서는 기존 호스트 메트릭과 서비스 관측을 재사용하�
 - 서비스 상태를 확인하지 못하면 정상으로 취급하지 않습니다.
 - Windows는 개발 환경, Ubuntu CLI는 최종 운영 환경입니다.
 - 접근은 localhost에 한정하고 외부 공개는 별도 보안 검토 이후에만 고려합니다.
-- 설정 기반 서비스 등록, 모바일 대응, 재부팅 후 자동 실행을 목표로 합니다.
+- 설정 기반 서비스 등록, 모바일 대응, 재부팅 후 재시작을 목표로 합니다.
+
+## Ubuntu 운영 배포 준비
+
+Phase 8-A에서는 Ubuntu용 전용 Compose와 운영 스크립트를 준비했습니다. 실제 서버 배포는 수행하지 않았으며, immutable runtime image digest 및 TLS reverse proxy가 준비되기 전에는 운영 기동하지 않습니다. 자세한 설치, 업데이트, backup/restore 및 rollback 절차는 [배포](docs/DEPLOYMENT.md), [운영](docs/OPERATIONS.md), [백업/복원](docs/BACKUP_RESTORE.md), [롤백](docs/ROLLBACK.md)를 참고하세요. [Phase 8 보고서](docs/PHASE_8_REPORT.md)는 실제 검증 상태를 구분해 기록합니다.
 
 ## 문서
 
@@ -62,7 +64,7 @@ docker compose run --rm app python -m homepilot.cli bootstrap-admin --username a
 
 관리자 암호는 프롬프트로 입력하며 저장소에 기록되지 않습니다. Compose는 `127.0.0.1:8094`에 바인딩합니다. Vite 개발 화면은 `http://127.0.0.1:5173`에서 열고 API를 8094로 proxy합니다. 8093은 기존 BlogPilot 용도로 유지합니다. 개발 Compose의 collector는 Docker Desktop의 Linux 컨테이너 범위만 측정하며 Windows 호스트 메트릭이 아닙니다. [개발 실행과 Ubuntu 확인 절차](docs/DEVELOPMENT_ENVIRONMENT.md), [API 사용 예](docs/API_REFERENCE.md)를 참고하세요.
 
-운영 설정을 적용할 때는 TLS를 제공하는 로컬 reverse proxy가 준비된 뒤 `compose.production.yaml` overlay를 사용합니다. Ubuntu의 포트 가용성, host agent 연동 및 재부팅 동작은 아직 검증되지 않았습니다.
+로컬 개발은 루트 `compose.yaml`을 사용합니다. 운영 준비 구성은 별도 `deploy/compose.yaml`이며 루트 개발 Compose overlay가 아닙니다. 실제 Ubuntu 포트, host agent 연동, TLS reverse proxy 및 재부팅 동작은 아직 검증되지 않았습니다.
 ## Phase 4: 가상 사무실
 
 등록된 서비스의 실제 API 상태를 2D 가상 사무실과 접근 가능한 HTML 목록으로 확인할 수 있습니다. PixiJS 화면은 `/office` 경로에서만 지연 로딩됩니다. Health와 작업 상태를 별도로 표시하며, 오래된 관측을 작업 중으로 표현하지 않습니다. Docker Collector는 계속 기본 비활성 상태입니다.

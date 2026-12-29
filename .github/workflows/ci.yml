@@ -11,6 +11,7 @@ on:
       - feature/phase-5-alerting
       - feature/phase-6-recovery
       - feature/phase-7-ai-analysis
+      - feature/phase-8-deployment
   pull_request:
     branches:
       - main
@@ -23,6 +24,7 @@ on:
       - feature/phase-5-alerting
       - feature/phase-6-recovery
       - feature/phase-7-ai-analysis
+      - feature/phase-8-deployment
 
 permissions:
   contents: read

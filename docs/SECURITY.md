@@ -5,6 +5,12 @@ HomePilot API는 Docker socket을 마운트하지 않는다. Docker Collector는
 이 보호는 daemon 권한을 제한하지 않는다. Collector가 Docker socket을 가진 동안 프로세스 침해는 daemon 권한으로 이어질 수 있다. 운영 활성화는 금지한다. socket proxy도 proxy 침해 때 같은 socket 권한 위험이 있다. daemon Authorization Plugin은 경로/메서드 강제를 daemon에 둘 수 있지만 설치와 Docker 재시작이 필요하므로 승인 없이 Ubuntu 서버에서 적용하지 않는다.
 
 실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Collector/authorization plugin의 권한 경계와 Ubuntu 실서버 호환은 미검증이며 Phase 3 진입 조건을 충족하지 않는다.
+
+## Phase 8-A 운영 배포 기본값
+
+운영용 Compose는 API만 기동하며 Docker socket, Collector, Executor를 포함하지 않는다. 포트 8094는 `127.0.0.1`에만 게시한다. Codex provider는 `RULE`, Codex CLI와 자동 복구는 꺼져 있고, Executor는 `DISABLED`, 외부 알림은 꺼져 있다. Session cookie는 Secure로 설정되어 TLS reverse proxy 없이 원격 운영을 시작하지 않는다. 이미지 참조는 검증 가능한 `sha256` digest를 필수로 한다.
+
+배포 스크립트의 preflight는 Docker daemon·포트·기존 project 리소스·설치 경로를 읽기 전용 조회한다. diagnose는 환경변수 값이나 raw inspect 결과를 출력하지 않는다. SQLite 백업은 실행 중 DB의 SQLite online backup API를 사용한다. 복원은 별도 DB 파일을 만들고 운영 파일을 자동 교체하지 않는다. image rollback도 DB schema 호환성을 자동 보증하지 않으며 DB는 덮어쓰지 않는다. 실제 Ubuntu 및 운영 권한 경계는 아직 검증되지 않았다.
 # Phase 3 웹 UI 보안
 
 - 브라우저 API 요청은 기존 관리자 HttpOnly/SameSite 세션 쿠키와 same-origin API를 사용합니다. 인증 token 또는 비밀번호는 `localStorage`/`sessionStorage`에 보관하지 않습니다.

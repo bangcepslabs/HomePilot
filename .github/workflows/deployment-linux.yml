@@ -1,0 +1,62 @@
+name: Deployment Linux Checks
+
+on:
+  push:
+    branches: [feature/phase-8-deployment]
+    paths:
+      - deploy/**
+      - tests/deployment_scripts.sh
+      - tests/deployment_lifecycle.sh
+      - compose.yaml
+      - .github/workflows/deployment-linux.yml
+  pull_request:
+    paths:
+      - deploy/**
+      - tests/deployment_scripts.sh
+      - tests/deployment_lifecycle.sh
+      - compose.yaml
+      - .github/workflows/deployment-linux.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Bash syntax
+        run: find deploy/scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: ShellCheck
+        run: shellcheck -x deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh
+      - name: Compose development profiles
+        run: |
+          docker compose config --quiet
+          docker compose --profile test config --quiet
+          docker compose --profile docker-collector config --quiet
+          docker compose --profile test --profile docker-collector config --quiet
+      - name: Compose production configuration
+        run: |
+          cp deploy/.env.production.example "$RUNNER_TEMP/homepilot.env"
+          docker compose --project-name homepilot --env-file "$RUNNER_TEMP/homepilot.env" -f deploy/compose.yaml config --quiet
+      - name: Deployment preflight safety tests
+        run: bash tests/deployment_scripts.sh
+
+  isolated-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Run isolated deployment lifecycle
+        run: bash tests/deployment_lifecycle.sh
+      - name: Upload sanitized lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2
+        with:
+          name: phase-8-deployment-lifecycle
+          path: artifacts/verification/phase8/deployment-lifecycle.md
+          if-no-files-found: warn

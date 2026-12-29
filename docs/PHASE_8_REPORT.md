@@ -1,0 +1,65 @@
+# Phase 8-A 보고서
+
+## 범위
+
+이 보고서는 배포 자동화와 운영 스크립트의 구현 상태를 기록합니다. Phase 8-B 이후 작업, 실제 Ubuntu 접속/배포, 운영 Docker Collector/Executor 권한 경계, 외부 Adapter/AI/알림 연동은 수행하지 않았습니다.
+
+## 기존 구조 조사
+
+- 루트 `compose.yaml`은 `homepilot-phase3` 개발 project이며 개발/테스트/선택형 Collector profile을 포함합니다. Collector profile은 Docker socket을 읽기 전용 mount하지만 daemon 권한 경계를 해결하지 않으므로 운영 구성에서는 제외했습니다.
+- 기존 `compose.production.yaml`은 production environment와 Secure cookie 설정만 더하는 overlay였습니다.
+- 앱 시작 시 `/data/homepilot.db`에 Alembic `head` migration을 적용합니다. SQLAlchemy는 SQLite WAL과 30초 busy timeout을 설정합니다.
+- README는 관리자를 대화형 `bootstrap-admin` CLI로 설정합니다. 운영용 DB는 `/data`의 전용 named volume에 있어야 합니다.
+
+## 구현
+
+- `deploy/compose.yaml`: project `homepilot`, loopback 8094, 단일 비-root API, 전용 bridge network/volume, read-only rootfs, 제한된 CPU/RAM과 로그, readiness healthcheck. Collector/socket/외부 포트는 포함하지 않습니다.
+- `.env.production.example`: 운영 image digest와 port/resource 값 템플릿. credential, 운영 주소, 비밀번호/token은 없습니다.
+- 8개 스크립트: read-only preflight, deploy, update, online backup, 별도 파일 restore, 이전 image/config rollback, status, 민감정보를 숨기는 diagnose.
+- Linux runner workflow: Bash syntax, ShellCheck, 개발 Compose profile, production Compose config, mock preflight, 임시 local registry 기반 deploy/update/backup/restore/rollback lifecycle 검사.
+- 업데이트는 DB 백업 후 새 이미지로 임시 DB 복사본에 migration을 시험합니다. 운영 데이터의 restore/rollback 자동 덮어쓰기는 하지 않습니다.
+
+## 운영 보안 초기값
+
+RULE provider, Codex off, Docker Collector off, executor `DISABLED`, automatic recovery off, external notifications off, Secure cookie on, host bind 127.0.0.1. 실제 배포에는 TLS proxy와 관리자의 interactive bootstrap이 필요합니다. `HOMEPILOT_IMAGE`는 immutable digest를 요구하지만 저장소에 게시된 runtime image workflow가 아직 없으므로 실제 registry digest를 채우지 않았습니다.
+
+수집 모드는 `CONTAINER`로 명시했습니다. 이 상태를 Ubuntu host metrics로 표시하지 않습니다. Host Agent/Collector는 Phase 8-B 권한 검토 후 진행해야 합니다.
+
+## 검증 결과
+
+| 항목 | 실제 결과 |
+| --- | --- |
+| Backend pytest | `.venv`에서 151 passed, 77.82초. 처음 시스템 Python으로 실행한 시도는 SQLAlchemy/argon2 누락으로 collection 실패했고, 프로젝트 가상환경을 사용해 재실행하여 통과 |
+| Ruff | `ruff check backend tests alembic scripts deploy` 통과 |
+| Python compileall | `compileall -q backend tests scripts alembic` 통과 |
+| Frontend | typecheck, ESLint, Vitest 9개, production build 통과 |
+| Bash syntax | WSL Ubuntu에서 8개 운영 shell script 및 lifecycle/test script `bash -n` 통과 |
+| Preflight | fake Docker CLI와 격리 임시 경로로 통과. 환경 파일 변경 없음 확인; mutable tag 거부도 확인. 실제 daemon 검사 증거는 아님 |
+| 운영 Compose 정책 | 정규화 JSON에서 127.0.0.1:8094, 단일 API, 전용 volume, Codex/Collector/Executor/자동복구/외부 알림 off, socket 미포함 확인 |
+| Compose config | 개발 기본, test, docker-collector, 두 profile 조합 및 운영 Compose `config --quiet` 통과. 설정 파싱만 수행 |
+| ShellCheck | 로컬 실행 파일 없음. 새 Linux workflow에서 설치·검사하도록 준비했으나 workflow 실행은 아직 안 됨 |
+| Docker image build/lifecycle | 미실행. WSL Docker Desktop integration이 꺼져 있어 daemon을 사용할 수 없었음. Linux workflow에서 격리 lifecycle 테스트를 실행하도록 준비 |
+| GitHub Actions | workflow 파일만 준비됨. 브랜치를 push하지 않았으므로 실행 결과 없음 |
+| 실제 Ubuntu 서버 | 미검증. WSL의 Ubuntu 26.04, x86_64, 12 logical CPU, 약 14.2 GiB available RAM 출력은 개발 PC WSL 관측값이며 운영 서버 결과가 아님 |
+
+pytest는 Phase 6 검증 JSON 두 개를 다시 생성했으며, 시작 당시 clean 상태였던 파일만 기준 커밋으로 복원했습니다. 기존 증거 변경은 남지 않았습니다. Windows Docker daemon이나 기존 서비스 리소스에는 명령을 보내지 않았습니다.
+
+| 항목 | 상태 |
+| --- | --- |
+| Bash syntax | 완료 |
+| ShellCheck | Linux workflow 실행 대기 |
+| Compose profile/config | 완료 (설정 파싱만 수행; daemon 기동 아님) |
+| Python/backend/frontend 회귀 | 완료, 위 결과 참고 |
+| 격리 lifecycle (deploy/update/backup/restore/rollback) | workflow 구현 완료, GitHub-hosted runner 실행 대기 |
+| 실제 Ubuntu/운영 서비스 | 미검증, Phase 8-E 이후 |
+
+## 완료 평가와 알려진 한계
+
+Phase 8-A의 코드·문서·검증 workflow 구현과 가능한 Windows/WSL 로컬 검증은 완료했습니다. Linux runner lifecycle 및 ShellCheck 결과는 이 브랜치가 원격에 반영되고 workflow가 실행된 뒤 확인해야 하므로 아직 검증 완료로 간주하지 않습니다. push는 진행하지 않았습니다.
+
+- Linux runner workflow는 스크립트 검사와 격리 runner 안에서만 사용하는 임시 registry, test image, 전용 Compose project/volume 기반 lifecycle을 준비합니다. 실행 전이므로 결과는 아직 없습니다. 성공하더라도 실제 서버 배포 성공을 입증하지 않습니다.
+- backup/restore는 같은 호스트의 볼륨 경로를 사용합니다. 원격/암호화 백업은 미구현입니다.
+- restore는 새 DB 파일로 생성하고 활성 DB 전환은 자동화하지 않습니다.
+- image/config rollback은 schema 하위 호환성을 자동 보증하지 않습니다.
+- TLS proxy와 안전한 remote access는 제공되지 않습니다.
+- 이미지 registry/publish 절차, 실제 이미지 digest, DB migration upgrade/downgrade 정책은 Linux 통합 검증에서 확정해야 합니다.
