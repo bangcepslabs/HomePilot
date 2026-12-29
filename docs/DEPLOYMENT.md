@@ -34,3 +34,34 @@ sudo /opt/HomePilot/deploy/scripts/status.sh
 관리자가 `.env.production`의 image digest를 검토해 변경한 뒤 `update.sh`를 실행합니다. 스크립트는 현재 서비스에서 SQLite online backup API로 백업을 만들고 검증한 다음 이미지를 pull합니다. 새 이미지의 Alembic migration은 임시 데이터 복사본에 적용해 성공 여부를 확인합니다. 실제 서비스 볼륨에 migration은 앱 시작 과정에서 적용됩니다. 실패하면 기존 서비스는 업데이트되지 않고 백업이 남습니다. readiness는 `status.sh`로 확인합니다.
 
 `preflight.sh`는 공유 Docker 리소스를 정리하거나 생성하지 않습니다. 기존 이름의 volume/network가 다른 Compose project 소유이면 중단해야 합니다.
+
+
+## Phase 8-B HTTPS 및 내부 접근 준비
+
+기본 Compose는 API를 `127.0.0.1:8094`에만 게시합니다. 기존 Nginx/Caddy 설정을 자동 수정하지 않습니다. Proxy를 둘 때는 관리자가 기존 80/443 리스너와 충돌을 먼저 확인하고 HomePilot 전용 virtual host를 별도로 검토해야 합니다. 예시는 실제 인증서나 운영 주소가 아닌 placeholder입니다.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name homepilot.example.invalid;
+    ssl_certificate /etc/ssl/homepilot/fullchain.pem;
+    ssl_certificate_key /etc/ssl/homepilot/private.key;
+    location / {
+        proxy_pass http://127.0.0.1:8094;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+    }
+}
+```
+
+Proxy가 HomePilot과 같은 호스트에서 연결하면 backend의 peer IP는 일반적으로 loopback으로 보입니다. 실제 주소는 운영 사전 점검에서 확인한 뒤 `HOMEPILOT_TRUSTED_PROXY_IPS`에 정확한 IP만 등록합니다. CIDR 범위와 임의 forwarded header 신뢰는 허용하지 않습니다. Proxy는 client가 보낸 forwarded 헤더를 덮어써야 합니다. `HOMEPILOT_ALLOWED_HOSTS`에는 실제 승인한 Host만 넣습니다. 예시는 자동 적용하지 않습니다.
+
+SSH tunnel 예: `ssh -L 8094:127.0.0.1:8094 <approved-host>`를 관리자 PC에서 실행하고 브라우저에서 `http://127.0.0.1:8094`로 접근합니다. VPN은 기존 VPN 정책과 ACL에 따라 호스트 loopback forwarding을 승인한 경우에만 사용합니다. Docker 포트, 방화벽이나 기존 proxy를 이 단계에서 변경하지 않았습니다.
+
+HSTS는 기본 꺼짐이며 운영 TLS 경로와 브라우저 호환성을 확인한 뒤에만 명시적으로 켭니다. `includeSubDomains` 및 `preload`는 설정하지 않습니다. TLS 종료, 인증서 발급과 외부 포트 개방은 수행하지 않았습니다.
+
+## Phase 8-B Host Agent와 비밀 값
+
+Host Agent Compose overlay는 기본 구성에 포함되지 않습니다. 새 Agent 전용 토큰 파일, Agent ID와 host ID를 별도로 준비한 뒤 명시적으로 overlay를 검토해야 합니다. Compose secret은 컨테이너에 파일로 전달되는 방식이며 저장 매체에서 자동 암호화된다고 가정하지 않습니다. 호스트 파일 소유자/권한, 백업 포함 여부와 교체 절차를 운영 환경에서 확인해야 합니다. 실제 secret은 저장소에 넣지 않습니다.

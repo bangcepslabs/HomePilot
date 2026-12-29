@@ -347,6 +347,13 @@ def docker_containers(
             if quality not in {"OBSERVED", "STALE", "UNKNOWN"}:
                 raise ValueError("invalid collector quality")
             items = payload["items"]
+            request.app.state.docker_collector_status = (
+                "STALE"
+                if quality == "STALE"
+                else "CONNECTED"
+                if quality == "OBSERVED"
+                else "UNAVAILABLE"
+            )
             return {
                 "source": payload["source"],
                 "quality": quality,
@@ -360,6 +367,7 @@ def docker_containers(
                 "offset": offset,
             }
         except (URLError, TimeoutError, ValueError, json.JSONDecodeError):
+            request.app.state.docker_collector_status = "CONNECTION_FAILED"
             return {
                 "source": "UNAVAILABLE",
                 "quality": "NOT_CONFIGURED",
@@ -372,6 +380,7 @@ def docker_containers(
                 "offset": offset,
             }
     # Discovery never registers a service without an administrator action.
+    request.app.state.docker_collector_status = "NOT_CONFIGURED"
     return {
         "source": "UNAVAILABLE",
         "quality": "NOT_CONFIGURED",

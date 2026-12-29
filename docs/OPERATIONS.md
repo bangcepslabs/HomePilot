@@ -26,3 +26,14 @@ Compose restart policy는 `unless-stopped`입니다. Docker daemon의 기존 부
 ## 미확인 운영 조건
 
 Ubuntu 26.04.1에서의 실제 Docker 지원, 자원 여유, 파일시스템, 포트, TLS proxy, 부팅 동작, registry 접근, 백업 외부 보관 및 복원 시간은 집 서버에서 별도로 확인해야 합니다. 서비스별 HTTP 대상 allowlist가 비어 있으면 관측 대상 URL을 임의 허용하지 않습니다. 모바일 원격 접근은 승인된 TLS/VPN 경계 설계 이후에만 다룹니다.
+
+
+## Phase 8-B 통합 상태 확인
+
+설정 화면과 `/api/v1/system/status`는 설정됨과 보안 검증됨을 구분합니다. Host Agent는 `NOT_CONFIGURED`, `CONNECTED`, `STALE` 상태를 표시합니다. 오래된 관측은 현재 정상으로 취급하지 않습니다. Docker Collector가 설정되었더라도 daemon 권한 경계가 승인되지 않으면 운영 연결을 켜지 않습니다. Executor는 `DISABLED_AUTHORIZATION_REQUIRED` 기본값을 유지하고 AI provider와 외부 알림도 운영 기본 비활성 상태입니다.
+
+Agent는 성공 후 설정 주기로 재전송하고 통신 실패에는 상한이 있는 backoff를 적용합니다. 중복 sequence는 중복 관측으로 처리하고 오래되거나 범위 밖의 값은 거부합니다. 이 동작은 격리 테스트에서 확인했으며 실제 Ubuntu/systemd 재시작, 장기 로그 회전, token 교체와 운영 연결은 미검증입니다.
+
+## Secret 취급
+
+운영 인증정보는 관리자, Host Agent, Collector, Executor, AI와 알림 역할별로 별도 발급하고 서로 재사용하지 않습니다. 진단 출력과 애플리케이션 로그에는 secret 값이나 token 경로의 파일 내용을 출력하지 않습니다. 운영 백업은 DB 내용이 포함될 수 있으므로 접근을 제한하고 별도 보관 정책을 정해야 합니다. Compose secret은 파일 전달 기능이며 at-rest 암호화를 보장하지 않습니다. credential 생성, 소유자와 mode, 교체, 폐기 및 백업 제외 정책은 운영 전 확인 항목입니다.

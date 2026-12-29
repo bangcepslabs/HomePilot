@@ -1,0 +1,25 @@
+# Docker Collector 권한 경계
+
+## 후보 평가
+
+| 구조 | 제한 능력 | 침해 시 위험 | 이번 단계 판단 |
+| --- | --- | --- | --- |
+| 제한 API proxy | method, API version, path, query allowlist와 projection | socket을 가진 proxy는 compromise 시 daemon API 권한을 가짐 | code allowlist는 보완 가능하지만 daemon 권한 경계로 승인 불가 |
+| Docker Authorization Plugin | daemon 요청과 응답 단계에서 주체·method·URI 등을 검사 가능 | daemon/plugin 설정 오류 또는 plugin 침해는 daemon 보안 경계에 영향 | 실제 운영 daemon 변경·재시작과 격리 검증이 필요해 미적용 |
+| socket 없는 관측 Agent | 고정 DTO만 노출하고 daemon 권한 제거 가능 | Agent가 소켓 권한을 가지면 proxy와 같은 권한 위험 | daemon 수준 AuthZ가 없으면 최소권한으로 볼 수 없음 |
+
+Docker의 기본 권한 모델은 daemon 접근 권한을 가진 호출자가 광범위한 Docker API를 사용할 수 있는 형태다. Authorization Plugin은 daemon이 요청을 승인/거부하도록 확장하는 방향이지만, 설치와 daemon 설정 변경·재시작 및 요청/응답 필터 검증이 요구된다. 기존 운영 daemon을 이번 단계에서 건드리지 않는다. 공식 문서: [Docker Authorization Plugin](https://docs.docker.com/engine/extend/plugins_authorization/).
+
+## 기존 Collector 코드 표면
+
+`services/docker_collector.py`는 고정 API prefix와 내부 생성 경로로 list/inspect/stats GET만 호출하고, HTTP 응답은 exact `/health`, `/ready`, `/v1/containers`만 제공한다. control/write methods는 405, 다른 경로는 404다. query, 다른 API version, encoded path 및 중복 slash는 exact path 비교에서 실패한다. projection은 Compose project/service label만 제한적으로 내보내며 env, command, mounts, 임의 labels, ports, 원본 inspect는 반환하지 않는다. 이 부분은 코드 수준 검증이지 Docker daemon의 권한 제한이 아니다.
+
+API container는 Docker socket을 받지 않는다. production Compose에는 Collector가 없다. 개발 Compose의 opt-in Collector profile은 기존 동작을 유지하지만, socket read-only bind는 Docker API의 쓰기를 막지 않는다. Collector 또는 해당 프로세스가 침해되면 Docker daemon 권한이 남는다. 따라서 운영 기본 비활성화를 유지한다.
+
+## 허용·금지 요청
+
+현재 projection 프로세스의 필요한 daemon 요청은 고정된 `GET /containers/json?all=1&limit=200`, `GET /containers/{validated-id}/json`, 실행 중 컨테이너의 `GET /containers/{validated-id}/stats?stream=false`이다. 외부 Collector route는 고정된 `GET /health`, `GET /ready`, 인증된 `GET /v1/containers`만 허용한다.
+
+POST/PUT/PATCH/DELETE/HEAD/OPTIONS/TRACE/CONNECT, start/stop/restart/delete/create, exec/attach, archive/copy, image pull/remove, volume/network, build/prune, daemon 설정과 모든 미등록 경로·query/version은 거부되어야 한다. 요청 응답은 공개하지 않는다. 실 daemon positive/negative 검사는 격리 GitHub Linux runner에서만 해야 하며 이번 단계의 Windows 로컬 검증은 실제 daemon 권한 경계를 입증하지 않는다.
+
+Phase 8-D에서 disposable daemon을 사용해 정상 목록/health/stats 및 모든 금지 요청, path normalization, 민감정보 projection, collector outage 시 API 지속 동작을 검사한다. Phase 8-E 이전 운영 AuthZ Plugin 검증과 기존 daemon 적용은 미완료다.

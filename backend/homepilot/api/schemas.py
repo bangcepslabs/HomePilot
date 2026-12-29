@@ -34,6 +34,11 @@ class SystemStatusResponse(BaseModel):
     consecutive_failures: int
     database_size_bytes: int
     database_wal_size_bytes: int
+    host_agent_status: str
+    docker_collector_status: str
+    executor_status: str
+    ai_provider_status: str
+    external_notifications_status: str
 
 
 class HostInfoResponse(BaseModel):
@@ -69,6 +74,7 @@ class CurrentMetricsResponse(BaseModel):
     quality_reason: str | None
     cpu_percent: float | None
     cpu_per_core_percent: list[float | None]
+    cpu_load_average: list[float | None]
     memory_total_bytes: int | None
     memory_available_bytes: int | None
     memory_used_bytes: int | None
@@ -80,6 +86,8 @@ class CurrentMetricsResponse(BaseModel):
     disk_used_bytes: int | None
     disk_free_bytes: int | None
     disk_percent: float | None
+    disk_read_bytes: int | None
+    disk_write_bytes: int | None
     network_bytes_sent: int | None
     network_bytes_received: int | None
     uptime_seconds: float | None

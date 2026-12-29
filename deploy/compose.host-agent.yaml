@@ -1,0 +1,16 @@
+# Explicit opt-in overlay. Never add this file to the default deploy command.
+services:
+  app:
+    environment:
+      HOMEPILOT_COLLECTION_MODE: HOST_AGENT
+      HOMEPILOT_HOST_AGENT_ENABLED: "true"
+      HOMEPILOT_HOST_AGENT_ID: ${HOMEPILOT_HOST_AGENT_ID:?Set a unique Agent ID}
+      HOMEPILOT_HOST_AGENT_HOST_ID: ${HOMEPILOT_HOST_AGENT_HOST_ID:?Set a separate host ID}
+      HOMEPILOT_HOST_AGENT_TOKEN_FILE: /run/secrets/host-agent-token
+      HOMEPILOT_HOST_AGENT_TOKEN_EXPIRES_AT: ${HOMEPILOT_HOST_AGENT_TOKEN_EXPIRES_AT:-}
+    secrets:
+      - host_agent_token
+
+secrets:
+  host_agent_token:
+    file: ${HOMEPILOT_HOST_AGENT_SECRET_FILE:?Provision a new dedicated Host Agent token file}

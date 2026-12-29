@@ -1,0 +1,45 @@
+{
+  "phase": "8-B",
+  "scope": "local implementation and regression verification only",
+  "backend_pytest": {
+    "status": "passed",
+    "passed": 157
+  },
+  "ruff": "passed",
+  "compileall": "passed",
+  "alembic_head": "9c4b6a1d2e80",
+  "frontend": {
+    "typecheck": "passed",
+    "eslint": "passed",
+    "vitest_passed": 9,
+    "production_build": "passed",
+    "playwright_fixture_desktop_mobile": "passed"
+  },
+  "npm_audit": {
+    "status": "passed",
+    "vulnerabilities": 0
+  },
+  "pip_audit": {
+    "runtime": "passed_no_known_vulnerabilities",
+    "dev": "passed_no_known_vulnerabilities"
+  },
+  "compose_config": "passed_all_development_profiles_and_production_config",
+  "bash_syntax_and_deployment_preflight": "passed_in_wsl_read_only",
+  "not_run": [
+    "GitHub Actions",
+    "Gitleaks",
+    "ShellCheck",
+    "Trivy",
+    "image SBOM",
+    "container lifecycle",
+    "real Ubuntu/systemd Host Agent",
+    "Docker daemon authorization boundary"
+  ],
+  "operational_controls": {
+    "docker_collector": "disabled_by_default",
+    "executor": "disabled",
+    "ai_provider": "disabled_by_default",
+    "external_notifications": "disabled_by_default"
+  },
+  "secrets_or_credentials": "none recorded"
+}

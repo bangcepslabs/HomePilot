@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from statistics import fmean
 from urllib.parse import urlsplit
+from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -189,7 +190,14 @@ def system_status(request: Request) -> SystemStatusResponse:
     if not app.state.settings.metrics_enabled:
         collector_state = CollectorState.DISABLED
     elif app.state.settings.collection_mode.value == "HOST_AGENT":
-        collector_state = CollectorState.NOT_CONFIGURED
+        agent_state = getattr(app.state, "host_agent_state", "NOT_CONFIGURED")
+        collector_state = (
+            CollectorState.RUNNING
+            if agent_state == "CONNECTED"
+            else CollectorState.DEGRADED
+            if agent_state == "STALE"
+            else CollectorState.NOT_CONFIGURED
+        )
     elif latest is None:
         collector_state = CollectorState.WARMING_UP
     elif app.state.consecutive_failures:
@@ -210,6 +218,29 @@ def system_status(request: Request) -> SystemStatusResponse:
         consecutive_failures=app.state.consecutive_failures,
         database_size_bytes=database_size,
         database_wal_size_bytes=database_wal_size,
+        host_agent_status=(
+            getattr(app.state, "host_agent_state", "NOT_CONFIGURED")
+            if app.state.settings.host_agent_enabled
+            else "NOT_CONFIGURED"
+        ),
+        docker_collector_status=(
+            getattr(app.state, "docker_collector_status", "CONFIGURED_UNVERIFIED")
+            if app.state.settings.docker_collector_url
+            else "NOT_CONFIGURED"
+        ),
+        executor_status=(
+            "DISABLED_AUTHORIZATION_REQUIRED"
+            if app.state.settings.recovery_executor_mode.value == "DISABLED"
+            else "TEST_ONLY"
+        ),
+        ai_provider_status=(
+            "DISABLED" if not app.state.settings.ai_codex_enabled else "ENABLED_UNVERIFIED"
+        ),
+        external_notifications_status=(
+            "DISABLED"
+            if not app.state.settings.external_notifications_enabled
+            else "ENABLED_UNVERIFIED"
+        ),
     )
 
 
@@ -246,11 +277,16 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         age_seconds = (now - snapshot.measured_at).total_seconds()
         freshness = (
             "FRESH"
-            if age_seconds <= app.state.settings.collection_interval_seconds * 2
+            if age_seconds
+            <= (
+                app.state.settings.host_agent_max_age_seconds
+                if snapshot.collection_mode.value == "HOST_AGENT"
+                else app.state.settings.collection_interval_seconds * 2
+            )
             else "STALE"
         )
     empty = {
-        "host_id": app.state.settings.host_id,
+        "host_id": app.state.settings.observed_host_id,
         "measured_at_utc": None,
         "measured_at_local": None,
         "freshness": freshness,
@@ -267,6 +303,7 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         ),
         "cpu_percent": None,
         "cpu_per_core_percent": [],
+        "cpu_load_average": [],
         "memory_total_bytes": None,
         "memory_available_bytes": None,
         "memory_used_bytes": None,
@@ -278,6 +315,8 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         "disk_used_bytes": None,
         "disk_free_bytes": None,
         "disk_percent": None,
+        "disk_read_bytes": None,
+        "disk_write_bytes": None,
         "network_bytes_sent": None,
         "network_bytes_received": None,
         "uptime_seconds": None,
@@ -293,7 +332,13 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
     if snapshot is None:
         return CurrentMetricsResponse(**empty)
     if snapshot.collection_mode.value == "HOST_AGENT":
-        state = CollectorState.NOT_CONFIGURED
+        state = (
+            CollectorState.DEGRADED
+            if freshness == "STALE"
+            else CollectorState.RUNNING
+            if getattr(app.state, "host_agent_state", "NOT_CONFIGURED") == "CONNECTED"
+            else CollectorState.NOT_CONFIGURED
+        )
     else:
         state = (
             CollectorState.DEGRADED if app.state.consecutive_failures else CollectorState.RUNNING
@@ -310,6 +355,7 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         quality_reason=snapshot.quality_reason,
         cpu_percent=snapshot.cpu_percent,
         cpu_per_core_percent=snapshot.cpu_per_core_percent,
+        cpu_load_average=snapshot.cpu_load_average,
         memory_total_bytes=snapshot.memory_total_bytes,
         memory_available_bytes=snapshot.memory_available_bytes,
         memory_used_bytes=snapshot.memory_used_bytes,
@@ -321,6 +367,8 @@ def current_metrics(request: Request) -> CurrentMetricsResponse:
         disk_used_bytes=snapshot.disk_used_bytes,
         disk_free_bytes=snapshot.disk_free_bytes,
         disk_percent=snapshot.disk_percent,
+        disk_read_bytes=snapshot.disk_read_bytes,
+        disk_write_bytes=snapshot.disk_write_bytes,
         network_bytes_sent=snapshot.network_bytes_sent,
         network_bytes_received=snapshot.network_bytes_received,
         uptime_seconds=snapshot.uptime_seconds,
@@ -348,7 +396,7 @@ def metrics_history(
     query = (
         select(HostMetric)
         .where(
-            HostMetric.host_id == settings.host_id,
+            HostMetric.host_id == settings.observed_host_id,
             HostMetric.measured_at >= start_at,
             HostMetric.measured_at <= end_at,
         )
@@ -364,7 +412,7 @@ def metrics_history(
         groups[key].append(row)
     points = [_history_point(request, key, group) for key, group in groups.items()]
     return HistoryResponse(
-        host_id=settings.host_id,
+        host_id=settings.observed_host_id,
         start_utc=start_at,
         end_utc=end_at,
         bucket_seconds=bucket_seconds,
@@ -404,7 +452,7 @@ def metric_aggregates(
     query = (
         select(HostMetricAggregate)
         .where(
-            HostMetricAggregate.host_id == settings.host_id,
+            HostMetricAggregate.host_id == settings.observed_host_id,
             HostMetricAggregate.resolution == resolution,
             HostMetricAggregate.bucket_start >= start_at,
             HostMetricAggregate.bucket_start <= end_at,
@@ -444,7 +492,7 @@ def metric_aggregates(
         for row in rows
     ]
     return AggregateHistoryResponse(
-        host_id=settings.host_id,
+        host_id=settings.observed_host_id,
         start_utc=start_at,
         end_utc=end_at,
         resolution=resolution,
@@ -513,6 +561,7 @@ def persist_snapshot(session_factory, snapshot: MetricSnapshot) -> None:
         host.host_scope = snapshot.host_scope
         session.add(
             HostMetric(
+                id=snapshot.observation_id or str(uuid4()),
                 host_id=snapshot.host_id,
                 measured_at=snapshot.measured_at,
                 collection_mode=snapshot.collection_mode.value,
@@ -522,6 +571,7 @@ def persist_snapshot(session_factory, snapshot: MetricSnapshot) -> None:
                 quality_reason=snapshot.quality_reason,
                 cpu_percent=snapshot.cpu_percent,
                 cpu_per_core_percent=snapshot.cpu_per_core_percent,
+                cpu_load_average=snapshot.cpu_load_average,
                 memory_total_bytes=snapshot.memory_total_bytes,
                 memory_available_bytes=snapshot.memory_available_bytes,
                 memory_used_bytes=snapshot.memory_used_bytes,
@@ -533,11 +583,16 @@ def persist_snapshot(session_factory, snapshot: MetricSnapshot) -> None:
                 disk_used_bytes=snapshot.disk_used_bytes,
                 disk_free_bytes=snapshot.disk_free_bytes,
                 disk_percent=snapshot.disk_percent,
+                disk_read_bytes=snapshot.disk_read_bytes,
+                disk_write_bytes=snapshot.disk_write_bytes,
                 network_bytes_sent=snapshot.network_bytes_sent,
                 network_bytes_received=snapshot.network_bytes_received,
                 uptime_seconds=snapshot.uptime_seconds,
                 temperatures_celsius=snapshot.temperatures_celsius,
                 unsupported=snapshot.unsupported,
+                agent_id=snapshot.agent_id,
+                agent_version=snapshot.agent_version,
+                agent_sequence=snapshot.agent_sequence,
             )
         )
         session.execute(delete(AuthSession).where(AuthSession.expires_at < now))

@@ -233,3 +233,23 @@ test("live Phase 7 AI analysis flow uses the isolated FastAPI and SQLite backend
   });
   expect(originRejected.status()).toBe(403);
 });
+
+
+test("Preferences distinguish configured components from verified security boundaries", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "phase8-fixture" } }));
+  await page.route("**/api/v1/notifications?**", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: {
+    version: "0.3.0", environment: "fixture", started_at_utc: "2026-12-29T00:00:00Z", uptime_seconds: 30,
+    collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
+    executor_status: "DISABLED_AUTHORIZATION_REQUIRED", ai_provider_status: "DISABLED", external_notifications_status: "DISABLED",
+  } }));
+  await page.goto("/preferences");
+  await expect(page.getByRole("heading", { name: "Integration boundaries" })).toBeVisible();
+  const statusList = page.locator(".system-list").last();
+  await expect(statusList).toContainText("STALE");
+  await expect(statusList).toContainText("CONFIGURED_UNVERIFIED");
+  await expect(statusList).toContainText("DISABLED_AUTHORIZATION_REQUIRED");
+  if (test.info().project.name === "mobile") {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

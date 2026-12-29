@@ -1,4 +1,6 @@
+import ipaddress
 import re
+from datetime import datetime
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -37,6 +39,10 @@ class Settings(BaseSettings):
         validate_default=True,
     )
 
+    @property
+    def observed_host_id(self) -> str:
+        return self.host_agent_host_id if self.host_agent_enabled else self.host_id
+
     app_name: str = "HomePilot"
     version: str = "0.1.0"
     environment: RuntimeEnvironment = RuntimeEnvironment.DEVELOPMENT
@@ -61,6 +67,17 @@ class Settings(BaseSettings):
     session_cookie_secure: bool = False
     display_timezone: str = "Asia/Seoul"
     host_id: str = "local"
+    host_agent_enabled: bool = False
+    host_agent_id: str | None = None
+    host_agent_host_id: str | None = None
+    host_agent_token_file: Path | None = None
+    host_agent_token_expires_at: datetime | None = None
+    host_agent_max_age_seconds: int = Field(default=30, ge=5, le=300)
+    host_agent_future_skew_seconds: int = Field(default=30, ge=0, le=300)
+    host_agent_requests_per_minute: int = Field(default=12, ge=1, le=120)
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "[::1]"])
+    trusted_proxy_ips: list[str] = Field(default_factory=list)
+    hsts_enabled: bool = False
     data_directory: Path = Path("/data")
     development_admin_password: SecretStr | None = None
     health_allowed_targets: list[str] = Field(default_factory=list)
@@ -134,6 +151,35 @@ class Settings(BaseSettings):
             return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
         return [str(entry).strip().casefold() for entry in value]
 
+    @field_validator("allowed_hosts", mode="before")
+    @classmethod
+    def parse_allowed_hosts(cls, value):
+        if isinstance(value, str):
+            return [entry.strip().casefold() for entry in value.split(",") if entry.strip()]
+        return [str(entry).strip().casefold() for entry in value]
+
+    @field_validator("trusted_proxy_ips", mode="before")
+    @classmethod
+    def parse_trusted_proxy_ips(cls, value):
+        if isinstance(value, str):
+            entries = [entry.strip() for entry in value.split(",") if entry.strip()]
+        else:
+            entries = [str(entry).strip() for entry in value]
+        normalized: list[str] = []
+        for entry in entries:
+            try:
+                normalized.append(str(ipaddress.ip_address(entry)))
+            except ValueError as exc:
+                raise ValueError("trusted proxy entries must be exact IP addresses") from exc
+        return normalized
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def validate_allowed_hosts(cls, value: list[str]) -> list[str]:
+        if not value or "*" in value:
+            raise ValueError("allowed_hosts must contain exact host names; wildcards are forbidden")
+        return value
+
     @field_validator("bind_host")
     @classmethod
     def require_loopback_binding(cls, value: str) -> str:
@@ -155,6 +201,15 @@ class Settings(BaseSettings):
             ZoneInfo(value)
         except ZoneInfoNotFoundError as exc:
             raise ValueError("AI timezone must be an installed IANA timezone") from exc
+        return value
+
+    @field_validator("host_agent_token_expires_at", mode="before")
+    @classmethod
+    def validate_agent_expiry(cls, value: datetime | None) -> datetime | None:
+        if value == "":
+            return None
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("Host Agent token expiry must include a timezone")
         return value
 
     @field_validator("docker_collector_url")
@@ -185,9 +240,28 @@ class Settings(BaseSettings):
         if self.bind_host == "0.0.0.0" and not self.containerized:
             raise ValueError("wildcard binding is only allowed inside the isolated Compose network")
         if self.containerized and self.collection_mode is not CollectionMode.CONTAINER:
-            raise ValueError("containerized deployments must use CONTAINER collection mode")
+            if self.collection_mode is not CollectionMode.HOST_AGENT or not self.host_agent_enabled:
+                raise ValueError(
+                    "containerized deployments require CONTAINER or configured HOST_AGENT mode"
+                )
         if self.environment is RuntimeEnvironment.PRODUCTION and not self.session_cookie_secure:
             raise ValueError("production requires secure session cookies behind HTTPS")
+        if self.hsts_enabled and self.environment is not RuntimeEnvironment.PRODUCTION:
+            raise ValueError("HSTS can only be enabled in production")
+        if self.host_agent_enabled:
+            if (
+                not self.host_agent_id
+                or not self.host_agent_host_id
+                or not self.host_agent_token_file
+            ):
+                raise ValueError("Host Agent requires an ID, host ID, and token file")
+            if self.collection_mode is not CollectionMode.HOST_AGENT:
+                raise ValueError("Host Agent requires HOST_AGENT collection mode")
+        elif (
+            self.collection_mode is CollectionMode.HOST_AGENT
+            and self.environment is not RuntimeEnvironment.TEST
+        ):
+            raise ValueError("HOST_AGENT collection mode requires an enabled Agent")
         if self.recovery_default_mode != "DRY_RUN":
             raise ValueError("recovery default mode must remain DRY_RUN")
         if self.environment is not RuntimeEnvironment.TEST and (

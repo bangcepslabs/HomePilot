@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from homepilot.core.config import CollectionMode
 
@@ -34,6 +34,7 @@ class MetricSnapshot(BaseModel):
     memory_available_bytes: int | None = None
     cpu_percent: float | None = None
     cpu_per_core_percent: list[float | None]
+    cpu_load_average: list[float | None] = Field(default_factory=list)
     memory_used_bytes: int | None = None
     memory_percent: float | None = None
     swap_total_bytes: int | None = None
@@ -43,12 +44,18 @@ class MetricSnapshot(BaseModel):
     disk_used_bytes: int | None = None
     disk_free_bytes: int | None = None
     disk_percent: float | None = None
+    disk_read_bytes: int | None = None
+    disk_write_bytes: int | None = None
     network_bytes_sent: int | None = None
     network_bytes_received: int | None = None
     boot_time: datetime | None = None
     uptime_seconds: float | None = None
     temperatures_celsius: dict[str, float | None]
     unsupported: dict[str, str]
+    agent_id: str | None = None
+    agent_version: str | None = None
+    agent_sequence: int | None = None
+    observation_id: str | None = None
 
 
 class Collector(Protocol):

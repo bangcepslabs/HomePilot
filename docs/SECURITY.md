@@ -50,3 +50,16 @@ Rule Provider? ????. Mock? TEST ????? ???? ? ??. Codex CLI? ?? ?????? production
 ## Phase 7 AI ??
 
 AI Provider? ?? Rule?? Codex CLI? ?? ?????. Phase 7 ??? Mock/Rule? ???? ?? AI, ?? Executor ? Docker daemon ??? ???? ???. AI ??? ??? ?? ???? ?? ??? ???? ???. DB ?? lease? ?? ?? claim? ??? ????, Provider? exactly-once ???? ?? CLI sandbox ??? ???? ???.
+
+
+## Phase 8-B 운영 경계
+
+운영 Compose는 loopback publish, non-root, read-only root filesystem, `/data` 전용 volume, 제한된 `/tmp`, capability 제거, no-new-privileges, CPU/RAM/PID 제한, healthcheck와 restart 정책을 사용합니다. API에는 Docker socket을 연결하지 않습니다.
+
+운영 HTTP 보안에는 정확한 `allowed_hosts`, Origin/CSRF, 기존 관리자 세션과 로그인 제한을 유지합니다. Proxy header 처리는 기본 비활성이고, 신뢰 proxy는 관측된 정확한 peer IP 목록으로 제한합니다. 운영 cookie는 Secure, HttpOnly 및 기존 SameSite 설정을 사용합니다. CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy와 Permissions-Policy는 production 응답에 설정합니다. CSP는 self 기반이고 inline style을 허용합니다. 실제 Pixi/WebGL worker와 lazy asset 동작을 production CSP 아래에서 Linux/browser 통합 검증해야 합니다. HSTS는 기본 비활성입니다.
+
+Host Agent는 전용 bearer token 파일과 Agent/host ID, bounded DTO, 64 KiB body limit, 요청 속도/시각 제한 및 sequence 중복 방지를 적용합니다. 관리자 session cookie를 Agent 인증에 사용하지 않습니다. Agent 프로세스가 침해되면 공격자는 해당 호스트 관측값의 진실성을 훼손할 수 있지만 API route는 임의 명령이나 Docker 요청을 받지 않습니다.
+
+Docker read-only socket mount는 daemon 제어 권한을 제한하지 않습니다. 기존 Collector projection allowlist와 금지 경로 검사는 응답 최소화용이지만 실제 daemon 권한 분리를 대신하지 않습니다. Docker Authorization Plugin 또는 권한 제한 proxy의 실제 daemon 통합은 아직 하지 않았습니다. Recovery Executor guard는 HMAC, expiry, allowlist, fingerprint, approval reference, replay protocol과 concurrency를 확인하지만 listener와 durable replay store는 없습니다. 운영 제어 호출은 0건입니다.
+
+Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.

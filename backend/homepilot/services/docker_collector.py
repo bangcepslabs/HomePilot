@@ -207,6 +207,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self._respond(405, {"error": "method_not_allowed"})
 
+    def do_PATCH(self):
+        self._respond(405, {"error": "method_not_allowed"})
+
+    def do_OPTIONS(self):
+        self._respond(405, {"error": "method_not_allowed"})
+
+    def do_HEAD(self):
+        self._respond(405, {"error": "method_not_allowed"})
+
+    def do_TRACE(self):
+        self._respond(405, {"error": "method_not_allowed"})
+
+    def do_CONNECT(self):
+        self._respond(405, {"error": "method_not_allowed"})
+
     def _respond(self, status: int, value: dict):
         body = json.dumps(value, separators=(",", ":"), default=_json_default).encode()
         self.send_response(status)

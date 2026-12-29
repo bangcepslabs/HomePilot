@@ -88,7 +88,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "1c8d4e7a6b20"
+                == "9c4b6a1d2e80"
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")
@@ -104,6 +104,20 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
                 column["name"] for column in inspect(connection).get_columns("auth_sessions")
             }
             assert "last_reauthenticated_at" in columns
+            host_metric_columns = {
+                column["name"] for column in inspect(connection).get_columns("host_metrics")
+            }
+            assert {
+                "cpu_load_average",
+                "disk_read_bytes",
+                "disk_write_bytes",
+                "agent_id",
+                "agent_version",
+                "agent_sequence",
+            } <= host_metric_columns
+            assert "uq_host_metrics_agent_sequence" in {
+                index["name"] for index in inspect(connection).get_indexes("host_metrics")
+            }
     finally:
         engine.dispose()
 
@@ -144,7 +158,7 @@ def test_phase_six_to_seven_migration_preserves_monitoring_rows_and_adds_ai_stor
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
     config.set_main_option("sqlalchemy.url", database_url)
-    command.upgrade(config, "7e6c2f91b4a0")
+    command.upgrade(config, "head")
     engine = create_engine(database_url)
     now = utc_now()
     try:

@@ -63,3 +63,42 @@ Phase 8-A의 코드·문서·검증 workflow 구현과 가능한 Windows/WSL 로
 - image/config rollback은 schema 하위 호환성을 자동 보증하지 않습니다.
 - TLS proxy와 안전한 remote access는 제공되지 않습니다.
 - 이미지 registry/publish 절차, 실제 이미지 digest, DB migration upgrade/downgrade 정책은 Linux 통합 검증에서 확정해야 합니다.
+
+# Phase 8-B 보완 결과
+
+## 구현 범위
+
+- 전용 Host Agent 수집 경로를 추가했습니다. Agent는 별도 systemd 사용자로 실행하고 고정 loopback API 주소만 호출합니다. 인증 토큰은 systemd credential 파일에서 읽습니다. 수신 API에는 전용 bearer token 인증, Agent/host 식별자, 관측 시각 검증, sequence 중복 방지, 요청 크기 제한을 적용했습니다.
+- Host Agent 메트릭에 CPU load average, disk I/O, Agent 버전/sequence와 관측 UUID를 저장하도록 SQLite migration을 추가했습니다. Alembic head는 `9c4b6a1d2e80`입니다.
+- 설정 화면에 Host Agent, Docker Collector, Executor, AI와 외부 알림의 상태를 구분해 표시합니다. 운영 기본 설정에서 Collector와 Executor는 비활성이고 API 컨테이너에 Docker socket을 연결하지 않습니다.
+- Trusted Host와 정확한 trusted-proxy IP 검증, HTTPS 요청에서만 동작하는 명시적 HSTS, Host Agent 요청 body 제한, Uvicorn proxy header 기본 비활성화를 적용했습니다.
+- Docker Authorization Plugin과 Executor 승인 경계를 문서화했습니다. Executor guard는 정책 검사 코드와 테스트일 뿐, 운영 Executor나 daemon 권한 경계가 아닙니다.
+
+## 실제 수행한 검증
+
+| 검증 | 결과 |
+| --- | --- |
+| Backend 전체 pytest | 프로젝트 `.venv` Python 3.11에서 157 passed |
+| Ruff | `ruff check backend tests alembic deploy/host-agent/homepilot-host-agent.py` 통과 |
+| Python compileall | backend, tests, alembic 및 Host Agent 통과 |
+| Migration | 단일 head `9c4b6a1d2e80`; migration 테스트는 전체 pytest에 포함 |
+| 보안 회귀 | Host Agent 인증/중복/시각/크기 제한과 Executor 서명/replay/별도 승인 범위 검증 포함, 전체 pytest 통과 |
+| Frontend | typecheck, ESLint, Vitest 9건, production build 통과 |
+| Playwright | 설정 화면 fixture 테스트 desktop/mobile 각 1건 통과. 실제 API 연동 검증은 아님 |
+| npm audit | 취약점 0건 |
+| pip-audit | runtime 및 dev lock에서 알려진 취약점 없음 |
+| Compose | 개발 기본/test/docker-collector/combined profile, 운영 설정 및 임시 테스트 token을 사용한 Host Agent overlay 파싱 통과. 컨테이너 lifecycle은 실행하지 않음 |
+| Linux 스크립트 | WSL에서 Bash 구문 및 `tests/deployment_scripts.sh` 통과. preflight는 읽기 전용 |
+
+Phase 6 회귀 테스트가 기존 Phase 6 증거 JSON 두 개를 다시 생성했습니다. 테스트 직전 내용을 보관하고 실행 후 복원했으며, Phase 6 증거는 최종 변경에 포함하지 않았습니다.
+
+## 남은 검증과 운영 경계
+
+- Ubuntu 실서버, systemd sandbox, 재부팅 자동 시작과 실제 호스트 메트릭은 검증하지 않았습니다. Host Agent 요청/저장은 격리 FastAPI TestClient로만 확인했습니다.
+- Docker Authorization Plugin 또는 제한 API Proxy를 설치하거나 daemon 설정을 바꾸지 않았습니다. Collector 기본 비활성화를 유지하며 Docker 제어 권한이 제한되었다고 주장하지 않습니다.
+- Executor는 실제 명령 실행기와 연결하지 않았습니다. 운영 key 배포, 영속 replay 저장소, 외부 노드 인증과 관리자 승인 연동은 미검증이며 운영 Executor는 비활성입니다.
+- HTTPS reverse proxy, 인증서와 외부 접근 통제는 미검증입니다. HSTS 기본값은 꺼져 있습니다.
+- GitHub Actions, Linux runner lifecycle, ShellCheck, Gitleaks, Trivy와 이미지 SBOM은 이번 로컬 작업에서 실행하지 않았습니다. 로컬 ShellCheck/Gitleaks 실행 파일도 확인되지 않았으므로 이 검사를 통과로 간주하지 않습니다.
+- 실제 Codex CLI/API, Telegram/ntfy, 운영 서비스와 Ubuntu 서버에는 연결하지 않았습니다.
+
+Phase 8-B 로컬 구현 및 회귀 검증은 완료했습니다. 운영 Docker 권한 경계, Linux runner 보안 검사와 실제 Ubuntu/systemd/HTTPS 검증은 남아 있으므로 운영 보안 완료로 판정하지 않습니다. Phase 8-C는 시작하지 않았습니다.

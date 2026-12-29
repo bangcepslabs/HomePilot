@@ -10,11 +10,13 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from homepilot import __version__
 from homepilot.api.ai_routes import router as ai_router
 from homepilot.api.alert_routes import router as alert_router
 from homepilot.api.analysis_routes import router as analysis_router
+from homepilot.api.host_agent_routes import router as host_agent_router
 from homepilot.api.recovery_routes import router as recovery_router
 from homepilot.api.routes import api_router, persist_snapshot, public_router
 from homepilot.api.service_routes import router as service_router
@@ -44,6 +46,68 @@ from homepilot.services.recovery_worker import recovery_worker_loop
 logger = logging.getLogger("homepilot")
 
 
+class HostAgentBodyLimitMiddleware:
+    """Bound the only unauthenticated-style machine ingestion request body."""
+
+    def __init__(self, app, max_bytes: int = 65_536) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (
+            scope.get("type") != "http"
+            or scope.get("method") != "POST"
+            or scope.get("path") != "/internal/v1/host-agent/observations"
+        ):
+            await self.app(scope, receive, send)
+            return
+        headers = {key.lower(): value for key, value in scope.get("headers", [])}
+        raw_length = headers.get(b"content-length")
+        if raw_length:
+            try:
+                if int(raw_length) > self.max_bytes:
+                    await self._too_large(send)
+                    return
+            except ValueError:
+                await self._too_large(send)
+                return
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body.extend(message.get("body", b""))
+            if len(body) > self.max_bytes:
+                await self._too_large(send)
+                return
+            if not message.get("more_body", False):
+                break
+        sent = False
+
+        async def replay_receive():
+            nonlocal sent
+            if sent:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            sent = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay_receive, send)
+
+    async def _too_large(self, send) -> None:
+        body = b'{"error":{"code":"request_too_large","message":"Request body too large"}}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})
+
+
 async def analysis_loop(app: FastAPI) -> None:
     settings: Settings = app.state.settings
     app.state.analysis_status = {
@@ -61,7 +125,7 @@ async def analysis_loop(app: FastAPI) -> None:
                     min_samples=settings.analysis_min_samples,
                     short_baseline_hours=settings.analysis_short_baseline_hours,
                     baseline_hours=settings.analysis_baseline_hours,
-                    host_id=settings.host_id,
+                    host_id=settings.observed_host_id,
                     retention_days=settings.analysis_retention_days,
                     freshness_seconds=settings.analysis_interval_seconds * 2,
                 )
@@ -109,6 +173,22 @@ async def _collect_loop(app: FastAPI) -> None:
     last_cleanup = 0.0
     while True:
         loop_started = time.monotonic()
+        if settings.collection_mode.value == "HOST_AGENT":
+            latest = app.state.latest_snapshot
+            if latest is None:
+                app.state.host_agent_state = (
+                    "DISCONNECTED" if settings.host_agent_enabled else "NOT_CONFIGURED"
+                )
+            elif (
+                datetime.now(UTC) - latest.measured_at
+            ).total_seconds() > settings.host_agent_max_age_seconds:
+                app.state.host_agent_state = "STALE"
+                app.state.consecutive_failures = 1
+            else:
+                app.state.host_agent_state = "CONNECTED"
+                app.state.consecutive_failures = 0
+            await asyncio.sleep(min(settings.collection_interval_seconds, 5.0))
+            continue
         try:
             snapshot = await asyncio.to_thread(collector.collect_once)
             app.state.latest_snapshot = snapshot
@@ -251,13 +331,14 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     configure_logging()
     engine = make_engine(settings)
     session_factory = make_session_factory(engine)
-    collector = HostMetricsCollector(settings.collection_mode, settings.host_id)
+    collector = HostMetricsCollector(settings.collection_mode, settings.observed_host_id)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.started_at = datetime.now(UTC)
         app.state.started_monotonic = time.monotonic()
         app.state.latest_snapshot = None
+        app.state.host_agent_state = "NOT_CONFIGURED"
         app.state.last_success_at = None
         app.state.consecutive_failures = 0
         app.state.last_collection_error_type = None
@@ -351,6 +432,12 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.collector = collector
+    app.add_middleware(HostAgentBodyLimitMiddleware)
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=settings.allowed_hosts
+        + (["testserver"] if settings.environment.value != "production" else []),
+    )
 
     @app.middleware("http")
     async def request_logging(request: Request, call_next):
@@ -380,6 +467,8 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["Referrer-Policy"] = "no-referrer"
             response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=()"
+            if settings.hsts_enabled and request.url.scheme == "https":
+                response.headers["Strict-Transport-Security"] = "max-age=31536000"
         logger.info(
             "request completed",
             extra={
@@ -417,6 +506,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         )
 
     app.include_router(public_router)
+    app.include_router(host_agent_router)
     app.include_router(api_router)
     app.include_router(service_router)
     app.include_router(alert_router)

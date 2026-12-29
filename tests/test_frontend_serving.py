@@ -24,7 +24,7 @@ def test_runtime_spa_serving_does_not_shadow_api_and_sets_production_headers(
     )
     app = create_app(settings, initialize_schema=True)
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         page = client.get("/host")
         asset = client.get("/assets/app.js")
         api_unknown = client.get("/api/v1/unknown")

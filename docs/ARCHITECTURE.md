@@ -85,3 +85,12 @@ An opt-in Docker Collector is separated from the API container. It alone mounts 
 ## AI ?? UI ? Worker ???
 
 Phase 7 ?? ??? ?? ?? ?? API? AI Provider/job/report API? ????. ??? Worker? SQLite lease row? ?? ????? ?? claim? ?????. DB transaction? claim ???? ???? Provider ?? ??? ??? ???? ???. ???? ??? ?? ????? ??? ?? CLI ?? ??? Docker ?? ??? ?? ?? ?? ????.
+
+
+## Phase 8-B 신뢰 경계
+
+Ubuntu Host Agent는 HOST_AGENT 출처와 별도 host ID로 CPU, load average, 메모리, swap, 디스크/네트워크 I/O, uptime 관측을 보냅니다. API는 Agent 관측과 CONTAINER 관측을 섞지 않습니다. Host Agent 연결이 없거나 값이 오래되면 미구성 또는 STALE로 응답합니다.
+
+API에는 Docker socket을 연결하지 않습니다. 기존 Collector는 제한된 projection 계약을 제공하지만 Collector가 daemon socket 권한을 가진다면 daemon 자체의 권한 제한을 보장하지 못합니다. 운영 Collector는 기본 비활성입니다. Recovery Executor guard는 서명, 시간, 재전송, allowlist와 대상 fingerprint를 검사하는 정책 계약일 뿐 실제 실행 서비스가 아닙니다.
+
+운영 reverse proxy는 TLS를 종료하고 loopback upstream으로 연결하도록 준비했습니다. trusted proxy는 관측한 정확한 peer IP만 등록하며 임의 Forwarded 헤더를 신뢰하지 않습니다. SSH tunnel 또는 VPN 접근도 외부 포트 개방 없이 가능한 선택지로 문서화했습니다. 실제 Ubuntu 통합과 경계 검증은 미완료입니다.

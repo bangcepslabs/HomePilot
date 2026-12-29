@@ -25,11 +25,11 @@ export type HostInfo = {
 export type Metrics = {
   host_id: string; measured_at_utc: string | null; freshness: string; collection_mode: string;
   observed_scope: string; collection_state: string; quality: string; quality_reason: string | null;
-  cpu_percent: number | null; cpu_per_core_percent: Array<number | null>;
+  cpu_percent: number | null; cpu_per_core_percent: Array<number | null>; cpu_load_average: Array<number | null>;
   memory_total_bytes: number | null; memory_available_bytes: number | null; memory_used_bytes: number | null;
   memory_percent: number | null; swap_total_bytes: number | null; swap_used_bytes: number | null;
   swap_percent: number | null; disk_total_bytes: number | null; disk_used_bytes: number | null;
-  disk_free_bytes: number | null; disk_percent: number | null; network_bytes_sent: number | null;
+  disk_free_bytes: number | null; disk_percent: number | null; disk_read_bytes: number | null; disk_write_bytes: number | null; network_bytes_sent: number | null;
   network_bytes_received: number | null; uptime_seconds: number | null;
   temperatures_celsius: Record<string, number | null>; unsupported: Record<string, string>;
 };
@@ -46,6 +46,8 @@ export type SystemStatus = {
   version: string; environment: string; started_at_utc: string; uptime_seconds: number;
   collector_state: string; collection_mode: string; last_success_at_utc: string | null;
   consecutive_failures: number; database_size_bytes: number; database_wal_size_bytes: number;
+  host_agent_status: string; docker_collector_status: string; executor_status: string;
+  ai_provider_status: string; external_notifications_status: string;
 };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
 export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null; recovery_reason?: string | null; recovery_cooldown_until?: string | null; recovery_consecutive_failures?: number; recovery_incident_attempts?: number; recovery_hourly_attempts?: number; recovery_daily_attempts?: number; recovery_admin_required?: boolean };

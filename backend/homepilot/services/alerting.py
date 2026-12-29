@@ -39,7 +39,7 @@ def _condition(rule: AlertRule, session: Session, settings: Settings, now: datet
     if rule.rule_type in {"CPU", "MEMORY", "DISK", "COLLECTOR", "DATA_FRESHNESS"}:
         metric = session.scalar(
             select(HostMetric)
-            .where(HostMetric.host_id == (rule.target_id or settings.host_id))
+            .where(HostMetric.host_id == (rule.target_id or settings.observed_host_id))
             .order_by(HostMetric.measured_at.desc())
             .limit(1)
         )
@@ -232,7 +232,7 @@ def evaluate_rules(session_factory, settings: Settings, now: datetime | None = N
             if result is None:
                 continue
             level, value, data_at, cause = result
-            target_key = rule.target_id or settings.host_id
+            target_key = rule.target_id or settings.observed_host_id
             state = session.scalar(
                 select(AlertRuleState).where(
                     AlertRuleState.rule_id == rule.id, AlertRuleState.target_key == target_key

@@ -19,3 +19,10 @@ Worker ID와 lease로 소유권을 확인합니다. lease 연장은 현재 owner
 운영 Collector, executor 및 자동 복구는 비활성 상태입니다. Phase 6-D automatic evaluator는 TEST runtime, 명시적 global enable, MOCK 또는 고정 LOOPBACK_FIXTURE만 허용합니다. evaluator는 executor를 직접 호출하지 않고 `AUTOMATIC_POLICY` queue row만 생성합니다. Worker는 execution mode/source, approval 부재, target fingerprint, 신규 실제 실패 observation, incident, dependency safety attestation, maintenance, circuit, cooldown 및 hourly/daily/incident limit을 executor 직전 transaction에서 다시 확인하고 `ActionAttempt`로 호출 슬롯을 예약합니다. 자동 작업은 RESTART만 허용합니다. core target과 알 수 없는 dependency 안전성은 fail-closed로 차단합니다.
 
 UNKNOWN_OUTCOME 및 최대 시도 후 복구 실패는 durable circuit breaker를 열고 자동 재시도를 막습니다. 재설정은 관리자 session, same-origin, 최근 재인증과 이유 기록을 요구하며 제한 count/cooldown은 지우지 않습니다. 이 격리 구현과 fixture test는 운영 Docker 권한 경계나 운영 서비스 제어를 승인하지 않습니다. 실제 Docker daemon, 운영 서비스 및 외부 알림은 호출하지 않았습니다.
+
+
+## Phase 8-B Executor 경계 준비
+
+기존 Phase 6 승인, lease, 재검증, UNKNOWN_OUTCOME과 circuit breaker 계약은 유지합니다. `backend/homepilot/services/executor_boundary.py`는 독립된 고정 enum 요청 검증기이며 HMAC 인증, 짧은 유효기간, unique request ID와 replay claim, server-side `(compose_project, service_id)` allowlist, 대상 fingerprint, approval reference, concurrency limit을 확인합니다. 자동 STOP은 거부합니다.
+
+현재 코드에는 listener, Compose service, durable replay store 또는 실제 명령 실행이 없습니다. `MemoryReplayStore`는 테스트 용도이며 production에 사용할 수 없습니다. 이 모듈은 실제 Executor나 daemon 권한 경계의 구현 완료를 뜻하지 않습니다. 운영 Executor와 자동 복구는 비활성 상태이고 실제 운영 제어 호출은 0건입니다. 운영 적용은 별도 Phase 8-D/8-E 검증과 승인이 필요합니다.

@@ -24,6 +24,10 @@ def main() -> None:
         port=settings.port,
         access_log=False,
         log_config=None,
+        proxy_headers=bool(settings.trusted_proxy_ips),
+        forwarded_allow_ips=",".join(settings.trusted_proxy_ips)
+        if settings.trusted_proxy_ips
+        else "127.0.0.1",
     )
 
 

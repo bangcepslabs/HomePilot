@@ -70,6 +70,7 @@ class HostMetric(Base):
     __table_args__ = (
         Index("ix_host_metrics_host_measured", "host_id", "measured_at"),
         Index("ix_host_metrics_measured", "measured_at"),
+        Index("uq_host_metrics_agent_sequence", "agent_id", "agent_sequence", unique=True),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -82,6 +83,7 @@ class HostMetric(Base):
     quality_reason: Mapped[str | None] = mapped_column(String(1000))
     cpu_percent: Mapped[float | None] = mapped_column(Float)
     cpu_per_core_percent: Mapped[list[float | None]] = mapped_column(JSON, default=list)
+    cpu_load_average: Mapped[list[float | None]] = mapped_column(JSON, default=list)
     memory_total_bytes: Mapped[int | None] = mapped_column(Integer)
     memory_available_bytes: Mapped[int | None] = mapped_column(Integer)
     memory_used_bytes: Mapped[int | None] = mapped_column(Integer)
@@ -93,11 +95,16 @@ class HostMetric(Base):
     disk_used_bytes: Mapped[int | None] = mapped_column(Integer)
     disk_free_bytes: Mapped[int | None] = mapped_column(Integer)
     disk_percent: Mapped[float | None] = mapped_column(Float)
+    disk_read_bytes: Mapped[int | None] = mapped_column(Integer)
+    disk_write_bytes: Mapped[int | None] = mapped_column(Integer)
     network_bytes_sent: Mapped[int | None] = mapped_column(Integer)
     network_bytes_received: Mapped[int | None] = mapped_column(Integer)
     uptime_seconds: Mapped[float | None] = mapped_column(Float)
     temperatures_celsius: Mapped[dict[str, float | None]] = mapped_column(JSON, default=dict)
     unsupported: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    agent_id: Mapped[str | None] = mapped_column(String(128))
+    agent_version: Mapped[str | None] = mapped_column(String(64))
+    agent_sequence: Mapped[int | None] = mapped_column(Integer)
     host: Mapped[Host] = relationship(back_populates="metrics")
 
 

@@ -1,0 +1,32 @@
+[Unit]
+Description=HomePilot unprivileged host metrics agent
+After=network-online.target
+
+[Service]
+Type=simple
+User=homepilot-agent
+Group=homepilot-agent
+EnvironmentFile=/etc/homepilot/host-agent.env
+LoadCredential=agent-token:/etc/homepilot/host-agent.token
+ExecStart=/usr/bin/python3 /opt/HomePilot/host-agent/homepilot-host-agent.py
+StateDirectory=homepilot-agent
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/proc /sys
+
+[Install]
+WantedBy=multi-user.target
