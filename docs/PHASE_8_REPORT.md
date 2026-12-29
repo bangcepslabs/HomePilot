@@ -50,3 +50,33 @@ Linux integration workflow에서 API server port를 바꿨지만 Vite proxy targ
 - 실제 GPU, 모바일 PWA 실기기, 30개 이상 및 장시간 렌더링 자원 측정
 
 운영 서버 접속, 배포, 공개 설정, 운영 daemon 제어는 이 작업에서 하지 않았다.
+
+## 2026-12-29 Linux runner 검증 갱신
+
+검증 대상 `feature/phase-8-deployment` 커밋: `fc418e86683cc6d34ba38062f2fcbabf344552c9` (로컬/원격 SHA 일치).
+
+| Workflow | 결과 | 실행 |
+| --- | --- | --- |
+| 기본 CI | 성공 | [52538688189](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688189) |
+| Docker 통합 및 보안 | 성공 | [52538688217](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688217) |
+| Linux 배포 검증 | 성공 | [52538688435](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688435) |
+
+### 확보한 증거
+
+- backend pytest/Ruff와 Docker Compose 전체 profile 검증 성공.
+- runtime 및 Collector 이미지 빌드, Trivy OS/library 검사, CycloneDX SBOM 생성 성공. Trivy는 `HIGH,CRITICAL` severity와 `exit-code=1`로 수행했으며 두 검사 job이 성공했다.
+- runtime/dev pip-audit 및 Gitleaks 8.30.1 workflow 검사 성공. Gitleaks 결과는 CI checkout 범위이며 전체 Git 이력 검사를 의미하지 않는다.
+- 격리 Docker daemon 검사에서 컨테이너/Health/CPU/메모리/네트워크/Block I/O/restart projection, 상태 전이, 복구, 민감정보 projection과 차단 테스트가 성공했다. 5/10/30개 단기 관측의 API 평균은 각각 5.855/6.129/6.337ms, p95는 6.557/6.542/6.950ms였으며 이는 장시간 soak 결과가 아니다.
+- 격리 Linux deployment lifecycle에서 preflight, deploy, readiness, SQLite online backup과 integrity 확인, 별도 파일 restore, disposable copy migration 확인, update, image rollback, status 및 diagnose가 통과했다. 테스트 전용 Compose project/volume만 workflow가 정리했다.
+- 실제 FastAPI/SQLite를 연결한 브라우저 manual/automatic/circuit 시나리오가 성공했고 민감정보 없는 JSON/PNG 증거를 workflow artifact로 보존했다.
+
+### 검증 오류와 수정 원인
+
+초기 Linux 실행에서 조건식 ShellCheck 정보 항목, browser scenario port 재사용, Vite proxy target 고정, Pydantic 환경변수 array 형식, restore bind mount의 UID/0600 접근 문제, preflight의 설정 포트 판별 순서가 확인되어 각각 수정했다. 최종 workflow에서 ShellCheck와 통합 lifecycle이 성공했다. 테스트 기준이나 보안 조건은 낮추지 않았다.
+
+### 남은 검증
+
+- 90분 Full Soak은 실행하지 않았다. `workflow_dispatch` 전용 job은 일반 push에서 skip되며, 이 결과를 장시간 안정성 증거로 취급하지 않는다.
+- Ubuntu 26.04.1 실서버 사양 및 기존 서비스 충돌은 실제 서버 접속 없이 미검증으로 남는다.
+- HTTPS/reverse proxy, systemd Host Agent, Docker daemon 권한 경계, 운영 Executor, 실제 외부 서비스 및 알림/AI 연결, 운영 환경 장기 안정성은 미검증이다.
+- Phase 8-A의 회사 PC/Linux runner 배포 준비 및 격리 lifecycle 검증은 완료됐으나 Phase 8 전체 또는 운영 배포 완료로 간주하지 않는다. Phase 8-B 이후 작업은 별도 승인 범위에 따른다.

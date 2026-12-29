@@ -42,3 +42,13 @@
 ## 운영 보호
 
 Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이고 `/ready`가 ready를 반환했다. 이번 작업에서 생성하지 않은 Docker 리소스는 정리하지 않는다. 운영 서비스, Docker daemon 설정, 기존 인증정보에는 접근하지 않는다.
+
+## 2026-12-29 Phase 8 Linux 사전 검증 종료
+
+- 최신 검증 커밋은 `fc418e86683cc6d34ba38062f2fcbabf344552c9`이며 로컬과 `origin/feature/phase-8-deployment`가 일치한다.
+- [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688189), [Docker 통합 및 보안](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688217), [Linux 배포 검증](https://github.com/bangcepslabs/HomePilot/actions/runs/52538688435)이 모두 성공했다.
+- Linux workflow에서 Bash syntax, ShellCheck, Host Agent/권한 경계 테스트, Compose profile, 포트 사전 점검, isolated deploy/update/online backup/restore/rollback, 실제 FastAPI/SQLite 브라우저 시나리오가 성공했다. 복원 테스트는 active DB를 건드리지 않고 별도 파일로 복원했다.
+- Docker 보안 workflow에서 runtime/dev `pip-audit`, Gitleaks, runtime/Collector OS 및 library Trivy, CycloneDX 이미지 SBOM, pytest/Ruff/Compose 및 Docker daemon 격리 통합 검증이 성공했다. Trivy는 `HIGH,CRITICAL`, `exit-code=1` 조건으로 실행되었으며 두 이미지 모두 해당 취약점으로 실패하지 않았다. Gitleaks 결과는 workflow checkout 범위의 결과이며 전체 이력 검증과 구분한다.
+- 복원 실패 원인은 runner 소유 `0600` 백업을 다른 UID의 비루트 컨테이너가 bind mount로 읽을 수 없었던 점이다. stdin으로 전달해 컨테이너 내부에서 권한을 유지하고, 복원 검증 후 unique destination에 기록하도록 수정했다. 사전 점검은 설정 포트를 Docker 소유권 검사보다 먼저 읽도록 수정했다.
+- Full Soak은 push workflow에서 실행되지 않았고 90분 검증으로 간주하지 않는다.
+- Ubuntu 실서버, TLS/reverse proxy, 실제 Host Agent 및 daemon 권한 경계, 실제 외부 adapter/알림/AI 연동, 운영 안정성은 검증하지 않았다. 운영 배포는 수행하지 않았다.
