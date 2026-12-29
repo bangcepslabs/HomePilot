@@ -83,7 +83,7 @@ jobs:
       - name: Bash syntax
         run: find deploy/scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: ShellCheck
-        run: shellcheck -x deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh
       - name: Compose development profiles
         run: |
           docker compose config --quiet
@@ -162,6 +162,13 @@ jobs:
         run: |
           set -euo pipefail
           for scenario in manual automatic circuit; do
+            case "$scenario" in
+              manual) api_port=18194; frontend_port=15173 ;;
+              automatic) api_port=18195; frontend_port=15174 ;;
+              circuit) api_port=18196; frontend_port=15175 ;;
+            esac
+            export HOMEPILOT_PHASE6_API_PORT="$api_port"
+            export HOMEPILOT_PHASE6_FRONTEND_PORT="$frontend_port"
             python scripts/phase8_integration_demo.py "$scenario"
           done
       - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2

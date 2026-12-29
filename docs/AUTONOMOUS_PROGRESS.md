@@ -25,6 +25,9 @@
 - Frontend typecheck, ESLint, Vitest 10개 및 production build 통과. 로컬 빌드에서 Pixi 가상 사무실 chunk는 293.11 kB (gzip 92.08 kB), 초기 JS chunk는 373.66 kB (gzip 114.05 kB)였다. 이는 현재 변경의 전후 비교가 아니며 이전 Phase 3 비교값으로 해석하지 않는다.
 - 현재 추적 파일과 신규 문서/스크립트를 모은 checkout snapshot에서 Gitleaks 8.30.1 탐지 0건이다. 이력 전체 검사는 과거 기록과 분리해 보고한다.
 - Windows 호스트의 Python 3.11.9에는 `argon2`가 없어 integration harness를 시작할 수 없었다. 이는 기능 실패 판정이 아니며 Linux CI job 결과가 필요하다. Windows 실행 정책으로 `npm` PowerShell shim도 차단됐으나 `npm.cmd`를 사용한 검사는 모두 통과했다.
+- 첫 Linux workflow에서 manual E2E는 실제 API 기반으로 통과하고 JSON/화면 Artifact를 만들었으나, 이어진 시나리오가 같은 API port를 즉시 재사용하면서 `Address already in use`로 종료됐다. 시나리오별 독립 포트를 사용하도록 수정했다.
+- 같은 CI 실행의 ShellCheck는 기존 `deployment_lifecycle.sh`에서 `BASH_SOURCE` 배열을 인덱스 없이 확장한 경고와 common.sh 탐색 경로 설정 부족을 찾았다. 경고를 억제하지 않고 소스 인덱스와 include path를 수정하며, unused preflight 변수도 제거했다.
+- 동일 deployment run의 isolated lifecycle은 120초 안에 `/ready`가 성공하지 않아 실패했다. 원본 로그와 컨테이너 상세 진단은 보존되지 않아 원인은 아직 확정하지 않는다. 후속 실행에서 실패 line, Compose 상태, 최근 app 로그를 격리 artifact로 남기도록 수정했다.
 
 ## 미완료 및 차단 항목
 

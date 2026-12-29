@@ -31,6 +31,10 @@ Phase 8 UI 작업에서 backend 170개 테스트와 frontend Vitest 10개가 통
 
 Phase 8 통합 데모는 기존 recovery browser harness를 재사용해 manual, automatic, circuit 시나리오에서 실제 FastAPI/SQLite, loopback health/recovery fixture와 TEST executor를 사용한다. 임시 관리자 secret은 실행 중 생성하며 결과 파일에 포함하지 않는다. API/frontend port와 evidence 경로는 workflow 환경 변수로 설정할 수 있다. Linux job 결과는 아직 확보하지 않았다. [통합 데모 안내](INTEGRATION_DEMO.md)를 참조한다.
 
+최초 Linux workflow에서 manual 브라우저 E2E가 실제 API 흐름으로 통과했지만, 다음 시나리오가 곧바로 같은 TCP port를 재사용해 `Address already in use`로 실패했다. 시나리오별 loopback port를 분리했다. ShellCheck는 `deployment_lifecycle.sh`의 `BASH_SOURCE` 배열 인덱싱과 source 탐색 경로를 지적해 검사 기준을 낮추지 않고 수정했다. 수정 commit의 재실행 결과 전까지 이 workflow는 미통과 상태다.
+
+최초 격리 배포 lifecycle은 컨테이너가 120초 안에 ready가 되지 않아 실패했다. 기존 로그에는 컨테이너 상세 정보가 없어 원인은 아직 미확정이다. 후속 실행은 종료 시점에 Compose 상태와 app 로그를 sanitized lifecycle artifact에 기록하도록 진단을 보완했다. timeout 증가는 적용하지 않았다.
+
 로컬 Gitleaks/Trivy binary가 없어 Phase 8 UI 변경 기준 전체 이력 검사, 이미지별 High/Critical 결과 및 SBOM 갱신은 확인하지 못했다. 기존 커밋의 검사 결과를 이번 변경의 새 검사 결과로 대신하지 않는다. GitHub Actions 새 결과를 확인하지 않았으므로 CI 통과를 주장하지 않는다.
 
 ## 남은 운영 검증

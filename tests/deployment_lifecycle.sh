@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-repo="$(cd -- "$(dirname -- "$BASH_SOURCE")/.." && pwd)"
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 install_dir="$RUNNER_TEMP/homepilot-phase8-install"
 volume="homepilot-phase8-ci"
 if [[ -n "$GITHUB_RUN_ID" ]]; then volume="$volume-$GITHUB_RUN_ID"; fi
@@ -16,7 +16,24 @@ cleanup() {
   docker volume rm "$volume" >/dev/null 2>&1 || true
   docker rm -f homepilot-phase8-registry >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+finish() {
+  status=$?
+  trap - EXIT
+  if (( status != 0 )); then
+    {
+      printf '# Phase 8 isolated deployment lifecycle\n\nResult: failed at script line %s (exit %s).\n' "${BASH_LINENO[0]:-unknown}" "$status"
+      if [[ -f "$install_dir/.env.production" ]]; then
+        printf '\n## Container state\n\n'
+        docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" ps --all || true
+        printf '\n## Recent application log\n\n'
+        docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" logs --no-color --tail=80 app || true
+      fi
+    } > "$evidence"
+  fi
+  cleanup
+  exit "$status"
+}
+trap finish EXIT
 
 docker run -d --name homepilot-phase8-registry -p 127.0.0.1:5001:5000 registry:2 >/dev/null
 docker build --target runtime -t "$registry:ci" "$repo"

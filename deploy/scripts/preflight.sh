@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="${HOMEPILOT_INSTALL_DIR:-/opt/HomePilot}"
 ENV_FILE="${HOMEPILOT_ENV_FILE:-$INSTALL_DIR/.env.production}"
 PORT="${HOMEPILOT_HOST_PORT:-8094}"
