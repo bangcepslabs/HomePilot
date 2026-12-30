@@ -4,8 +4,8 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스의 충돌 없는 자동 배정, 수동 선택 저장/복원. 신규 24종에도 WORKING 전용 포즈를 연결했다. reduced-motion·UNKNOWN/STALE 표시와 마지막 행 clip 보정 포함. 부분 완료 | 자연스러운 걷기·방 이동·상호작용, 작업 아닌 역할 포즈, 캐릭터 간 충돌, 장기 자원/실제 GPU 측정 |
-| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동, 모바일 pinch zoom 및 확대율·camera pan 저장 구현. 포화된 저장 배치에서 바닥을 확장하고 desk/character 겹침을 방지. 부분 완료 | 독립 방 navigation, lounge/interaction, 가구 polygon 충돌 회피, 역할 기반 이동 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스의 충돌 없는 자동 배정, 수동 선택 저장/복원. 신규 24종 WORKING 포즈, reduced-motion·UNKNOWN/STALE 표시 및 마지막 행 clip 보정 포함. 부분 완료 | 자연스러운 이동과 방 상호작용, 역할별 전용 작업 포즈, 캐릭터 간 충돌, 장기 자원/실제 GPU 측정 |
+| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동, 모바일 pinch zoom 및 확대율·camera pan 저장 구현. 30개 기본 배치에서 IDLE 회의 왕복 및 WORKING/SUCCESS 책상 복귀 경로가 다른 책상 footprint·화분을 피하는지 표본 검사. 부분 완료 | 독립 방 navigation, lounge/interaction, 임의 저장 배치·전체 가구 polygon 충돌 회피, 역할 기반 공간 이동 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
@@ -128,8 +128,8 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
 | 30종 전체 고유 걷기·작업 frame animation | 부분 완료 | 이번 변경에서 30종 모두 고유 idle/working 외형과 2프레임 걷기 pose를 연결했다. 첫 6종은 legacy walking sheet, 나머지 24종은 고유 walking A/B atlas를 쓴다. 역할별 working 보조 동작은 기존 기능이다. 팔·손의 반복 working frame animation, 전 캐릭터의 더 풍부한 동작, GPU/실기기 성능 측정은 미완료다. |
-| 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 배치 간격을 자동·저장·편집 배치에 적용한다. WORKING/SUCCESS 상태 복귀 경로는 30개 책상 배치에서 desk/chair footprint와 식물을 피하는지 검사했다. IDLE 회의 이동은 장식 경로로 남고 background furniture, 벽, 임의 사용자 배치 및 전체 이동 경로 collision은 검사하지 않는다. |
-| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 캐릭터가 자신의 책상으로 복귀한다. 상태 전환 때 다른 책상/의자 footprint와 화분을 피하는 격자 경로를 계산한다. 30책상×5회의 좌석 경로 150개를 25ms 간격으로 충돌 검사하고 fixture desktop/mobile E2E 2개를 통과했다. 실제 FastAPI 상태 변동, IDLE 장식 동선, 사용자 임의 배치와 벽·전체 가구 충돌은 미검증이다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. |
+| 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 배치 간격을 자동·저장·편집 배치에 공통 적용한다. IDLE 회의 왕복 및 WORKING/SUCCESS 복귀는 30개 기본 배치에서 다른 책상/의자 footprint와 식물을 피하는 경로를 표본 검사했다. background furniture, 벽, 임의 저장 배치 및 캐릭터 간 충돌은 미검증이다. |
+| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 캐릭터가 책상으로 복귀한다. 30개 책상×5개 회의 좌석 조합의 상태 복귀 및 IDLE 왕복 경로를 25ms 간격으로 검사했고 fixture desktop/mobile E2E 4개를 통과했다. 실제 FastAPI 기반 상태 변동, 임의 저장 배치와 전체 furniture/wall collision은 미검증이다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. |
 | 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
 
 ## 2026-12-30 Phase 9 격리 복원 검증
@@ -183,7 +183,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | Item | Status | Evidence / limitation |
 |---|---|---|
-| State-based return to assigned workstation | Partial evidence | On `CharacterState` transition to `WORKING` or `SUCCESS`, a character on the ambient meeting route returns through the central doorway and aisle to its own workstation. Route time is apportioned by segment distance; 2,100 sampled route frames across 30 default desks and five meeting seats avoided the model's fixed plant obstacles. Full Vitest (27), typecheck, ESLint, production build and desktop/mobile demo fixture E2E (2) passed. Screenshots: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`. Actual FastAPI live state transition, complete furniture/wall collision and independent room navigation remain unverified. `UNKNOWN`/`STALE` are not treated as recovery. |
+| State-based return to assigned workstation | Partial evidence | `WORKING`/`SUCCESS` characters return to their desk; IDLE characters use cached round-trip paths from desk aisle to meeting seats. 30 default desks × five meeting seats are sampled every 25ms for desk/chair footprint and plant clearance. Vitest (29), typecheck, ESLint, production build and desktop/mobile demo fixture E2E (4) passed. Actual FastAPI live state transition, arbitrary saved layouts, complete furniture/wall collision and independent room navigation remain unverified. `UNKNOWN`/`STALE` are not treated as recovery. |
 
 ### 2026-12-31 isolated Docker integration evidence
 

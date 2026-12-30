@@ -8,6 +8,10 @@ export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boo
 export type OfficePosition = { x: number; y: number };
 export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean };
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
+export const officeMeetingSeats: OfficePosition[] = [
+  { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
+  { x: 500, y: 165 }, { x: 560, y: 165 },
+];
 
 export function walkingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   return Math.floor(elapsedMs / 180 + index * 1.7) % 2 === 0 ? 0 : 1;
@@ -90,6 +94,7 @@ export function ambientOfficeFrame(
   home: OfficePosition,
   serviceCount: number,
   decorations = true,
+  plannedRoute?: OfficePosition[],
 ): AmbientOfficeFrame {
   const groupSize = 5;
   const group = Math.floor(Math.max(0, index) / groupSize);
@@ -103,11 +108,7 @@ export function ambientOfficeFrame(
   const cycleMs = groups * groupGapMs;
   const offset = (group * groupGapMs + slot * memberGapMs) % cycleMs;
   const time = ((elapsedMs - offset) % cycleMs + cycleMs) % cycleMs;
-  const seats: OfficePosition[] = [
-    { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
-    { x: 500, y: 165 }, { x: 560, y: 165 },
-  ];
-  const target = seats[slot]!;
+  const target = officeMeetingSeats[slot]!;
   const aisleY = 300;
   const doorX = 530;
   const approachX = decorations
@@ -115,7 +116,7 @@ export function ambientOfficeFrame(
     : home.x;
   const smooth = (value: number) => value * value * (3 - 2 * value);
   const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
-  const route = [
+  const route = plannedRoute && plannedRoute.length >= 2 ? plannedRoute : [
     { x: home.x, y: home.y + 45 },
     { x: approachX, y: home.y + 45 },
     { x: approachX, y: aisleY },
@@ -202,7 +203,6 @@ export function planOfficeRoute(
   height = 1_400,
 ): OfficePosition[] | undefined {
   const occupied = desks.filter((desk) => Math.hypot(desk.x - target.x, desk.y - target.y) > 1);
-  if (!isOfficePositionAvailable(target, occupied, fixedObstacles)) return undefined;
   const step = 16;
   const minX = 64;
   const maxX = 956;
