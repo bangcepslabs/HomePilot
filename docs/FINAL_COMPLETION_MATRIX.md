@@ -27,7 +27,7 @@
 | 21 | PWA·모바일 | 구현 일부 | 기기별 설치·오프라인 정책 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
-| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, UI 보고 및 격리 복원 스케줄 |
+| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI 및 백엔드 loop heartbeat/STALE UI projection 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 장기 heartbeat 추세, UI 보고 및 격리 복원 스케줄 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 코드 SHA `7d34f1d83ebd58de2457541393d75456d5c121af`에서 기본 CI, Gitleaks checkout, pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인은 남음 |
@@ -37,6 +37,11 @@
 - bubblewrap 실행은 user namespace를 명시 생성한 뒤 nested user namespace를 비활성화하고, sandbox capability를 모두 drop한다. 실행 시 `--assert-userns-disabled`로 차단 설정을 검사한다.
 - 격리 Linux runner는 host marker 읽기·쓰기, host loopback listener 접속, runtime 경로 쓰기, `/tmp` 격리, `CapEff=0`, nested `CLONE_NEWUSER` 시도를 확인했다. Windows 로컬의 OS 통합 테스트는 의도된 skip이며 성공으로 세지 않는다.
 - 이 검증은 Linux Actions runner에서 실행한 system Python probe의 경계 증거다. 실제 Codex provider 호출, production container 동작 및 운영 credential 접근은 수행하지 않았고 비활성 상태다.
+
+### 2026-12-30 Worker loop freshness
+
+- Service monitor, host metrics collector, alert, recovery, statistical analysis 및 AI worker가 매 iteration 시작 시 in-process UTC heartbeat를 기록한다. 관리자 시스템 상태는 90초보다 오래된 heartbeat를 `STALE`로 표시하며 예외 본문이나 내부 경로는 반환하지 않는다.
+- 이는 loop가 다음 iteration에 진입했는지의 휘발성 상태만 제공한다. 진행률, 성공률, queue depth, heartbeat의 재시작 간 보존 및 외부 collector/worker 관측을 완료한 것으로 보지 않는다.
 
 ## 현재 작업 게이트
 

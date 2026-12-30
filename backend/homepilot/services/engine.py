@@ -16,6 +16,7 @@ from homepilot.services.adapters import AdapterObservation, MockAdapter
 from homepilot.services.healthcheck import check_http
 from homepilot.services.integrations import build_adapter
 from homepilot.services.recovery import service_target_snapshot
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +221,7 @@ async def service_monitor_loop(app) -> None:
     semaphore = asyncio.Semaphore(settings.health_max_concurrency)
     last_cleanup = utc_now()
     while True:
+        touch_worker_heartbeat(app, "service_monitor")
         try:
             if not app.state.database_ready:
                 await asyncio.sleep(1)

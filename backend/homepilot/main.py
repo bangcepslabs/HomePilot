@@ -42,6 +42,7 @@ from homepilot.services.analysis import run_analysis
 from homepilot.services.engine import service_monitor_loop
 from homepilot.services.recovery import mark_interrupted_actions_unknown
 from homepilot.services.recovery_worker import recovery_worker_loop
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat
 
 logger = logging.getLogger("homepilot")
 
@@ -116,6 +117,7 @@ async def analysis_loop(app: FastAPI) -> None:
         "last_error_type": None,
     }
     while True:
+        touch_worker_heartbeat(app, "statistical_analysis")
         started = time.monotonic()
         if settings.analysis_enabled and app.state.database_ready:
             try:
@@ -168,10 +170,12 @@ async def _collect_loop(app: FastAPI) -> None:
     collector: HostMetricsCollector = app.state.collector
     if not settings.metrics_enabled:
         while True:
+            touch_worker_heartbeat(app, "host_metrics_collector")
             await asyncio.sleep(60)
     last_persist = 0.0
     last_cleanup = 0.0
     while True:
+        touch_worker_heartbeat(app, "host_metrics_collector")
         loop_started = time.monotonic()
         if settings.collection_mode.value == "HOST_AGENT":
             latest = app.state.latest_snapshot
@@ -344,6 +348,7 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
         app.state.last_collection_error_type = None
         app.state.storage_error_type = None
         app.state.database_ready = False
+        app.state.worker_heartbeats = {}
         app.state.service_monitor_task = None
         app.state.alert_task = None
         app.state.recovery_worker_task = None

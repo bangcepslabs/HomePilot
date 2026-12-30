@@ -53,6 +53,7 @@ from homepilot.db.models import (
     LoginThrottle,
     utc_now,
 )
+from homepilot.services.worker_heartbeat import worker_state
 
 logger = logging.getLogger(__name__)
 public_router = APIRouter()
@@ -321,16 +322,14 @@ def system_status(request: Request) -> SystemStatusResponse:
     started = app.state.started_at
     database_size, database_wal_size = sqlite_file_sizes(app.state.settings.database_url)
 
-    def task_state(task: asyncio.Task | None, *, configured: bool = True) -> str:
-        if not configured:
-            return "NOT_CONFIGURED"
-        if task is None:
-            return "NOT_STARTED"
-        if task.cancelled():
-            return "STOPPED"
-        if task.done():
-            return "FAILED"
-        return "RUNNING"
+    worker_heartbeats = getattr(app.state, "worker_heartbeats", {})
+
+    def task_state(task: asyncio.Task | None, name: str, *, configured: bool = True) -> str:
+        return worker_state(
+            task,
+            worker_heartbeats.get(name),
+            configured=configured,
+        )
 
     return SystemStatusResponse(
         version=app.state.settings.version or __version__,
@@ -368,15 +367,23 @@ def system_status(request: Request) -> SystemStatusResponse:
             else "ENABLED_UNVERIFIED"
         ),
         background_worker_status={
-            "service_monitor": task_state(getattr(app.state, "service_monitor_task", None)),
-            "alert_engine": task_state(getattr(app.state, "alert_task", None)),
+            "host_metrics_collector": task_state(
+                getattr(app.state, "collector_task", None), "host_metrics_collector"
+            ),
+            "service_monitor": task_state(
+                getattr(app.state, "service_monitor_task", None), "service_monitor"
+            ),
+            "alert_engine": task_state(getattr(app.state, "alert_task", None), "alert_engine"),
             "recovery_worker": task_state(
                 getattr(app.state, "recovery_worker_task", None),
+                "recovery_worker",
                 configured=app.state.settings.environment.value == "test"
                 and app.state.settings.recovery_executor_mode.value in {"MOCK", "LOOPBACK_FIXTURE"},
             ),
-            "statistical_analysis": task_state(getattr(app.state, "analysis_task", None)),
-            "ai_analysis": task_state(getattr(app.state, "ai_task", None)),
+            "statistical_analysis": task_state(
+                getattr(app.state, "analysis_task", None), "statistical_analysis"
+            ),
+            "ai_analysis": task_state(getattr(app.state, "ai_task", None), "ai_analysis"),
         },
     )
 

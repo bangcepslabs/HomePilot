@@ -33,6 +33,7 @@ from homepilot.services.recovery import (
     target_snapshot_matches,
     write_audit,
 )
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat
 
 logger = logging.getLogger("homepilot.recovery")
 FIXTURE_SERVICE_ID = "phase6-fixture"
@@ -869,6 +870,7 @@ def _execution_result(status: str) -> str:
 async def recovery_worker_loop(app) -> None:
     next_policy_evaluation = 0.0
     while True:
+        touch_worker_heartbeat(app, "recovery_worker")
         try:
             await asyncio.to_thread(expire_worker_leases, app.state.session_factory)
             now_monotonic = asyncio.get_running_loop().time()

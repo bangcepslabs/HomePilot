@@ -49,11 +49,31 @@ def test_system_status_reports_background_loop_liveness_without_claiming_integra
 
     assert response.status_code == 200
     workers = response.json()["background_worker_status"]
+    assert workers["host_metrics_collector"] == "RUNNING"
     assert workers["service_monitor"] == "RUNNING"
     assert workers["alert_engine"] == "RUNNING"
     assert workers["statistical_analysis"] == "RUNNING"
     assert workers["ai_analysis"] == "RUNNING"
     assert workers["recovery_worker"] == "NOT_CONFIGURED"
+
+
+def test_system_status_marks_unresponsive_worker_loop_stale(tmp_path) -> None:
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'stale-worker.db'}")
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        app.state.worker_heartbeats["host_metrics_collector"] = datetime.now(UTC) - timedelta(
+            seconds=91
+        )
+        app.state.worker_heartbeats["service_monitor"] = datetime.now(UTC) - timedelta(
+            seconds=91
+        )
+        response = client.get("/api/v1/system/status")
+
+    assert response.status_code == 200
+    assert response.json()["background_worker_status"]["host_metrics_collector"] == "STALE"
+    assert response.json()["background_worker_status"]["service_monitor"] == "STALE"
 
 
 def test_backup_automation_status_is_admin_only_and_never_returns_backup_identity(tmp_path) -> None:

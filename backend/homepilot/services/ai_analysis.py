@@ -40,6 +40,7 @@ from homepilot.services.ai_runner_sandbox import (
     LinuxBubblewrapSandbox,
     SandboxUnavailableError,
 )
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat
 
 ANALYSIS_TYPES = {"ANOMALY_ANALYSIS", "INCIDENT_ANALYSIS", "DAILY_REPORT", "WEEKLY_REPORT"}
 PROVIDERS = {"RULE", "MOCK", "CODEX_CLI"}
@@ -944,6 +945,7 @@ async def ai_worker_loop(app) -> None:
     import asyncio
 
     while True:
+        touch_worker_heartbeat(app, "ai_analysis")
         try:
             await asyncio.to_thread(mark_interrupted_ai_jobs_unknown, app.state.session_factory)
             await asyncio.to_thread(

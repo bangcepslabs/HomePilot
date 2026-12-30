@@ -236,3 +236,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - Docker workflow에서 현재 checkout Gitleaks, runtime/dev pip-audit, runtime 및 Collector OS/library Trivy, CycloneDX SBOM, 격리 Docker 통합 테스트가 성공했다. Trivy DB revision 및 전체 Git 이력 Gitleaks는 별도 증거로 확인하지 않았으므로 미확인 상태다. push-triggered Full Soak job은 skip됐다.
 - Windows 로컬: `tests/test_ai_runner_sandbox.py` 2 passed, Linux-only 1 skipped; 대상 Ruff, compileall, `git diff --check` 통과. 실제 OS 경계 주장은 Linux runner 결과에 한정한다.
 - 외부 AI provider는 호출하지 않았다. 운영 AI·credential 전달과 production container 격리는 여전히 비활성/미검증이다. 전체 Goal 미완료이며 다음 우선순위는 office 이동/애니메이션 상호작용과 Phase 9 운영 감시 잔여 기능이다.
+
+## 2026-12-30 백그라운드 loop heartbeat 상태
+
+- Service monitor, host metrics collector, alert engine, recovery worker, statistical analysis, AI analysis loop가 각 반복 시작 시 in-process UTC heartbeat를 갱신한다. `/api/v1/system/status`는 heartbeat age가 90초를 초과하면 해당 worker를 `STALE`로 반환한다. collector도 worker supervision 목록에 포함했다.
+- stale 상태는 진행률/성공률 지표가 아니며, heartbeat는 재시작 시 유지되지 않는다. 긴 단일 작업은 stale로 보일 수 있고 이는 현 상태에서 안전한 경고다. 큐 지연·Worker 외부 health·장기 추세는 미구현이다.
+- 검증: backend 전체 pytest 203 passed, Linux-only sandbox 1 skipped; Ruff 전체 backend/tests/alembic/scripts 및 compileall 통과. 후속 변경 후 API/heartbeat pytest 22 passed, frontend typecheck·ESLint·Vitest 13 passed·production build 통과.
+- 기존 Phase 6 실행 증거 JSON은 테스트가 다시 생성했으나 해당 변경은 커밋하지 않고 저장소 기준 버전으로 복원했다. 변경 파일은 worker heartbeat 모듈, 루프·시스템 상태 projection, 상태 UI label 및 회귀 테스트다.
+- 이 기능은 Phase 9 관측성의 제한된 부분 완료다. 최종 회귀/보안 workflow는 코드 push 후 확인한다. Full Soak은 실시하지 않는다.

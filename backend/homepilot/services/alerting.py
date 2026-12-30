@@ -29,6 +29,7 @@ from homepilot.db.models import (
     ServiceObservation,
     utc_now,
 )
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat
 
 logger = logging.getLogger(__name__)
 MAX_DELIVERY_ATTEMPTS = 5
@@ -695,6 +696,7 @@ async def alert_loop(app) -> None:
     import asyncio
 
     while True:
+        touch_worker_heartbeat(app, "alert_engine")
         try:
             await asyncio.to_thread(evaluate_rules, app.state.session_factory, app.state.settings)
             await asyncio.to_thread(
