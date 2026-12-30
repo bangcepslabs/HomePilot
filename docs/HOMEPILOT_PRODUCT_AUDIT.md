@@ -73,7 +73,7 @@
 | recovery worker/executor | `backend/homepilot/services/recovery_worker.py`, `backend/homepilot/services/executor_boundary.py` | TEST loopback 통합에서 검증. 운영 Executor·daemon 권한 경계는 활성화하지 않는다. |
 | AI analysis/provider | `backend/homepilot/services/analysis.py`, `backend/homepilot/services/ai_analysis.py`, `backend/homepilot/services/ai_runner_sandbox.py` | Linux runner에서 bubblewrap host file/network 차단 검증을 했다. 실제 외부 provider 연결·credentials 전달과 production container 실행은 미검증이라 운영 호출하지 않는다. |
 | 배포/보호 | `deploy/compose.yaml`, `deploy/scripts/`, `docs/BACKUP_RESTORE.md` | 설치·backup·restore·rollback·진단 코드와 격리 lifecycle이 있다. 실제 NAS 설치·storage target 검증은 미완료. |
-| 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
+| 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | SHA `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`에서 기본 CI [52747183104](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183104)와 Docker 통합·보안 [52747183182](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183182) 전체 성공. Checkout Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과. 전체 Git 이력 Gitleaks 및 Trivy DB revision은 별도 미검증. |
 
 현재 캐릭터 상태 포즈 코드 SHA `6bad999097fa0d3dc082601174747ded80596b80`에서 기본 CI [52715973186](https://github.com/bangcepslabs/HomePilot/actions/runs/52715973186)와 Docker 통합·보안 [52715973194](https://github.com/bangcepslabs/HomePilot/actions/runs/52715973194)이 전체 성공했다. runtime 및 Collector Trivy, Gitleaks checkout, runtime/dev pip-audit, CycloneDX 이미지 SBOM과 격리 Docker 통합 job이 통과했다. Full Soak job은 skip됐다. 새 atlases는 `OfficeCanvas` dynamic import에서만 참조해 일반 dashboard 초기 JS entry에는 포함하지 않는다. 캡처는 `artifacts/verification/product/`의 fixture 화면이며 실제 API 데이터가 아니다.
 # 2026-12-30 Goal 재점검 추가사항
@@ -81,9 +81,12 @@
 - 이전 “Linux workflow 대기” 표현은 최신 Phase 8 증거로 갱신한다. run `52539910685`의 격리 Linux 배포 lifecycle 및 실제 FastAPI/SQLite 브라우저 시나리오는 성공했다. 운영 Ubuntu는 미검증이다.
 - 현재 Compose 데모 설정은 egress 차단을 위해 `demo-bridge`를 internal network로 변경했다. 실행 중인 로컬 demo의 네트워크는 `Internal=false`로 확인됐지만 기존 컨테이너를 재생성하지 않았으므로 설정 적용 전 상태다.
 - 실제 브라우저 baseline은 30개 MOCK 서비스에서 데스크톱/모바일 및 light/dark로 저장했다. 반복된 기하학적 캐릭터와 고정 좌석이 확인되어 시각 완성도, 고유 애니메이션, 이동·상호작용은 여전히 부분 완료다.
-- Docker Collector는 직접 Docker socket 접근 구조라서 최소 권한 경계가 아니다. 운영 기본 비활성 상태를 유지한다. Recovery executor의 guard/replay store는 존재하지만 외부 transport/runtime 연결은 없다. Codex CLI에는 앱 수준 read-only 옵션이 있으나 OS sandbox로 확인되지 않았다.
-- Service 모델에는 일반적인 서비스 간 dependency relation이 없으며, recovery 정책의 안전성 확인 boolean은 dependency graph를 대체하지 않는다.
+- Docker socket은 opt-in profile의 별도 Gateway만 보유하고 Collector/API에는 직접 연결하지 않는다. 고정 GET allowlist와 민감 응답 projection은 격리 CI에서 검증됐지만 Gateway 침해 시 daemon-wide 권한이 남아 운영 기본 비활성 상태다.
+- TEST loopback Recovery Executor transport, 독립 allowlist 및 영속 replay 검사는 격리 통합 경로에 연결돼 있다. 운영 Executor는 미구현/비활성 상태로 남고 daemon 권한 경계도 검증되지 않았다.
+- Service dependency relation 저장·조회·편집 및 recovery 정책 평가 연동은 구현됐다. Ubuntu 운영 환경의 실서비스 dependency graph는 미검증이다.
+- AI Runner bubblewrap은 Linux runner에서 OS sandbox boundary 테스트를 통과했다. production container 경로와 실제 외부 provider 실행·credential 전달은 미검증이며 비활성 상태다.
 - 27개 완료 매트릭스의 전체 상태는 `FINAL_COMPLETION_MATRIX.md`를 기준으로 하며, Phase 9 장기 운영 자동화와 90분 Full Soak은 남아 있다.
+ - 2026-12-30 기준 이전 복원 lifecycle 대기 기록은 Deployment Linux Checks `52745686234` 전체 성공으로 supersede 됐다. 최신 후속 commit `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI, Docker 통합·보안 및 Linux Deployment Checks도 각각 `52747183104`, `52747183182`, `52747183180`에서 전체 성공했다.
 
 ## 2026-12-30 자동화 관측 UI 보완
 

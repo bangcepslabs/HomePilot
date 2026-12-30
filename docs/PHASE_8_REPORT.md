@@ -173,3 +173,7 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA의 기본 CI `52745685699`, Docker integration/security `52745686109` 전체 성공. Docker 통합 negative/recovery 검사, checkout Gitleaks, pip-audit runtime/dev, runtime 및 Collector Trivy, CycloneDX SBOM을 포함한다. push workflow의 Full Soak job은 skip 상태로 남았다.
 - Worker 이력 UI는 최근 24시간 표본을 30분 단위로 시각화하고 미수집 구간을 빈 칸으로 나타낸다. frontend Vitest 16, typecheck, ESLint, production build 및 fixture 기반 데스크톱/모바일 Preferences E2E 2개가 통과했다.
 - 실제 Ubuntu 파일 권한·systemd timer·장기 보존 및 운영 안정성은 미검증이다. Docker daemon-wide 권한 제한도 해결하지 않았다. 전체 Goal은 계속 진행한다.
+
+## 2026-12-30 최신 후속 commit 상태
+
+SHA `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI [52747183104](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183104), Docker 통합·보안 [52747183182](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183182), Linux Deployment Checks [52747183180](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183180)이 모두 workflow 전체 성공이다. Linux run은 demo egress, 격리 restore lifecycle 및 실제 API Integration Demo를 포함한다. Docker workflow는 Gitleaks checkout, pip-audit runtime/dev, runtime/Collector Trivy, CycloneDX SBOM 및 격리 daemon 통합 검증을 포함한다. Push-triggered Full Soak은 skip됐으며 장기 soak 증거는 아니다.

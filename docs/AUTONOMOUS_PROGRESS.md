@@ -313,4 +313,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA의 기본 CI `52745685699`와 Docker integration/security `52745686109`도 전체 성공했다. Docker workflow의 격리 daemon integration, 연결/복구 및 negative tests, runtime/Collector Trivy, Gitleaks checkout, runtime/dev pip-audit 및 CycloneDX SBOM job이 성공했다. Full Soak job은 push workflow 조건에 따라 skip 됐으며 Soak 완료를 뜻하지 않는다.
 - Preferences의 기존 Worker 이력 UI는 최신 상태와 표본 개수만 보여주었다. 24시간 API 표본을 30분 48칸으로 축약해 시간 흐름, 상태 변화 및 표본 공백을 표시하도록 보완했다. 빈 구간은 미수집으로 유지하고 상태를 추정하지 않는다.
 - 변경 검증: frontend typecheck, ESLint, Vitest 16개, production build, Worker 이력 Preferences Playwright 데스크톱/모바일 2개 통과. Playwright는 fixture API 응답을 사용했다. full backend나 전체 Playwright suite는 이 frontend 변경에서 반복하지 않았다.
-- 현재 변경은 로컬 미커밋 상태다. 전체 Goal은 미완료다. daemon-level Docker 권한 경계, 운영 Executor transport, 실제 OS 격리된 production AI Runner, 사무실 방 이동/충돌/역할 상호작용, Ubuntu 운영 검증 및 90분 Full Soak이 남아 있다.
+- 구현 커밋 `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`는 origin에 push됐고 로컬/원격 SHA가 일치한다. 기본 CI `52747183104`, Docker 통합·보안 `52747183182`, Linux Deployment Checks `52747183180`가 모두 전체 성공했다. push-triggered Full Soak job은 실행되지 않았다.
+- 전체 Goal은 미완료다. daemon-level Docker 권한 경계, 운영 Executor transport, production container AI Runner, 사무실 방 이동/충돌/역할 상호작용, Ubuntu 운영 검증 및 90분 Full Soak이 남아 있다.
