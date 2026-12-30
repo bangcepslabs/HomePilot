@@ -200,7 +200,6 @@ def run_integration() -> dict:
 
         env = os.environ.copy()
         env["HOMEPILOT_DOCKER_AUTHZ_SOCKET"] = str(authz_socket)
-        env["HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT"] = "client"
         plugin_process = subprocess.Popen(
             [sys.executable, "-m", "homepilot.services.docker_authz_plugin"],
             env=env,
@@ -240,10 +239,8 @@ def run_integration() -> dict:
             cert_dir.mkdir(exist_ok=True)
             # DIND generates one temporary client identity and its local test CA.
             for source, target in (
-                ("/certs/ca/ca.pem", root / "ca.pem"),
-                ("/certs/ca/key.pem", root / "ca-key.pem"),
-                ("/certs/client/cert.pem", root / "admin.pem"),
-                ("/certs/client/key.pem", root / "admin.key"),
+                ("/certs/server/ca.pem", root / "ca.pem"),
+                ("/certs/server/key.pem", root / "ca-key.pem"),
             ):
                 deadline = time.monotonic() + 45
                 while time.monotonic() < deadline:
@@ -257,13 +254,13 @@ def run_integration() -> dict:
                 else:
                     raise IntegrationFailure("dind_tls_material_not_ready")
 
-            endpoint, admin_context = wait_for_daemon(
-                container_name,
-                root / "ca.pem",
-                root / "admin.pem",
-                root / "admin.key",
+            admin_cert, admin_key = create_client_certificate(
+                root, root / "ca.pem", root / "ca-key.pem", "homepilot-admin"
             )
-            admin = (root / "ca.pem", root / "admin.pem", root / "admin.key")
+            endpoint, _ = wait_for_daemon(
+                container_name, root / "ca.pem", admin_cert, admin_key
+            )
+            admin = (root / "ca.pem", admin_cert, admin_key)
             collector_cert, collector_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "homepilot-collector"
             )
