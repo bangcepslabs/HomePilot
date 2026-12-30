@@ -9,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
-from homepilot.db.base import Base
 from homepilot.db.models import (
     Admin,
+    Base,
     HealthCheckHistory,
     Service,
     ServiceEvent,
