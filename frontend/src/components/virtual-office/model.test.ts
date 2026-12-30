@@ -108,6 +108,46 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("keeps meeting routes clear for custom saved layouts at 5, 10, and 30 services", () => {
+    for (const count of [5, 10, 30]) {
+      const ids = Array.from({ length: count }, (_, index) => `custom-${count}-${index}`);
+      const saved = Object.fromEntries(ids.map((id, index) => [id, {
+        x: [180, 510, 840][index % 3]!,
+        y: 390 + Math.floor(index / 3) * 180,
+      }]));
+      const layout = resolveOfficeLayout(ids, saved);
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = officeDecorationObstacles(layout.height);
+
+      expect(layout.positions).toEqual(ids.map((id) => saved[id]));
+      for (let index = 0; index < desks.length; index += 1) {
+        const desk = desks[index]!;
+        const seat = officeMeetingSeats[index % officeMeetingSeats.length]!;
+        const exit = { x: desk.x, y: desk.y + 72 };
+        const planned = planOfficeRoute(exit, seat, desks, obstacles, layout.height);
+        expect(planned, JSON.stringify({ count, desk, seat })).toBeDefined();
+        const route = planned ? [desk, ...planned] : undefined;
+        const home = { x: layout.positions[index]!.x, y: layout.positions[index]!.y };
+        const others = desks.filter((_candidate, otherIndex) => otherIndex !== index);
+        const outboundStart = index * 7_000;
+        for (let offset = 0; offset <= 1_500; offset += 50) {
+          for (const elapsed of [outboundStart + offset, outboundStart + 4_500 + offset]) {
+            const frame = ambientOfficeFrame(elapsed, index, home, count, true, route);
+            const clearOfFurniture = others.every((other) => Math.abs(frame.x - other.x) >= 72 || frame.y < other.y - 32 || frame.y > other.y + 56);
+            expect(clearOfFurniture && isOfficePositionAvailable(frame, [], obstacles), JSON.stringify({ count, index, elapsed, frame })).toBe(true);
+          }
+        }
+        const returnPlan = planOfficeRoute(seat, exit, desks, obstacles, layout.height);
+        expect(returnPlan, JSON.stringify({ count, desk, seat, direction: "return" })).toBeDefined();
+        const returnRoute = returnPlan ? [...returnPlan, home] : undefined;
+        for (let elapsed = 0; elapsed < 1_300; elapsed += 50) {
+          const frame = stateReturnFrame(elapsed, seat, home, 1_300, returnRoute);
+          const clearOfFurniture = others.every((other) => Math.abs(frame.x - other.x) >= 72 || frame.y < other.y - 32 || frame.y > other.y + 56);
+          expect(clearOfFurniture && isOfficePositionAvailable(frame, [], obstacles), JSON.stringify({ count, index, elapsed, frame, direction: "return" })).toBe(true);
+        }
+      }
+    }
+  });
   it("routes idle meeting visits through clear paths and leaves each desk from its chair aisle", () => {
     const desks = officeLayout(30).map(({ x, y }) => ({ x, y: y + 45 }));
     const obstacles = officeDecorationObstacles(officeSceneHeight(30));

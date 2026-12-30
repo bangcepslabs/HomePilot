@@ -626,3 +626,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 atlas 구현을 재사용해 새 기능을 추가하지 않고 검증 범위를 넓혔다. 모델 unit test는 자동 appearance index 30개 모두의 main/alternate frame 교대 여부를 확인하고, Playwright desktop/mobile은 WORKING 30개 fixture에서 alternate texture가 30개 모두 준비됐는지와 ticker의 main/alternate frame 출현을 확인한다.
 - 증거 화면: `artifacts/verification/autonomous/office-placement/working-layout-30-desktop.png`, `working-layout-30-mobile.png`. 실제 30개 서비스 API가 아니라 fixture 결과다. Mobile test는 canvas viewport 진입 뒤 ticker 동작을 확인한다. 테스트에서 전체 페이지 캡처는 timeout을 일으켜 canvas 단일 캡처로 조정했다. viewport 및 offscreen ticker 중단 정책은 유지했다.
 - 검증: frontend typecheck, ESLint, Vitest 32개, production build 통과. 변경 테스트의 desktop/mobile Playwright 2개도 통과. 이는 30개 pose 연결·교대의 fixture 증거이며 실제 API 30개, physical GPU/CPU/RAM 성능, 임의 배치에서의 전체 라벨 충돌 및 장시간 안정성 완료를 뜻하지 않는다.
+
+### 2026-12-31 비정형 저장 배치 이동 경로 표본 검증
+
+- 기존 route planner를 재사용하고 검증 범위만 보완했다. 별도 고정 패턴의 저장 좌표를 사용해 5/10/30개 서비스의 각 책상과 회의 좌석 사이 계획 경로가 다른 책상 footprint 및 고정 화분을 피하는지 outbound/return 프레임을 50ms 간격으로 확인했다.
+- `frontend/src/components/virtual-office/model.test.ts` 단일 파일 검증은 26개 통과했다. 이 결과는 해당 결정적 배치 표본에 한정되며 임의 사용자 배치 전체, 배경 가구·벽 polygon, 동시 이동 충돌, 실제 API/GPU 또는 장시간 성능을 입증하지 않는다.
