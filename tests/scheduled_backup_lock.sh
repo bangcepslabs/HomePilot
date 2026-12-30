@@ -19,6 +19,9 @@ if [[ "$args" == "compose version" ]]; then
   exit 0
 fi
 if [[ "$args" == *" exec "* ]]; then
+  if [[ "${HP_FAIL_DOCKER:-}" == "1" ]]; then
+    exit 42
+  fi
   printf 'backup-start\n' >> "$HP_FAKE_LOG"
   sleep 2
   cat "$HP_FAKE_DB"
@@ -58,19 +61,55 @@ set +e
 second_status=$?
 set -e
 [[ "$second_status" -eq 75 ]] || { echo "Concurrent backup was not rejected." >&2; exit 1; }
+python3 - "$install_dir/backups/.last-scheduled-run.json" <<'PY'
+import json
+import sys
+
+assert json.load(open(sys.argv[1], encoding="utf-8"))["status"] == "SKIPPED_LOCKED"
+PY
 wait "$first_pid"
 
 backup_count="$(find "$install_dir/backups" -maxdepth 1 -type f -name 'homepilot-*.db' | wc -l)"
 [[ "$backup_count" -eq 1 ]] || { echo "Expected one consistent backup; found $backup_count." >&2; exit 1; }
 python3 - "$install_dir/backups" <<'PY'
+import json
 import pathlib
 import sqlite3
 import sys
 
-backup = next(pathlib.Path(sys.argv[1]).glob("homepilot-*.db"))
+root = pathlib.Path(sys.argv[1])
+backup = next(root.glob("homepilot-*.db"))
 connection = sqlite3.connect(f"file:{backup}?mode=ro", uri=True)
 assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert connection.execute("SELECT value FROM fixture").fetchone()[0] == "isolated-backup-test"
 connection.close()
+status = json.loads((root / ".last-scheduled-run.json").read_text())
+assert status["status"] == "SUCCEEDED"
+assert status["backup_name"] == backup.name
+assert status["backup_size_bytes"] == backup.stat().st_size
+assert len(status["backup_sha256"]) == 64
 PY
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" > "$tmp/status.txt"
+grep -q 'Scheduled backup: SUCCEEDED' "$tmp/status.txt"
+sleep 1
+set +e
+HP_FAIL_DOCKER=1 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/scheduled-backup.sh" > "$tmp/failure.log" 2>&1
+failure_status=$?
+set -e
+[[ "$failure_status" -ne 0 ]] || { echo "Injected isolated backup failure unexpectedly succeeded." >&2; exit 1; }
+python3 - "$install_dir/backups/.last-scheduled-run.json" <<'PY'
+import json
+import sys
+
+value = json.load(open(sys.argv[1], encoding="utf-8"))
+assert value["status"] == "FAILED"
+assert value["exit_code"] != 0
+assert value["backup_sha256"] is None
+PY
+set +e
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" > "$tmp/failure-status.txt"
+status_exit=$?
+set -e
+[[ "$status_exit" -ne 0 ]] || { echo "Failed backup was reported as healthy." >&2; exit 1; }
+grep -q 'Scheduled backup: FAILED' "$tmp/failure-status.txt"
 echo "Concurrent scheduled backup rejected; one isolated SQLite backup passed integrity check."

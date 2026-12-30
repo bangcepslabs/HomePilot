@@ -27,7 +27,7 @@
 | 21 | PWA·모바일 | 구현 일부 | 기기별 설치·오프라인 정책 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
-| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template 및 제한된 보존 정리 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련 |
+| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template, 제한된 보존 정리, 예약 작업 성공/실패 상태 기록 및 상태 CLI 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 보존된 실행 이력과 격리 복원 스케줄 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 코드 SHA `7d34f1d83ebd58de2457541393d75456d5c121af`에서 기본 CI, Gitleaks checkout, pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인은 남음 |

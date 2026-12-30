@@ -12,6 +12,7 @@
 | 설치/기동 | `/opt/HomePilot/deploy/scripts/deploy.sh` |
 | 업데이트 | `/opt/HomePilot/deploy/scripts/update.sh` |
 | 상태/readiness | `/opt/HomePilot/deploy/scripts/status.sh` |
+| 예약 백업 마지막 실행 결과 | `/opt/HomePilot/deploy/scripts/automation-status.sh` |
 | 정제된 진단 | `/opt/HomePilot/deploy/scripts/diagnose.sh` |
 | DB 백업 | `/opt/HomePilot/deploy/scripts/backup.sh` |
 | 별도 DB 파일로 복원 | `/opt/HomePilot/deploy/scripts/restore.sh BACKUP.db` |
@@ -26,6 +27,8 @@ Compose restart policy는 `unless-stopped`입니다. Docker daemon의 기존 부
 ## 미확인 운영 조건
 
 Ubuntu 26.04.1에서의 실제 Docker 지원, 자원 여유, 파일시스템, 포트, TLS proxy, 부팅 동작, registry 접근, 백업 외부 보관 및 복원 시간은 집 서버에서 별도로 확인해야 합니다. 서비스별 HTTP 대상 allowlist가 비어 있으면 관측 대상 URL을 임의 허용하지 않습니다. 모바일 원격 접근은 승인된 TLS/VPN 경계 설계 이후에만 다룹니다.
+
+예약 백업 결과는 `status.sh`의 마지막 항목 또는 `automation-status.sh`에서 확인합니다. 성공 시각, 백업 basename, 바이트 크기와 SHA-256만 표시하며 절대 경로나 DB 내용은 표시하지 않습니다. 실패 또는 잠금 충돌이면 상태 명령이 0이 아닌 종료 코드로 알려 주므로 자동화 모니터링에서 성공으로 오인하지 않습니다. 상태 파일은 `/opt/HomePilot/backups/.last-scheduled-run.json`에 mode 0600으로 원자 교체됩니다.
 
 
 ## Phase 8-B 통합 상태 확인

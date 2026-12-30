@@ -19,6 +19,12 @@ sudo /opt/HomePilot/deploy/scripts/backup.sh /secure/backup/homepilot.db
 
 Executor의 replay store는 HomePilot DB와 별도 경로에 두어야 합니다. 이 SQLite 파일을 백업/복원하면 과거 요청 ID와 실행 상태가 함께 보존되어야 합니다. replay 기록을 과거 시점으로 되돌리면 이미 실행한 작업을 다시 허용할 위험이 있으므로 운영 복원은 Executor 차단 상태에서 먼저 안전 점검을 수행해야 합니다. 현재 Executor는 실제 실행 transport가 없어 운영 활성화 대상이 아닙니다.
 
+## 예약 백업 결과 감시
+
+`scheduled-backup.sh`는 실행 시작, 완료, 실패 및 동시 실행 잠금 거부를 `.last-scheduled-run.json`에 기록합니다. 이 파일은 전용 백업 디렉터리에 mode 0600으로 원자 교체되며, 상태·UTC 시각·백업 파일명만 저장합니다. 성공한 백업에는 파일 크기와 SHA-256을 기록합니다. 오류 원문, 환경변수, 절대 경로와 DB 내용은 기록하지 않습니다.
+
+`status.sh`는 앱 readiness 다음에 `automation-status.sh`를 호출합니다. 예약 작업이 실패했거나 다른 예약 작업과 겹쳐 거부되면 스크립트가 실패 종료하여 모니터링에서 이를 감지할 수 있습니다. 수동 `backup.sh` 실행은 예약 실행 상태로 기록하지 않습니다. 상태 파일은 가장 최근 예약 실행 하나를 보존하며, 장기 실행 이력/보고서 스케줄은 아직 구현되지 않았습니다.
+
 
 ## ?? ??? ??
 
