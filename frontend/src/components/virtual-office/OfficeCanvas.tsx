@@ -72,7 +72,31 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     const down = (event: PointerEvent) => { const local = localPoint(event); const p = point(event); pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY }; didDrag = false; movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null; if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY }; mount.setPointerCapture(event.pointerId); };
     const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; if (movingCharacter) { const p = point(event); const height = officeSceneHeight(servicesRef.current.length, columnsRef.current); const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 }; const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) }; const candidate = { x: placement.x, y: placement.y + 45 }; const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY })); if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; } return; } const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY; };
     const up = (event: PointerEvent) => { if (pointerStart && movingCharacter) { if (didDrag) positionChangeRef.current?.(movingCharacter.id, { x: movingCharacter.baseX, y: movingCharacter.baseY - 45 }); else selectRef.current?.(movingCharacter.id); } else if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); } pointerStart = null; movingCharacter = null; didDrag = false; };
+    const keydown = (event: KeyboardEvent) => {
+      if (!editingRef.current) return;
+      const target = characters.find((item) => item.id === selectedRef.current);
+      if (!target) return;
+      const step = event.shiftKey ? 56 : 14;
+      const delta = event.key === "ArrowLeft" ? { x: -step, y: 0 }
+        : event.key === "ArrowRight" ? { x: step, y: 0 }
+          : event.key === "ArrowUp" ? { x: 0, y: -step }
+            : event.key === "ArrowDown" ? { x: 0, y: step }
+              : null;
+      if (!delta) return;
+      event.preventDefault();
+      const height = officeSceneHeight(servicesRef.current.length, columnsRef.current);
+      const placement = {
+        x: Math.max(64, Math.min(956, target.baseX + delta.x)),
+        y: Math.max(360, Math.min(height - 48, target.baseY - 45 + delta.y)),
+      };
+      const candidate = { x: placement.x, y: placement.y + 45 };
+      const occupied = characters.filter((item) => item !== target).map((item) => ({ x: item.baseX, y: item.baseY }));
+      if (!isOfficePosition(placement, height) || !isOfficePositionAvailable(candidate, occupied)) return;
+      target.baseX = candidate.x; target.baseY = candidate.y; target.sprite.x = candidate.x; target.sprite.y = candidate.y;
+      positionChangeRef.current?.(target.id, placement);
+    };
     mount.addEventListener("pointerdown", down); mount.addEventListener("pointermove", move); mount.addEventListener("pointerup", up); mount.addEventListener("pointercancel", up);
+    mount.addEventListener("keydown", keydown);
     const draw = () => {
       if (!app) return;
       const list = servicesRef.current; const height = officeSceneHeight(list.length, columnsRef.current); app.renderer.resize(1020, height);
@@ -164,9 +188,9 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
-    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
+    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); mount.removeEventListener("keydown", keydown); };
   }, []);
   const sceneHeight = officeSceneHeight(services.length, columns);
   const staleCount = services.filter((item) => item.service.health_state === "STALE").length;
-  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" data-stale-count={staleCount} data-scene-height={sceneHeight} ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`가상 사무실, 등록된 서비스 ${services.length}개, 오래된 관측 ${staleCount}건`} /></div>;
+  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" data-stale-count={staleCount} data-scene-height={sceneHeight} ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role={layoutEditing ? "group" : "img"} tabIndex={layoutEditing ? 0 : undefined} aria-keyshortcuts={layoutEditing ? "ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown" : undefined} aria-label={`가상 사무실, 등록된 서비스 ${services.length}개, 오래된 관측 ${staleCount}건${layoutEditing ? ". 선택된 서비스는 방향키로 이동합니다" : ""}`} /></div>;
 }

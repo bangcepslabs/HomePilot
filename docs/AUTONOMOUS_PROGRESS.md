@@ -330,3 +330,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Gateway projection에서 Docker stats의 네트워크 인터페이스나 송수신 카운터가 없거나 하나라도 잘못된 경우 aggregate를 0으로 바꾸지 않고 null로 유지한다. 유효한 복수 인터페이스 카운터는 합산한다.
 - 이로써 collector/API가 측정 불가를 실제 트래픽 0으로 오인하지 않도록 했다. 신규 Gateway 단위 테스트 2개를 포함해 `tests/test_docker_gateway.py` 20개 통과, 변경 파일 Ruff 통과.
 - Docker Gateway가 Unix socket을 보유하는 구조의 daemon-wide 침해 위험은 그대로 남는다. 운영 profile 비활성화와 Docker daemon-level 권한 검증 필요 조건을 유지한다.
+
+### 2026-12-30 가상 사무실 키보드 배치 조작
+
+- 배치 편집 캔버스를 키보드 focus 대상으로 만들고 방향키로 선택된 서비스 자리를 14px, Shift+방향키로 56px 이동하도록 연결했다. 드래그와 같은 바닥 범위·겹침 검사를 적용하고, 이동 후 저장 흐름은 기존 브라우저 설정을 사용한다. 편집 캔버스에 보이는 focus ring을 추가했다.
+- 선택 서비스 및 편집을 화면의 기존 접근성 서비스 목록과 결합했다. OFFLINE 자리도 기존 편집 hit target으로 키보드 이동할 수 있고, 그 상태를 캐릭터 작업 상태로 바꾸지 않는다.
+- typecheck, ESLint, Vitest 17개, production build와 desktop/mobile E2E에서 드래그·저장·reload·방향키 이동을 통과했다. 전체 dashboard E2E는 이 수정에서 반복하지 않았다.

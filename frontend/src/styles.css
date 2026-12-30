@@ -92,6 +92,7 @@
 .office-canvas { width: 100%; min-width: 0; height: auto; min-height: 0; aspect-ratio: 1020 / 430; line-height: 0; touch-action: pan-y pinch-zoom; cursor: grab; }
 .office-canvas canvas { width: 100% !important; height: auto !important; max-width: 100%; image-rendering: pixelated; }
 .office-canvas:active { cursor: grabbing; }
+.office-canvas:focus-visible { outline: 3px solid var(--focus, #4678ee); outline-offset: 3px; }
 @media (max-width: 640px) { .office-canvas-wrap { min-height: 0; }.office-canvas { min-width: 0; aspect-ratio: 1020 / 430; } }
 .focus-mode .sidebar { display: none; }
 .focus-mode .main-wrap { margin-left: 0; }

@@ -174,6 +174,12 @@ test("virtual office shows registered services, keeps stale separate, and provid
   expect(savedLayout["blogpilot-fixture"].x).toBeGreaterThan(600);
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await page.getByTestId("office-layout-edit").click();
+  await page.getByTestId("office-canvas").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.getByTestId("office-layout-save").click();
+  const nudgedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
+  expect(nudgedLayout["blogpilot-fixture"].x).toBeGreaterThan(savedLayout["blogpilot-fixture"].x);
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/office-fixture-${test.info().project.name}.png`, fullPage: true });
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
