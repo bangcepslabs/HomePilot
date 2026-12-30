@@ -235,6 +235,27 @@ test("virtual office remains available when the optional walking atlas fails to 
   await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
 });
 
+test("mobile virtual office pinch zoom updates the saved zoom setting", async ({ page, context }) => {
+  test.skip(test.info().project.name !== "mobile", "Pinch interaction is a mobile-only behavior");
+  await page.goto("/demo/office");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
+    { id: 1, x: bounds!.x + bounds!.width * 0.36, y: bounds!.y + bounds!.height * 0.55 },
+    { id: 2, x: bounds!.x + bounds!.width * 0.64, y: bounds!.y + bounds!.height * 0.55 },
+  ] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+    { id: 1, x: bounds!.x + bounds!.width * 0.2, y: bounds!.y + bounds!.height * 0.55 },
+    { id: 2, x: bounds!.x + bounds!.width * 0.8, y: bounds!.y + bounds!.height * 0.55 },
+  ] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator(".office-controls")).toContainText("160%");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.zoom)).toBe(1.6);
+});
+
 test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
   const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
   const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));

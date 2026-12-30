@@ -89,7 +89,7 @@
   .dashboard-grid.density-comfortable .chart-wrap { height: 210px; }
 }
 .office-canvas-wrap { overflow: hidden; min-width: 0; background: var(--surface-2); }
-.office-canvas { width: 100%; min-width: 0; height: auto; min-height: 0; aspect-ratio: 1020 / 430; line-height: 0; touch-action: pan-y pinch-zoom; cursor: grab; }
+.office-canvas { width: 100%; min-width: 0; height: auto; min-height: 0; aspect-ratio: 1020 / 430; line-height: 0; touch-action: pan-y; cursor: grab; }
 .office-canvas canvas { width: 100% !important; height: auto !important; max-width: 100%; image-rendering: pixelated; }
 .office-canvas:active { cursor: grabbing; }
 .office-canvas:focus-visible { outline: 3px solid var(--focus, #4678ee); outline-offset: 3px; }

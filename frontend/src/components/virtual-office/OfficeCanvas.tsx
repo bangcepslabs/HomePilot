@@ -10,7 +10,7 @@ import type { OfficeService } from "./model";
 import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
-type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onReady: (ready: boolean) => void };
+type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onReady: (ready: boolean) => void };
 const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db, STALE: 0xd0a5e3 };
 function makeCharacterFrames(atlas: Texture): Texture[][] {
   const cellWidth = atlas.width / 6;
@@ -62,22 +62,78 @@ function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: n
   }
 }
 
-export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, characterPreferences = {}, decorations = true, columns = 5, positions = {}, layoutEditing = false, onPositionChange, onReady }: Props) {
+export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, characterPreferences = {}, decorations = true, columns = 5, positions = {}, layoutEditing = false, onPositionChange, onZoomChange, onReady }: Props) {
   const mountRef = useRef<HTMLDivElement>(null); const appRef = useRef<Application | null>(null); const redrawRef = useRef<() => void>(() => undefined);
-  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const editingRef = useRef(layoutEditing); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const positionChangeRef = useRef(onPositionChange); const readyRef = useRef(onReady); const preferencesRef = useRef(characterPreferences); const positionsRef = useRef(positions); const decorationsRef = useRef(decorations); const columnsRef = useRef(columns);
-  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; editingRef.current = layoutEditing; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; positionChangeRef.current = onPositionChange; readyRef.current = onReady; preferencesRef.current = characterPreferences; positionsRef.current = positions; decorationsRef.current = decorations; columnsRef.current = columns; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onPositionChange, onReady, characterPreferences, positions, decorations, columns, layoutEditing]);
+  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const editingRef = useRef(layoutEditing); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const positionChangeRef = useRef(onPositionChange); const zoomChangeRef = useRef(onZoomChange); const readyRef = useRef(onReady); const preferencesRef = useRef(characterPreferences); const positionsRef = useRef(positions); const decorationsRef = useRef(decorations); const columnsRef = useRef(columns);
+  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; editingRef.current = layoutEditing; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; positionChangeRef.current = onPositionChange; zoomChangeRef.current = onZoomChange; readyRef.current = onReady; preferencesRef.current = characterPreferences; positionsRef.current = positions; decorationsRef.current = decorations; columnsRef.current = columns; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onPositionChange, onZoomChange, onReady, characterPreferences, positions, decorations, columns, layoutEditing]);
   useEffect(() => { if (reducedMotion || layoutEditing) { appRef.current?.stop(); appRef.current?.render(); } else if (document.visibilityState === "visible") appRef.current?.start(); }, [reducedMotion, layoutEditing]);
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
     let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; walkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = 0; let dragY = 0; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let pinchStart: { distance: number; zoom: number; worldX: number; worldY: number } | null = null;
     const scale = () => app && mount.getBoundingClientRect().width ? app.canvas.width / mount.getBoundingClientRect().width : 1;
     const localPoint = (event: PointerEvent) => { const rect = mount.getBoundingClientRect(); const factor = scale(); return { x: (event.clientX - rect.left) * factor, y: (event.clientY - rect.top) * factor }; };
     const point = (event: PointerEvent) => { const local = localPoint(event); return { x: (local.x - scene.x) / scene.scale.x, y: (local.y - scene.y) / scene.scale.y }; };
-    const down = (event: PointerEvent) => { const local = localPoint(event); const p = point(event); pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY }; didDrag = false; movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null; if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY }; mount.setPointerCapture(event.pointerId); };
-    const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; if (movingCharacter) { const p = point(event); const height = currentSceneHeight; const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 }; const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) }; const candidate = { x: placement.x, y: placement.y + 45 }; const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY })); if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; } return; } const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY; };
-    const up = (event: PointerEvent) => { if (pointerStart && movingCharacter) { if (didDrag) positionChangeRef.current?.(movingCharacter.id, { x: movingCharacter.baseX, y: movingCharacter.baseY - 45 }); else selectRef.current?.(movingCharacter.id); } else if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); } pointerStart = null; movingCharacter = null; didDrag = false; };
+    const down = (event: PointerEvent) => {
+      const local = localPoint(event);
+      activePointers.set(event.pointerId, local);
+      mount.setPointerCapture(event.pointerId);
+      if (activePointers.size >= 2) {
+        const [first, second] = [...activePointers.values()];
+        if (!first || !second) return;
+        const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        pinchStart = { distance: Math.max(1, distance), zoom: zoomRef.current, worldX: (midpoint.x - dragX) / zoomRef.current, worldY: (midpoint.y - dragY) / zoomRef.current };
+        pointerStart = null; movingCharacter = null; didDrag = true;
+        return;
+      }
+      const p = point(event);
+      pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY };
+      didDrag = false;
+      movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null;
+      if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY };
+    };
+    const move = (event: PointerEvent) => {
+      if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, localPoint(event));
+      if (pinchStart && activePointers.size >= 2) {
+        const [first, second] = [...activePointers.values()];
+        if (!first || !second) return;
+        event.preventDefault();
+        const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        const nextZoom = Math.max(0.65, Math.min(1.6, pinchStart.zoom * distance / pinchStart.distance));
+        zoomRef.current = nextZoom;
+        dragX = midpoint.x - pinchStart.worldX * nextZoom;
+        dragY = midpoint.y - pinchStart.worldY * nextZoom;
+        scene.scale.set(nextZoom); scene.x = dragX; scene.y = dragY;
+        zoomChangeRef.current?.(nextZoom);
+        app?.render();
+        return;
+      }
+      if (!pointerStart) return;
+      if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true;
+      if (!didDrag) return;
+      if (movingCharacter) {
+        const p = point(event); const height = currentSceneHeight;
+        const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 };
+        const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) };
+        const candidate = { x: placement.x, y: placement.y + 45 };
+        const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY }));
+        if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; }
+        return;
+      }
+      const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY;
+    };
+    const up = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId);
+      if (pinchStart) { pinchStart = null; pointerStart = null; movingCharacter = null; didDrag = false; return; }
+      if (pointerStart && movingCharacter) { if (didDrag) positionChangeRef.current?.(movingCharacter.id, { x: movingCharacter.baseX, y: movingCharacter.baseY - 45 }); else selectRef.current?.(movingCharacter.id); }
+      else if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); }
+      pointerStart = null; movingCharacter = null; didDrag = false;
+    };
     const keydown = (event: KeyboardEvent) => {
       if (!editingRef.current) return;
       const target = characters.find((item) => item.id === selectedRef.current);

@@ -426,4 +426,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - SHA `697be028e91737a6c7eff07c2cdc53c47b911c1b` 기본 CI `52781772608`은 전체 성공했다. Docker 통합·보안 run `52781772520`은 security-audit와 image-security가 성공했으나 pytest의 `test_stale_event_is_emitted_once_and_recovery_is_recorded`에서 `DATA_STALE` 2건으로 실패했다. Full Soak은 skip됐다.
 - 원인은 이 단위 테스트가 `TestClient` lifespan을 시작해 실제 background service monitor의 stale 검사를 켠 상태로 같은 함수를 수동 호출한 것이다. 두 호출이 겹칠 수 있는 fixture에서 이벤트 단일 발생을 검사하고 있어 테스트 자체가 비결정적이었다. 서비스 monitor task가 필요 없는 사례라 DB schema를 직접 준비하고 detector를 순차 호출하도록 테스트를 고쳤다.
-- 이 수정은 제품 이벤트 처리 코드를 변경하지 않는다. Windows 기본 Python에는 `argon2`/Ruff 등 backend 개발 의존성이 없어 해당 테스트를 로컬 실행하지 못했고, Python compileall만 확인했다. Linux workflow에서 수정 SHA 검증이 끝나기 전까지 이 회귀는 미완료 상태다.
+- 첫 후속 SHA `a11ccbd`는 test import 위치 오류로 pytest collection이 중단됐다. 기존 repo pattern과 맞게 `Base` import를 고친 `a14889d8fc968c419a857cf7252e3fdc473bf80b`에서 기본 CI `52782973176`과 Docker 통합·보안 `52782973201` 전체가 성공했다. Backend 221 passed/1 skipped이며 격리 Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, Trivy, SBOM 및 daemon integration job도 통과했다. Full Soak은 skip됐다.
+- 이번 변경은 제품 이벤트 처리 코드를 변경하지 않는다. Windows 기본 Python에는 `argon2`/Ruff 등 backend 개발 의존성이 없어 해당 테스트를 로컬 실행하지 못했고, Python compileall만 확인했다.
+
+### 모바일 가상 사무실 pinch zoom
+
+- `OfficeCanvas`가 두 개의 활성 pointer 거리와 중심을 사용해 확대/축소하며 확대 중심 아래 장면 위치를 유지한다. 축척 범위는 기존 버튼과 동일하게 65~160%이고, zoom 값은 기존 office preferences에 저장한다. CSS는 세로 페이지 pan을 유지하면서 브라우저 기본 pinch zoom이 app zoom을 가로채지 않도록 한다.
+- Mobile Chromium CDP touch E2E를 구현 전 추가해 100%에서 160%로 확대하고 localStorage 설정을 갱신하는 동작이 없는 상태에서 실패하는 것을 확인했다. 최소 구현 후 같은 E2E가 통과했다. Desktop 프로젝트에서는 mobile-only 테스트를 건너뛴다.
+- 검증: typecheck, ESLint, Vitest 20개, production build 및 기본 `npm run e2e`가 통과했다. Playwright 36개 중 33개 통과, 3개 skip(Desktop의 mobile-only pinch 1개, 격리 FastAPI 미기동으로 보호된 live AI E2E 2개)이다. 6 worker 첫 실행에서 WebGL canvas `data-ready`가 설정되지 않은 실패 2건이 있었고, 단일 worker와 기본 실행을 2 worker로 제한한 뒤 전체 E2E가 통과했다. 이는 headless WebGL 병렬 초기화 자원 경합과 일치하지만 원인을 별도 profiler로 확정하지는 않았다. fixture suite의 선택적 미mock API가 localhost:8094로 연결을 시도하며 ECONNREFUSED 로그를 내지만, 관련 E2E는 통과했다.
+- camera pan 위치 저장, 실제 iOS Safari 및 실기기 제스처는 검증하지 않았다. E2E는 Chromium touch emulation에서 확인했으며 실제 GPU/mobile 기기 성능을 의미하지 않는다.
