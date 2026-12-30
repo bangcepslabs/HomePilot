@@ -109,19 +109,19 @@ fi
 
 scratch="$(mktemp -d "$backup_dir/.restore-check.XXXXXXXX")"
 chmod 0700 "$scratch"
-chown 10001:10001 "$scratch"
-install -o 10001 -g 10001 -m 0400 -- "$backup" "$scratch/input.db"
+install -m 0400 -- "$backup" "$scratch/input.db"
 if ! cmp -s -- "$backup" "$scratch/input.db"; then
   error_code="BACKUP_COPY_MISMATCH"
   echo "Isolated backup copy verification failed." >&2
   exit 1
 fi
-install -o 10001 -g 10001 -m 0700 -d "$scratch/work"
+install -m 0700 -d "$scratch/work"
+scratch_uid_gid="$(stat -c '%u:%g' -- "$scratch")"
 write_status ""
 
 if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
   --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-  --pids-limit 64 --memory 512m --cpus 1.0 --user 10001:10001 --workdir /app \
+  --pids-limit 64 --memory 512m --cpus 1.0 --user "$scratch_uid_gid" --workdir /app \
   --tmpfs /tmp:rw,noexec,nosuid,size=16m \
   --mount "type=bind,src=$scratch/input.db,dst=/verification/input.db,readonly" \
   --mount "type=bind,src=$scratch/work,dst=/verification/work" \

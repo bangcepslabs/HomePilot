@@ -9,6 +9,8 @@ registry=localhost:5001/homepilot
 evidence="$repo/artifacts/verification/phase8/deployment-lifecycle.md"
 mkdir -p "$(dirname "$evidence")"
 printf '# Phase 8 isolated deployment lifecycle\n\nResult: running\n' > "$evidence"
+failed_line=unknown
+trap 'failed_line=$LINENO' ERR
 cleanup() {
   if [[ -f "$install_dir/.env.production" ]]; then
     docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" down --remove-orphans >/dev/null 2>&1 || true
@@ -19,9 +21,27 @@ cleanup() {
 finish() {
   status=$?
   trap - EXIT
+  trap - ERR
   if (( status != 0 )); then
     {
-      printf '# Phase 8 isolated deployment lifecycle\n\nResult: failed at script line %s (exit %s).\n' "${BASH_LINENO[0]:-unknown}" "$status"
+      printf '# Phase 8 isolated deployment lifecycle\n\nResult: failed at script line %s (exit %s).\n' "$failed_line" "$status"
+      if [[ -f "$install_dir/automation-status/restore-verification.json" ]]; then
+        printf '\n## Restore verification status (safe projection)\n\n'
+        python3 - "$install_dir/automation-status/restore-verification.json" <<'PY'
+import json, pathlib, sys
+try:
+    value = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    status = value.get("status")
+    code = value.get("error_code")
+    size = value.get("backup_size_bytes")
+    allowed = {"RESTORE_CHECK_FAILED", "NO_VERIFIED_BACKUP", "INSUFFICIENT_SCRATCH_SPACE", "IMAGE_NOT_DIGEST_PINNED", "BACKUP_COPY_MISMATCH"}
+    if status not in {"RUNNING", "SUCCEEDED", "FAILED"} or (code is not None and code not in allowed):
+        raise ValueError
+    print(f"status={status} error_code={code or '-'} backup_size_bytes={size or '-'}")
+except (OSError, ValueError, json.JSONDecodeError):
+    print("status projection unavailable or invalid")
+PY
+      fi
       if [[ -f "$install_dir/.env.production" ]]; then
         printf '\n## Container state\n\n'
         docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" ps --all || true

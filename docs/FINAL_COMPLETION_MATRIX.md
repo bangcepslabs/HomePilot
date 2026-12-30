@@ -113,5 +113,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ## 2026-12-30 Phase 9 격리 복원 검증
 
 - `restore-verify.sh`, 관리자 전용 상태 projection 및 UI 표시, 주간 systemd unit 템플릿, Linux deployment lifecycle 검증 단계를 추가했다.
-- 구현은 운영 DB와 분리된 scratch DB에서 수행하며, network-none / read-only / non-root / capability-drop 컨테이너를 사용하도록 설계했다. 실제 Linux runner 결과는 아직 확보 전이다.
+- 구현은 운영 DB와 분리된 scratch DB에서 수행하며, network-none / read-only / scratch-owner UID / capability-drop 컨테이너를 사용하도록 설계했다. 실제 Linux runner 결과는 아직 확보 전이다.
 - 운영 timer 비활성 상태를 유지한다. Docker daemon 권한 경계가 별도 검증되기 전까지 운영 자동 적용은 보류한다.
+
+- Linux deployment lifecycle 첫 실행은 `chown`이 비루트 runner에서 거부되어 실패했다. 스크립트가 scratch owner UID/GID로 검증 컨테이너를 실행하도록 고쳤고, 재검증 결과 대기 중이다.

@@ -146,8 +146,12 @@ SQLite online backup? ????? ?? systemd timer ???? dry-run ?? ?? ?? ???? ????. Un
 
 ## 격리 복원 및 마이그레이션 검증
 
-`restore-verify.sh`는 백업 디렉터리의 최신 형식 적합 파일을 별도 임시 사본으로 만들고, digest 고정 HomePilot 이미지에서 SQLite 무결성 확인과 Alembic head 적용 및 사후 무결성 확인을 수행합니다. 검증 컨테이너는 네트워크가 없고 읽기 전용 root filesystem, capability 제거, 비루트 UID, 자원 제한을 사용합니다. 운영 DB 볼륨과 앱 컨테이너에는 복원 사본을 연결하지 않습니다. 임시 디렉터리는 해당 실행이 생성한 고유 경로만 종료 시 제거합니다.
+`restore-verify.sh`는 백업 디렉터리의 최신 형식 적합 파일을 별도 임시 사본으로 만들고, digest 고정 HomePilot 이미지에서 SQLite 무결성 확인과 Alembic head 적용 및 사후 무결성 확인을 수행합니다. 검증 컨테이너는 네트워크가 없고 읽기 전용 root filesystem, capability 제거, 임시 디렉터리 소유 UID/GID, 자원 제한을 사용합니다. GitHub runner에서는 비루트로 동작하며, systemd service는 Docker daemon 접근 때문에 root로 실행되고 컨테이너 capability는 모두 제거됩니다. 운영 DB 볼륨과 앱 컨테이너에는 복원 사본을 연결하지 않습니다. 임시 디렉터리는 해당 실행이 생성한 고유 경로만 종료 시 제거합니다.
 
 결과는 `/opt/HomePilot/automation-status/restore-verification.json`에 최소 상태·UTC 시각·백업 크기·허용된 오류 코드만 원자 저장합니다. API는 이 파일을 관리자 전용 백업 상태 응답의 별도 `restore_verification` projection으로 읽습니다. 오래된 성공은 14일 후 `STALE`로 표시합니다. 파일명, 경로, digest, DB 내용 및 컨테이너 오류 본문은 projection에 포함하지 않습니다.
 
 `deploy/systemd/homepilot-restore-verify.service` 및 `.timer`는 주간 실행 템플릿입니다. 이 저장소 작업은 Ubuntu에 unit을 복사하거나 timer를 활성화하지 않습니다. Service가 Docker daemon에 요청하는 권한은 daemon 수준에서 제한되지 않으므로 격리 컨테이너 옵션을 권한 경계 완료로 간주하지 않습니다. 운영 적용은 Docker Authorization Plugin 또는 동등한 daemon 수준 경계 검증 전까지 보류합니다.
+
+### Linux lifecycle 진단 보완
+
+최초 runner 통합에서 임시 restore directory `chown`이 권한 거부로 실패했다. runner의 현재 UID 소유 scratch를 보존하고 컨테이너도 해당 UID/GID로 실행하도록 수정했다. 실패행·제한 상태 projection을 lifecycle 증거에 담는 진단도 추가했다. 수정 커밋의 Linux workflow 재검증은 아직 진행 전이다.

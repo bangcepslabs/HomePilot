@@ -291,3 +291,7 @@ API contract pytest 21?, backend ?? ?? Ruff ? compileall, frontend typecheck?ESL
 - `deploy/scripts/restore-verify.sh`와 주간 systemd unit 템플릿을 추가했다. 스크립트는 최신 형식 적합 백업을 격리 사본으로 복사하고, digest 고정 이미지의 네트워크 차단 컨테이너에서 SQLite integrity check → Alembic head migration → integrity check를 수행한다.
 - API 관리자 상태 projection 및 환경설정 UI에 결과 상태를 표시하며, 파일 경로·이름·digest·오류 본문은 노출하지 않는다. Linux 배포 lifecycle workflow에 격리 복원 검증 단계와 상태 JSON 제한 검증을 연결했다.
 - 아직 Linux runner에서 신규 workflow 실행 전이므로 런타임 통과를 주장하지 않는다. Ubuntu timer는 설치·활성화하지 않는다. Docker daemon 권한 자체는 제한되지 않으며 운영 적용은 daemon 수준 권한 경계 검증에 종속된다.
+
+### Linux lifecycle 진단 보완
+
+최초 runner 통합에서 임시 restore directory `chown`이 권한 거부로 실패했다. runner의 현재 UID 소유 scratch를 보존하고 컨테이너도 해당 UID/GID로 실행하도록 수정했다. 실패행·제한 상태 projection을 lifecycle 증거에 담는 진단도 추가했다. 수정 커밋의 Linux workflow 재검증은 아직 진행 전이다.
