@@ -483,3 +483,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Recorded ticker average was 30 FPS for each scenario. Average recorded frame-mean was 33.94 ms (5), 33.94 ms (10), and 34.09 ms (30); maximum recorded frame was 50.1 ms, 50.1 ms, and 83.3 ms respectively. These are renderer instrumentation samples, not a physical-GPU benchmark. The ticker is capped at 30 FPS, so 30 is the cap, not evidence of headroom.
 - `performance.memory` estimate remained 11.9 MB (5), 14.3 MB (10), and 13.4 MB (30) across the sample window. This Chromium estimate is not browser process RAM and does not establish long-term heap stability. Browser CPU, physical GPU, API-backed service rendering and resource-release behavior remain unmeasured.
 - Machine-readable evidence: `artifacts/verification/product/performance/office-rendering-5-10-30.json`. This is a short comparison artifact and does not complete the final performance/soak criteria.
+
+### 2026-12-31 관측된 작업 상태의 책상 복귀 이동
+
+- 가상 사무실 `CharacterState`가 `WORKING` 또는 `SUCCESS`로 전환되고 캐릭터가 장식용 회의 경로에 있을 때, 마지막 위치에서 본인 워크스테이션으로 돌아오도록 렌더 경로를 연결했다. 회의실은 중앙 출입구로 빠져나온 뒤 열린 통로와 책상 접근 경로를 따른다. 도착 뒤 기존 역할별 WORKING 동작 또는 SUCCESS 표시가 적용된다.
+- `UNKNOWN`, `WARNING`, `ERROR`, `OFFLINE`을 작업 성공으로 취급하지 않으며 이 새 복귀 동작의 트리거로 쓰지 않는다. API 상태 매핑과 서비스 Health 상태 분리는 그대로 유지된다.
+- 검증: model 테스트에서 회의실 출입구·통로 경로 및 책상 도착 확인, Vitest 전체 25개, typecheck, ESLint, production build, desktop/mobile Playwright E2E 2개 통과. 스크린샷: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`.
+- 이 E2E는 합성 `/demo/office` fixture 흐름이다. 실제 FastAPI 응답의 실시간 상태 변경은 검증하지 않았다. 전체 가구/벽 충돌, lounge 및 독립 방 navigation, 여러 캐릭터 경로 충돌, 실제 GPU/장기 성능은 여전히 미완료다.

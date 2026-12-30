@@ -224,6 +224,23 @@ test("idle demo characters visit separate meeting seats without changing their A
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
 });
 
+test("API-confirmed work state returns an idle character from the meeting room to its workstation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/office");
+  const scenario = page.locator(".demo-scenario select");
+  const canvas = page.getByTestId("office-canvas");
+  await scenario.selectOption("small");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
+
+  await scenario.selectOption("working");
+  await expect.poll(async () => Number(await canvas.getAttribute("data-state-return-walkers")), { timeout: 5000 }).toBeGreaterThan(0);
+  mkdirSync("../artifacts/verification/autonomous/office-movement", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/working-return-${test.info().project.name}.png`, fullPage: true });
+  await expect.poll(async () => Number(await canvas.getAttribute("data-state-return-walkers")), { timeout: 5000 }).toBe(0);
+  await expect(canvas).toHaveAttribute("data-meeting-visitors", "0");
+});
+
 test("virtual office remains available when optional walking atlases fail to load", async ({ page }) => {
   await page.route("**/office-characters-legacy-walking-v1*.webp", (route) => route.abort());
   await page.route("**/office-characters-unique-walking-v2*.webp", (route) => route.abort());

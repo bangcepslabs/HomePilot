@@ -149,6 +149,39 @@ export function ambientOfficeFrame(
   return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
 }
 
+/** Walk an API-confirmed character back to its own desk through the open central aisle. */
+export function stateReturnFrame(
+  elapsedMs: number,
+  from: OfficePosition,
+  workstation: OfficePosition,
+  durationMs = 1_300,
+): IdleWalkFrame {
+  const duration = Math.max(1, durationMs);
+  const progress = Math.max(0, Math.min(1, elapsedMs / duration));
+  if (progress >= 1) return { ...workstation, facing: from.x <= workstation.x ? 1 : -1, walking: false };
+
+  const approachX = workstation.x < 120 ? 140 : workstation.x > 900 ? 880 : workstation.x;
+  const aisleY = 300;
+  const route = from.y < 190
+    ? [from, { x: 530, y: 190 }, { x: 530, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]
+    : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation];
+  const segmentCount = route.length - 1;
+  const scaled = progress * segmentCount;
+  const segment = Math.min(segmentCount - 1, Math.floor(scaled));
+  const part = scaled - segment;
+  const start = route[segment]!;
+  const end = route[segment + 1]!;
+  const smooth = part * part * (3 - 2 * part);
+  const direction: -1 | 1 = end.x < start.x ? -1 : end.x > start.x ? 1 : segment > 0 && route[segment - 1]!.x > start.x ? -1 : 1;
+  const stride = Math.abs(Math.sin(progress * Math.PI * 10));
+  return {
+    x: start.x + (end.x - start.x) * smooth,
+    y: start.y + (end.y - start.y) * smooth - stride * 2,
+    facing: direction,
+    walking: true,
+  };
+}
+
 const knownRoles: Record<string, string> = {
   blogpilot: "콘텐츠 작가",
   publichub: "데이터 분석가",

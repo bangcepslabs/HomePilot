@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, walkingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -43,6 +43,20 @@ describe("virtual office status mapping", () => {
     expect(ambientOfficeFrame(6_000, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: false, inMeetingRoom: false });
     expect(ambientOfficeFrame(0, 1, { x: 328, y: 360 }, 5).x).toBe(328);
     expect(ambientOfficeFrame(40_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
+  });
+  it("returns an API-confirmed active character from the meeting route to its assigned workstation", () => {
+    const meetingPosition = { x: 470, y: 70 };
+    const workstation = { x: 146, y: 405 };
+    expect(stateReturnFrame(0, meetingPosition, workstation)).toMatchObject({ x: 470, y: 70, walking: true });
+    const approachingMeetingDoor = stateReturnFrame(260, meetingPosition, workstation);
+    expect(approachingMeetingDoor.x).toBeGreaterThan(470);
+    expect(approachingMeetingDoor.y).toBeLessThanOrEqual(190);
+    expect(stateReturnFrame(520, meetingPosition, workstation).x).toBe(530);
+    const midpoint = stateReturnFrame(650, meetingPosition, workstation);
+    expect(midpoint.walking).toBe(true);
+    expect(midpoint.x).not.toBe(meetingPosition.x);
+    expect(stateReturnFrame(1_300, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
+    expect(stateReturnFrame(3_000, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
   });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
