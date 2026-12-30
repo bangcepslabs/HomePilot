@@ -36,6 +36,12 @@ export function officeLayout(count: number, columns = 5) {
   }));
 }
 
+export function officeSceneHeight(count: number, columns = 5): number {
+  const rows = Math.ceil(Math.max(0, count) / Math.max(1, columns));
+  // Leave space after the last desk for both the service name and state label.
+  return Math.max(510, 342 + rows * 126 + 40);
+}
+
 export function combineOfficeServices(services: Service[], characters: CharacterState[]): OfficeService[] {
   const byId = new Map(characters.map((character) => [character.service_id, character]));
   return services.map((service) => {

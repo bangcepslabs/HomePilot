@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { combineOfficeServices, officeLayout, officeState, serviceRole } from "./model";
+import { combineOfficeServices, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -29,6 +29,10 @@ describe("virtual office status mapping", () => {
     expect(officeLayout(2).map(({ x }) => x)).toEqual([419, 601]);
     expect(officeLayout(30)).toHaveLength(30);
     expect(officeLayout(30)[29]).toEqual({ index: 29, x: 874, y: 990 });
+    expect(officeSceneHeight(1)).toBe(510);
+    expect(officeSceneHeight(5)).toBe(510);
+    expect(officeSceneHeight(10)).toBe(634);
+    expect(officeSceneHeight(30)).toBe(1138);
   });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");

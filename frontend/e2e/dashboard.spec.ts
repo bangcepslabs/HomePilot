@@ -151,14 +151,28 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await expect(page.getByTestId("office-character-state")).toHaveText("상태 확인 중");
   await expect(page.getByText("오래된 관측").first()).toBeVisible();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-stale-count", "1");
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-scene-height", "510");
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("aria-label", /오래된 관측 1건/);
   await expect(page.getByText("확인된 작업 중")).toHaveCount(0);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
   await page.getByTestId("office-zoom-in").click();
   await expect(page.getByText("115%")).toBeVisible();
   mkdirSync("../artifacts/verification/phase4/screenshots", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/phase4/screenshots/office-fixture-${test.info().project.name}.png`, fullPage: true });
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("virtual office keeps the final service labels inside 5, 10 and 30 service scenes", async ({ page }) => {
+  await page.goto("/demo/office");
+  const scenario = page.getByLabel("시나리오");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  for (const [value, height] of [["small", "510"], ["ten", "634"], ["thirty", "1138"]]) {
+    await scenario.selectOption(value);
+    await expect(canvas).toHaveAttribute("data-scene-height", height);
+  }
 });
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {

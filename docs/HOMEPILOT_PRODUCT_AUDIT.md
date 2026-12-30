@@ -8,6 +8,7 @@
 - Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor 및 AI OS sandbox는 계속 미완료다.
 - 서비스 의존 관계는 현재 영속 graph/API/UI와 TEST 복구 차단 경로까지 구현했다. 운영 복구 안전성 승인으로 확대 해석하지 않는다.
 - 가상 사무실 canvas는 stale 관측 항목을 `STALE` freshness로 직접 표시하고 접근성 이름에 stale 개수를 포함한다. character task state는 `UNKNOWN`을 유지해 과거 작업 상태를 현재 작업으로 표현하지 않는다. fixture API 기반 데스크톱·모바일 E2E만 확인했으며 운영 서비스 관측 검증은 하지 않았다.
+- 1개 또는 마지막 행에 있는 서비스의 이름/상태 텍스트가 canvas 높이에 clip되지 않도록 `officeSceneHeight`가 행 수와 하단 여백을 계산한다. 1/5/10/30개에서 510/510/634/1138 scene pixel height를 검사하고 desktop/mobile fixture에서 Pixi `data-ready` 이후 화면을 캡처했다.
 
 이 표는 현재 코드와 검증 증거를 기준으로 사용자가 보게 되는 기능의 완성도를 구분한다. “구현”은 코드가 존재한다는 뜻이며 운영 환경 검증 완료를 의미하지 않는다.
 

@@ -4,7 +4,7 @@ const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", impor
 const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { officeLayout } from "./model";
+import { officeLayout, officeSceneHeight } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
@@ -62,7 +62,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     mount.addEventListener("pointerdown", down); mount.addEventListener("pointermove", move); mount.addEventListener("pointerup", up); mount.addEventListener("pointercancel", up);
     const draw = () => {
       if (!app) return;
-      const list = servicesRef.current; const height = Math.max(470, 342 + Math.ceil(list.length / columnsRef.current) * 126); app.renderer.resize(1020, height);
+      const list = servicesRef.current; const height = officeSceneHeight(list.length, columnsRef.current); app.renderer.resize(1020, height);
       const dark = themeRef.current === "dark";
       mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
       mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";
@@ -104,7 +104,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const atlas = await Assets.load<Texture>(characterAtlasUrl);
       characterFrames = makeCharacterFrames(atlas);
       if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; }
-      const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
+      const next = new Application(); await next.init({ width: 1020, height: officeSceneHeight(servicesRef.current.length, columnsRef.current), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
       if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
@@ -122,7 +122,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     } catch { if (!cancelled) readyRef.current(false); } })();
     return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
   }, []);
-  const sceneHeight = Math.max(470, 342 + Math.ceil(services.length / columns) * 126);
+  const sceneHeight = officeSceneHeight(services.length, columns);
   const staleCount = services.filter((item) => item.service.health_state === "STALE").length;
-  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" data-stale-count={staleCount} ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`가상 사무실, 등록된 서비스 ${services.length}개, 오래된 관측 ${staleCount}건`} /></div>;
+  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" data-stale-count={staleCount} data-scene-height={sceneHeight} ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`가상 사무실, 등록된 서비스 ${services.length}개, 오래된 관측 ${staleCount}건`} /></div>;
 }
