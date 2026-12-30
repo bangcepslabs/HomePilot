@@ -56,6 +56,9 @@ class LinuxBubblewrapSandbox:
             "--die-with-parent",
             "--new-session",
             "--unshare-all",
+            "--disable-userns",
+            "--cap-drop",
+            "ALL",
             "--clearenv",
         ]
         for root in ("/usr", "/bin", "/lib", "/lib64"):

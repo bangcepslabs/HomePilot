@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -52,7 +53,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
     result_path = workdir / "result.json"
     probe = workdir / "probe.py"
     probe.write_text(
-        "import json, socket, sys\n"
+        "import ctypes, errno, json, socket, sys\n"
         f"marker = {str(marker)!r}\n"
         "try:\n"
         "    open(marker, encoding='utf-8').read()\n"
@@ -61,11 +62,37 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         "    host_file_blocked = True\n"
         "sock = socket.socket()\n"
         "sock.settimeout(1)\n"
-        "network_blocked = sock.connect_ex(('198.51.100.1', 443)) != 0\n"
+        "network_blocked = sock.connect_ex(('127.0.0.1', int(sys.argv[2]))) != 0\n"
         "sock.close()\n"
-        "json.dump({'host_file_blocked': host_file_blocked, "
-        "'network_blocked': network_blocked},\n"
-        "  open(sys.argv[1], 'w'))\n",
+        "try:\n"
+        "    open(marker, 'w', encoding='utf-8').write('overwritten')\n"
+        "    host_write_blocked = False\n"
+        "except OSError:\n"
+        "    host_write_blocked = True\n"
+        "runtime_marker = f'/usr/local/homepilot-sandbox-probe-{sys.argv[2]}'\n"
+        "try:\n"
+        "    with open(runtime_marker, 'w', encoding='utf-8') as stream:\n"
+        "        stream.write('unexpected')\n"
+        "    runtime_readonly = False\n"
+        "except OSError:\n"
+        "    runtime_readonly = True\n"
+        "tmp_path = f'/tmp/homepilot-{sys.argv[2]}-probe'\n"
+        "with open(tmp_path, 'w', encoding='utf-8') as stream:\n"
+        "    stream.write('private')\n"
+        "private_tmpfs = True\n"
+        "caps = next(\n"
+        "    line.split(':', 1)[1].strip()\n"
+        "    for line in open('/proc/self/status', encoding='ascii')\n"
+        "    if line.startswith('CapEff:'))\n"
+        "libc = ctypes.CDLL(None, use_errno=True)\n"
+        "nested_userns_blocked = (libc.unshare(0x10000000) == -1 and\n"
+        "    ctypes.get_errno() == errno.EPERM)\n"
+        "with open(sys.argv[1], 'w', encoding='utf-8') as result_file:\n"
+        "    json.dump({'host_file_blocked': host_file_blocked, "
+        "'host_write_blocked': host_write_blocked, 'network_blocked': network_blocked, "
+        "'runtime_readonly': runtime_readonly, 'private_tmpfs': private_tmpfs, "
+        "'no_capabilities': int(caps, 16) == 0, 'nested_userns_blocked': nested_userns_blocked},\n"
+        "      result_file)\n",
         encoding="utf-8",
     )
     # Actions/setup-python places its interpreter under /opt/hostedtoolcache,
@@ -81,12 +108,34 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         None,
     )
     assert python is not None, "system Python is required for the Linux sandbox probe"
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    with socket.create_connection(("127.0.0.1", port), timeout=1):
+        pass
     command = sandbox.wrap(
-        [str(python.resolve()), "/work/probe.py", str(result_path)], str(workdir)
+        [str(python.resolve()), "/work/probe.py", str(result_path), str(port)], str(workdir)
     )
-    assert command[-1] == "/work/result.json"
-    completed = subprocess.run(command, capture_output=True, timeout=15, check=False)
-    assert completed.returncode == 0, completed.stderr.decode("utf-8", errors="replace")[:1000]
-    result = json.loads(result_path.read_text(encoding="utf-8"))
-    assert result == {"host_file_blocked": True, "network_blocked": True}
-    assert "homepilot-host-file-marker" not in completed.stdout.decode("utf-8", errors="replace")
+    try:
+        assert command[-2:] == ["/work/result.json", str(port)]
+        completed = subprocess.run(command, capture_output=True, timeout=15, check=False)
+        assert completed.returncode == 0, completed.stderr.decode("utf-8", errors="replace")[:1000]
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        assert result == {
+            "host_file_blocked": True,
+            "host_write_blocked": True,
+            "network_blocked": True,
+            "runtime_readonly": True,
+            "private_tmpfs": True,
+            "no_capabilities": True,
+            "nested_userns_blocked": True,
+        }
+        assert marker.read_text(encoding="utf-8") == "homepilot-host-file-marker"
+        assert not Path(f"/tmp/homepilot-{port}-probe").exists()
+        assert not Path(f"/usr/local/homepilot-sandbox-probe-{port}").exists()
+        assert "homepilot-host-file-marker" not in completed.stdout.decode(
+            "utf-8", errors="replace"
+        )
+    finally:
+        listener.close()
