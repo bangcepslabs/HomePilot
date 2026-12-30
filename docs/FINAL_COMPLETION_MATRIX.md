@@ -10,7 +10,7 @@
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
-| 7 | Docker 관제 | API/Collector 미소켓, opt-in Gateway 요청 allowlist와 민감 응답 DTO projection 구현. TLS subject 기반 daemon AuthZ HTTP policy prototype 및 disposable-daemon CI 검증 코드 추가 | AuthZ prototype Linux daemon 검증 대기. Gateway 침해 시 daemon-wide 권한, AuthZ native gRPC/Upgrade stream 미보호, Ubuntu 운영 검증 미완료 |
+| 7 | Docker 관제 | API/Collector 미소켓, opt-in Gateway 요청 allowlist와 민감 응답 DTO projection 구현. TLS subject 기반 daemon AuthZ HTTP prototype의 disposable-daemon CI positive/negative 검증 통과 (run `52840903285`) | Gateway 침해 시 daemon-wide 권한, AuthZ native gRPC/Upgrade stream 미보호, admin TLS identity daemon 전권, Ubuntu 운영 검증 미완료 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
 | 9 | 서비스 adapter | 구조 및 일부 격리 검증 | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |

@@ -14,7 +14,7 @@ AuthZ response callback은 응답을 마스킹하거나 projection하지 않습�
 
 현재 prototype을 운영 경계로 승인하지 않습니다. Docker 공식 문서는 Authorization Plugin이 native gRPC 호출을 authorize하지 않고, HTTP Upgrade 이후 stream을 검사하지 않으며, non-JSON body를 볼 수 없다고 명시합니다. AuthZ와 TLS identity를 추가해도 Gateway compromise 시 daemon API 접근의 잔여 위험이 남습니다. 운영 기본 비활성화를 유지하고, gRPC/HTTP2 접근을 같은 principal로 제한할 수 있는 추가 daemon/network boundary를 검증하지 못하면 이 방식만으로 운영 활성화하지 않습니다.
 
-`tests/test_docker_authz_plugin.py`는 unit/wire contract를 검증합니다. `scripts/ci_docker_authz_integration.py`는 GitHub-hosted Linux runner에서만 허용되는 disposable nested daemon을 대상으로 TLS subject 분리, 실제 list/inspect/stats, mutation denial, unknown identity, encoded path, denied-write 이후 daemon 상태를 확인하도록 구성했습니다. Windows 개발 Docker daemon을 선택하거나 Ubuntu 운영 daemon을 변경하지 않습니다. Linux workflow run에서 이 새 검증이 성공하기 전까지 실제 daemon 경계는 미검증입니다.
+`tests/test_docker_authz_plugin.py`는 unit/wire contract를 검증합니다. `scripts/ci_docker_authz_integration.py`는 GitHub-hosted Linux runner에서만 허용되는 disposable nested daemon을 대상으로 TLS subject 분리, 실제 list/inspect/stats, mutation denial, unknown identity, encoded path, denied-write 이후 daemon 상태를 확인합니다. SHA `04e26b5129830f8b29a03bf288d26881517cc6bb`의 Docker integration and security run [52840903285](https://github.com/bangcepslabs/HomePilot/actions/runs/52840903285)에서 AuthZ daemon job이 통과했습니다. Windows 개발 Docker daemon을 선택하거나 Ubuntu 운영 daemon을 변경하지 않았습니다. 이 증거는 HTTP AuthZ prototype의 격리 enforcement만 확인하며 gRPC/Upgrade 및 Ubuntu 운영 경계를 해결하지 않습니다.
 
 공식 근거: [Docker authorization plugins](https://docs.docker.com/engine/extend/plugins_authorization/), [Docker plugin API](https://docs.docker.com/engine/extend/plugin_api/).
 

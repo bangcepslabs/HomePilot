@@ -4,7 +4,7 @@ HomePilot API와 일반 Collector에는 Docker Socket을 마운트하지 않는�
 
 Gateway는 프로세스 수준 요청 allowlist이며 daemon 권한 경계가 아니다. Collector 침해만으로 Socket에 직접 접근하지 못하도록 분리했지만 Gateway 침해 시 daemon-wide 권한이 남는다. 운영 활성화는 금지한다. Docker read-only bind mount도 daemon 권한을 제한하지 않는다. daemon Authorization Plugin 등 daemon 측 enforcement는 Ubuntu 운영 검증 전까지 미완료다.
 
-실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Gateway allowlist/응답 projection은 해당 runner에서 확인했다. 별도 AuthZ plugin prototype은 TLS collector identity에 한정된 HTTP GET을 daemon 요청 단계에서 거부·허용하도록 구성했지만, 격리 nested daemon workflow가 성공하기 전까지 daemon-enforced 동작은 미검증이다. Docker AuthZ는 native gRPC 및 HTTP Upgrade 이후 stream을 제한하지 않으며, admin TLS identity는 daemon 전권이다. Ubuntu 운영 권한 경계와 운영 활성 조건은 미완료다.
+실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Gateway allowlist/응답 projection을 검증했다. 별도 AuthZ plugin prototype은 SHA `04e26b5129830f8b29a03bf288d26881517cc6bb`의 disposable daemon workflow에서 TLS Collector identity의 고정 list/inspect/stats 허용, create 거부, unknown identity 및 encoded path 거부를 통과했다. Docker AuthZ는 native gRPC 및 HTTP Upgrade 이후 stream을 제한하지 않으며, admin TLS identity는 daemon 전권이다. Ubuntu 운영 권한 경계와 운영 활성 조건은 미완료다.
 
 ## Phase 8-A 운영 배포 기본값
 
