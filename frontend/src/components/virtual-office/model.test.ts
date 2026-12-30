@@ -50,13 +50,23 @@ describe("virtual office status mapping", () => {
     expect(stateReturnFrame(0, meetingPosition, workstation)).toMatchObject({ x: 470, y: 70, walking: true });
     const approachingMeetingDoor = stateReturnFrame(260, meetingPosition, workstation);
     expect(approachingMeetingDoor.x).toBeGreaterThan(470);
-    expect(approachingMeetingDoor.y).toBeLessThanOrEqual(190);
-    expect(stateReturnFrame(520, meetingPosition, workstation).x).toBe(530);
+    expect(approachingMeetingDoor.y).toBeLessThan(210);
+    const openAisle = stateReturnFrame(520, meetingPosition, workstation);
+    expect(openAisle.x).toBeGreaterThan(470);
+    expect(openAisle.y).toBe(300);
     const midpoint = stateReturnFrame(650, meetingPosition, workstation);
     expect(midpoint.walking).toBe(true);
     expect(midpoint.x).not.toBe(meetingPosition.x);
     expect(stateReturnFrame(1_300, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
     expect(stateReturnFrame(3_000, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
+  });
+  it("allocates state-return travel time by route distance instead of waypoint count", () => {
+    const frame = stateReturnFrame(400, { x: 470, y: 70 }, { x: 146, y: 405 });
+
+    // The first doorway and aisle legs are much shorter than the long aisle walk.
+    // At 400ms the character should have reached the open aisle.
+    expect(frame.y).toBeGreaterThan(280);
+    expect(frame.walking).toBe(true);
   });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");

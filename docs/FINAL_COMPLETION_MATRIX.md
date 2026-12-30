@@ -183,7 +183,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | Item | Status | Evidence / limitation |
 |---|---|---|
-| State-based return to assigned workstation | Partial evidence | On `CharacterState` transition to `WORKING` or `SUCCESS`, a character on the ambient meeting route returns through the central doorway and aisle to its own workstation. Model path test, 25 Vitest tests, typecheck, ESLint, production build and desktop/mobile demo fixture E2E (2) passed. Screenshots: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`. Actual FastAPI live state transition, complete furniture/wall collision and independent room navigation remain unverified. `UNKNOWN`/`STALE` are not treated as recovery. |
+| State-based return to assigned workstation | Partial evidence | On `CharacterState` transition to `WORKING` or `SUCCESS`, a character on the ambient meeting route returns through the central doorway and aisle to its own workstation. Route time is now apportioned by segment distance to avoid equal-duration short/long legs; model path tests, 26 Vitest tests, typecheck, ESLint, production build and desktop/mobile demo fixture E2E (2) passed. Screenshots: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`. Actual FastAPI live state transition, complete furniture/wall collision and independent room navigation remain unverified. `UNKNOWN`/`STALE` are not treated as recovery. |
 
 ### 2026-12-31 isolated Docker integration evidence
 

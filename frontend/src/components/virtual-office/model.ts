@@ -165,10 +165,20 @@ export function stateReturnFrame(
   const route = from.y < 190
     ? [from, { x: 530, y: 190 }, { x: 530, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]
     : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation];
-  const segmentCount = route.length - 1;
-  const scaled = progress * segmentCount;
-  const segment = Math.min(segmentCount - 1, Math.floor(scaled));
-  const part = scaled - segment;
+  const segmentLengths = route.slice(1).map((point, index) => {
+    const previous = route[index]!;
+    return Math.hypot(point.x - previous.x, point.y - previous.y);
+  });
+  const totalDistance = segmentLengths.reduce((sum, length) => sum + length, 0);
+  const distance = progress * totalDistance;
+  let traversed = 0;
+  let segment = 0;
+  for (; segment < segmentLengths.length - 1; segment += 1) {
+    if (distance <= traversed + segmentLengths[segment]!) break;
+    traversed += segmentLengths[segment]!;
+  }
+  const segmentLength = segmentLengths[segment]!;
+  const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
   const start = route[segment]!;
   const end = route[segment + 1]!;
   const smooth = part * part * (3 - 2 * part);

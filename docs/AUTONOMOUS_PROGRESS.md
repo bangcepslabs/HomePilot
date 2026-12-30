@@ -498,3 +498,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Collector와 HomePilot API의 안정 projection field가 일치했고 민감 label/environment 값은 API projection에 나타나지 않았다. 동적 CPU/RAM/network/block I/O 숫자 자체를 daemon과 API 간 비교한 검증은 하지 않았다.
 - 보안 job에서 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM이 통과했다. 기본 CI의 backend/frontend, Compose, runtime build 및 Playwright 전체도 같은 SHA에서 통과했다.
 - 정제된 runner 증거: `artifacts/verification/product/docker-integration/docker-integration.json`. 이는 운영 Docker daemon 권한 경계를 검증하지 않으며 운영 Collector는 계속 비활성이다.
+
+### 2026-12-31 가상 사무실 복귀 경로 시간 보정
+
+- 복귀 경로의 각 구간에 동일한 시간을 배분하던 모델을 구간 길이 비례로 바꿨다. 짧은 출입구 구간과 긴 중앙 통로가 같은 시간을 차지하지 않도록 했다. 상태 해석과 복구 의미는 바꾸지 않았다.
+- 기존 waypoint 개수 기반 모델에서 실패하는 회귀 검사를 추가한 뒤 수정 후 통과했다. 전체 Vitest 26개, TypeScript typecheck, ESLint, production build, 데스크톱·모바일 fixture Playwright 2개가 통과했다. 브라우저 캡처: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`.
+- 증거는 합성 `/demo/office` 흐름이다. 실제 FastAPI 상태 변경, 전체 가구·벽 충돌 회피, 방 이동 또는 물리 GPU 성능을 입증하지 않는다.
