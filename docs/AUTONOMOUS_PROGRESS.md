@@ -148,3 +148,10 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - `a634d44`의 CI 및 Docker integration/security workflow는 성공했다. Linux deployment workflow는 browser integration에서 allowlist fingerprint가 `host_id=None`을 사용해 실제 Service 기본값 `local`과 다르면서 실패했다. Demo fingerprint 계산을 모델 기본값과 일치시켰다.
 - 수정한 local 실제 FastAPI/SQLite + Playwright Demo는 manual, automatic, circuit 세 시나리오 모두 통과했다. 각각 Worker action 상태 및 executor call 수를 확인했고 예기치 않은 Worker 오류는 0건이다. 정제 JSON과 desktop/mobile 캡처는 `artifacts/verification/phase8/local-recovery-a634d44/`에 보존했다.
 - 다음 검증: 수정된 Demo를 포함하는 Linux workflow를 최신 commit에서 확인한다. `a634d44` Linux 실패는 수정 전 결과이며 성공으로 바꾸어 서술하지 않는다.
+
+## 2026-12-30 사무실 접근성 및 CI 확인
+
+- `usePrefersReducedMotion` 구독 훅을 추가해 OS의 `prefers-reduced-motion` 값 변경이 실제 사무실과 합성 데모에 즉시 반영되도록 했다. 화면에서 직접 선택한 값은 OS 기본값과 구분하고, OS 설정과 같게 선택하면 시스템 추종으로 돌아간다.
+- 데스크톱/모바일 Playwright에서 no-preference → reduce → no-preference 전환 검증이 통과했다. 프론트엔드 typecheck, Vitest 11개, ESLint, production build도 통과했다.
+- 앞선 `5d08d81529f4f155b0a1821c732144d89d9f0141` 커밋은 기본 CI `52669455323`, Linux 배포 검사 `52669455337`, Docker 통합·보안 `52669455342`가 모두 성공했다. 이번 로컬 UI 수정은 아직 별도 CI 대상이 아니며 변경 커밋에서 검증한다.
+- 남은 큰 항목은 30종 고유 캐릭터/실제 이동 애니메이션, 독립 Linux AI 격리와 제한 네트워크, Docker daemon 수준 권한 경계, 운영 Executor 연결, 장기 운영 검증이다. 이 변경은 OS sandbox나 운영 권한 경계를 해결한 것으로 보지 않는다. 운영 AI/Executor/Docker는 계속 비활성 상태다.

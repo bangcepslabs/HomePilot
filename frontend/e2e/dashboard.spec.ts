@@ -141,6 +141,12 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
   await page.goto("/office");
   await expect(page.getByTestId("office-page-title")).toBeVisible();
+  const motionToggle = page.locator(".office-motion-toggle");
+  await expect(motionToggle).not.toBeChecked();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(motionToggle).toBeChecked();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(motionToggle).not.toBeChecked();
   await expect(page.getByText("BlogPilot fixture").first()).toBeVisible();
   await expect(page.getByTestId("office-character-state")).toHaveText("상태 확인 중");
   await expect(page.getByText("오래된 관측").first()).toBeVisible();

@@ -9,6 +9,7 @@ import { Badge, Card, CardHeading, Empty, ErrorState, Loading } from "../ui";
 import { combineOfficeServices, serviceRole } from "./model";
 import OfficePreferencesPanel from "./OfficePreferencesPanel";
 import { useOfficePreferences } from "./officePreferences";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 const OfficeCanvas = lazy(() => import("./OfficeCanvas"));
 const stateLabels: Record<string, string> = { UNKNOWN: "상태 확인 중", IDLE: "휴식 중", WORKING: "확인된 작업 중", SUCCESS: "최근 작업 완료", WARNING: "주의 필요", ERROR: "작업 실패", OFFLINE: "자리 비움" };
@@ -41,7 +42,9 @@ export default function VirtualOfficePage() {
   }, [servicesQuery.data, statesQuery.data, order]);
   const officeTheme = officeLook === "DAY" ? "light" : officeLook === "NIGHT" ? "dark" : theme;
   const [canvasReady, setCanvasReady] = useState(true);
-  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [reducedMotionOverride, setReducedMotionOverride] = useState<boolean | null>(null);
+  const reducedMotion = reducedMotionOverride ?? prefersReducedMotion;
   const selected = services.find((item) => item.service.id === selectedId) ?? services[0];
   const selectedCharacter = selected ? getCharacter(selected.service.id, selected.service.name) : undefined;
   const roleNames = { operator: "운영 담당", engineer: "시스템 엔지니어", analyst: "분석 담당", archivist: "기록 담당", coordinator: "조정 담당" } as const;
@@ -89,7 +92,7 @@ export default function VirtualOfficePage() {
     {unavailable && <ErrorState detail="서비스 또는 캐릭터 상태를 불러오지 못했습니다. 아래에 마지막으로 확인 가능한 서비스 목록을 표시합니다." />}
     <div className="office-layout">
       <Card className="office-scene-card"><div className="office-scene-heading"><CardHeading eyebrow="2D 서비스 공간" title="관측된 서비스" /><div className="office-controls"><button className="button subtle-button" aria-label="축소" onClick={() => { const next = Math.max(0.65, +(zoom - 0.15).toFixed(2)); setZoom(next); setStoredZoom(next); }}><Minus size={15} /></button><span aria-live="polite">{Math.round(zoom * 100)}%</span><button className="button subtle-button" aria-label="확대" data-testid="office-zoom-in" onClick={() => { const next = Math.min(1.6, +(zoom + 0.15).toFixed(2)); setZoom(next); setStoredZoom(next); }}><Plus size={15} /></button><button className="button subtle-button" aria-label="화면 맞춤" onClick={() => { setZoom(1); setStoredZoom(1); }}><RotateCcw size={15} /></button></div></div>
-        <label className="office-motion"><input type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotion(event.target.checked)} /> 애니메이션 줄이기</label>
+        <label className="office-motion"><input className="office-motion-toggle" type="checkbox" checked={reducedMotion} onChange={(event) => setReducedMotionOverride(event.target.checked === prefersReducedMotion ? null : event.target.checked)} /> 애니메이션 줄이기</label>
         {servicesQuery.isPending ? <Loading label="등록된 서비스를 불러오는 중" /> : services.length ? canvasReady ? <Suspense fallback={<div className="office-canvas-loading" data-testid="office-canvas-loading"><Loading label="사무실 화면 준비 중" /></div>}><OfficeCanvas services={services} theme={officeTheme} zoom={zoom} reducedMotion={reducedMotion} selectedId={selected?.service.id} onSelect={setSelectedId} characterPreferences={characterPreferences} decorations={decorations} columns={columns} onReady={setCanvasReady} /></Suspense> : <div className="office-canvas-fallback" data-testid="office-canvas-fallback" role="status">이 브라우저에서 2D 화면을 시작하지 못했습니다. 서비스 목록은 계속 사용할 수 있습니다.</div> : servicesQuery.isError ? <Empty title="서비스 정보를 확인할 수 없습니다" detail="연결 상태를 확인한 뒤 다시 시도해 주세요." /> : <Empty title="등록된 서비스가 없습니다" detail="서비스를 등록하면 이 공간에 관측 상태가 표시됩니다." />}
         <p className="office-canvas-note">화면에는 서비스 레지스트리에 등록된 항목만 나타납니다. Docker 발견 후보는 동의 전까지 이곳에 등록되지 않습니다.</p>
       </Card>
