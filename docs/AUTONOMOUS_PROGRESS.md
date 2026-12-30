@@ -607,3 +607,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 동시 desktop/mobile 실행은 SwiftShader 경합으로 60초 test timeout을 넘겼다. 같은 테스트를 `--workers=1`로 실행하자 desktop 33.8초와 mobile 38.9초에 각각 통과했다. 기준/timeout은 바꾸지 않았다.
 - CI `52849625962`는 renderer test 2건만 60초 상한에서 실패했다(나머지 E2E 39 pass, 3 skip; backend job 성공). 2초 warmup, 장면별 8×1초 표본, FPS assertion은 유지하고 test execution ceiling을 120초로 조정했다. 이후 SHA `da7000398194f5f5fd369cec8fa4c00dca12996d`의 full E2E는 renderer test 2건 통과, 나머지 40개 중 데스크톱 legacy working screenshot이 실패했다. frame 경계(700ms 대체 pose)가 긴 screenshot 구간에서 건너뛸 수 있어 2.4초 주기에서 두 pose가 각 1.2초 유지되도록 바꾸고 경계 단위 테스트를 추가했다. 변경 후 legacy desktop/mobile fixture E2E와 전체 Vitest 32개가 로컬에서 통과했다. Docker integration/security는 run `52851028641` 전체 성공이며 Full Soak은 skip됐다. 새 CI는 다음 commit에서 재검증한다.
 - JSON은 `artifacts/verification/product/office-performance/rendering-desktop.json`, `rendering-mobile.json`; 각 5/10/30 화면도 같은 디렉터리에 있다. CPU/RAM, JS heap, 장기 안정성 및 실제 GPU는 미측정이며 전체 성능 목표는 미완료다.
+
+### 2026-12-31 최신 작업 포즈 수정 SHA 통합 workflow 결과
+
+- SHA `5c0f8da12110f62db52822a9be709bcea38709c4`에서 기본 CI run `52852215955`와 Docker 통합·보안 run `52852215843`가 모두 전체 성공했다. 기본 CI의 Backend 테스트와 frontend typecheck, ESLint, Vitest, production build 및 Playwright가 성공했다. Docker 통합, disposable daemon AuthZ, Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy와 CycloneDX SBOM도 성공했다.
+- `full-soak-once` job은 수동 실행 조건으로 skip됐으며 실행하지 않았다. 이는 5/10/30 짧은 SwiftShader 계측을 장시간 안정성 검증으로 대체하지 않는다.
+- 검증 후 로컬 HEAD와 원격 `feature/phase-8-deployment` SHA가 일치했고 Git 작업 트리는 clean이었다. 전체 Goal은 미완료다.
