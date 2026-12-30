@@ -248,10 +248,12 @@ def run_integration() -> dict:
                     "127.0.0.1::2376",
                     "--volume",
                     f"{root}:/homepilot-authz",
+                    "--volume",
+                    f"{authz_spec}:/etc/docker/plugins/homepilot-authz.spec:ro",
                     "--env",
                     "DOCKER_TLS_CERTDIR=/certs",
                     DOCKER_DIND_IMAGE,
-                    "--authorization-plugin=/homepilot-authz/homepilot-authz.spec",
+                    "--authorization-plugin=homepilot-authz",
                 ],
                 timeout=120,
             )

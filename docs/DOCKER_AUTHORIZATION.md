@@ -8,7 +8,7 @@
 
 Phase 8-C에서는 기존 collector 권한을 운영에 활성화하지 않았고 AuthZ plugin을 설치하거나 daemon을 변경하지 않았습니다. `deploy/compose.yaml`은 socket을 제공하지 않으며 Collector overlay도 운영 기본 구성에 없습니다.
 
-Phase 8-A 자율 개발에서 `docker_authz_plugin.py`와 systemd/spec/config templates를 추가했습니다. plugin은 Docker AuthZ Unix RPC protocol을 처리하고 TLS 인증서 subject만 신뢰합니다. TLS `homepilot-collector` subject는 fixed API v1.41 list/inspect/stats GET만 허용하고, body, write/control method, unknown route, encoded/normalized route, Upgrade 요청을 거부합니다. `homepilot-admin` TLS subject는 daemon admin identity로 전체 HTTP API 접근을 허용합니다. Unix socket 호출은 subject가 없으므로 기본 거부됩니다. 운영 적용 전에는 기존 CLI/automation을 확인하고 관리자 TLS identity 경로를 준비해야 합니다.
+Phase 8-A 자율 개발에서 `docker_authz_plugin.py`와 systemd/spec/config templates를 추가했습니다. plugin은 Docker AuthZ Unix RPC protocol을 처리하고 TLS 인증서 subject만 신뢰합니다. TLS `homepilot-collector` subject는 fixed API v1.41 list/inspect/stats GET만 허용하고, body, write/control method, unknown route, encoded/normalized route, Upgrade 요청을 거부합니다. `homepilot-admin` TLS subject는 daemon admin identity로 전체 HTTP API 접근을 허용합니다. Unix socket 호출은 subject가 없으므로 기본 거부됩니다. 운영 적용 시 spec은 Docker plugin discovery 경로(`/etc/docker/plugins`)에 설치하고 daemon에는 plugin ID를 전달해야 합니다. 운영 적용 전에는 기존 CLI/automation을 확인하고 관리자 TLS identity 경로를 준비해야 합니다.
 
 AuthZ response callback은 응답을 마스킹하거나 projection하지 않습니다. Collector key는 projection Gateway에만 제공하고, Gateway의 allowlist DTO projection이 env 및 원본 inspect 필드를 제거해야 합니다. Collector나 HomePilot API에는 Docker socket 또는 client key를 연결하지 않습니다.
 
