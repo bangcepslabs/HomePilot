@@ -127,7 +127,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 및 남은 조건 |
 |---|---|---|
 | 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
-| 30종 전체 고유 걷기·작업 frame animation | 미완료 | 첫 6종 및 지속 반복 frame, 역할별 작업 동작이 아직 완성되지 않음. |
+| 30종 전체 고유 걷기·작업 frame animation | 부분 완료 | 이번 변경에서 30종 모두 고유 idle/working 외형과 2프레임 걷기 pose를 연결했다. 첫 6종은 legacy walking sheet, 나머지 24종은 고유 walking A/B atlas를 쓴다. 역할별 working 보조 동작은 기존 기능이다. 팔·손의 반복 working frame animation, 전 캐릭터의 더 풍부한 동작, GPU/실기기 성능 측정은 미완료다. |
 | 가구 충돌 및 공간 상호작용 | 미완료 | 회의실 동선은 장식 경로이며 전체 furniture collision을 검사하지 않음. |
 | 실제 관측 상태 기반 작업 이동 | 미완료 | API 상태 표시는 유지되지만, IDLE 회의 이동은 명시적으로 장식 동작임. |
 | 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
@@ -165,3 +165,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 2026-12-31 고정 장식물 충돌 결과
 
 저장 좌표와 Pixi 캐릭터 발 좌표를 일치시켜 저장·자동·수동 배치에서 고정 식물 주변 최소 간격을 검사하고, 회의실 장식 이동은 좌우 plant row를 피하는 접근 경로를 사용한다. typecheck, ESLint, Vitest 22개, production build 및 데스크톱/모바일 배치 회귀 E2E 2개가 통과했다. 전체 가구 충돌, 경로 탐색, 방 간 이동과 실제 상태 기반 작업 이동은 미완료다. 실제 GPU/30개 서비스 성능은 이번 변경에서 검증하지 않았다.
+
+### 2026-12-31 고유 캐릭터 걷기 프레임 결과
+
+기존 24개 고유 캐릭터 atlas에 대응하는 idle, WORKING, 걷기 A/B 투명 atlas를 추가하고, 원본 6종에도 기존 외형 순서에 맞춘 2프레임 걷기 atlas를 연결했다. 걷기 pose는 실제 장면의 IDLE 회의실 이동에만 쓰고 정지 시 idle로 돌아간다. 서비스 상태 의미는 변경하지 않았다. Vitest 23개, typecheck, ESLint, production build, 5/10/30 서비스 desktop/mobile 배치 E2E, 실제 API 상태 fixture E2E, 이동 및 optional walking-atlas fallback E2E가 통과했다. 캡처는 `artifacts/verification/product/office-30/`, `artifacts/verification/product/character-work-poses/`, `artifacts/verification/autonomous/office-movement/`에 저장했다.
+
+새 raster atlas는 idle 2,187,652 bytes, working 2,371,840 bytes, walking A 2,352,296 bytes, walking B 2,260,773 bytes, legacy walking 1,090,227 bytes다. 생산 빌드에서 전체 캐릭터 atlas가 초기 번들 밖 asset으로 생성되는 것을 확인했지만, 새 atlas 약 9.8 MB는 다운로드/저장 비용이다. lazy loading 적용과 실제 GPU/실기기 성능은 이번 검증 범위에서 측정하지 않았다. 이는 30종 고유 idle·작업·걷기 pose 및 2-frame walk 연결의 진전이며 팔/손 반복 애니메이션, 전체 가구·벽 충돌, 방 간 경로, 상태 기반 업무 목적지와 성능 목표 완료를 뜻하지 않는다.

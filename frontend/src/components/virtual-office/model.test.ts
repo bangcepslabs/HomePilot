@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, walkingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -123,6 +123,13 @@ describe("virtual office status mapping", () => {
     expect(serviceRole(service({ id: "immich-main" }))).toBe("사진 관리자");
     expect(serviceRole(service({ id: "docker-collector" }))).toBe("서버 엔지니어");
     expect(serviceRole(service({ id: "custom" }))).toBe("기본 캐릭터");
+  });
+  it("alternates unique walking frames at a stable cadence", () => {
+    expect(walkingCharacterFrame(0, 0)).toBe(0);
+    expect(walkingCharacterFrame(180, 0)).toBe(1);
+    expect(walkingCharacterFrame(360, 0)).toBe(0);
+    expect(walkingCharacterFrame(180, 1)).toBe(0);
+    expect(walkingCharacterFrame(360, 1)).toBe(1);
   });
   it("assigns distinct stable default appearances to up to 30 service identities", () => {
     const ids = Array.from({ length: 30 }, (_, index) => `service-${index.toString().padStart(2, "0")}`);

@@ -462,3 +462,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 사무실 장면에 고정으로 그리는 식물 두 줄의 위치를 배치 모델에 반영했다. 저장 좌표를 Pixi 캐릭터 발 위치와 맞춰 저장 위치 복원, 신규 서비스 자동 배치, 마우스 드래그 및 키보드 이동에서 식물 주변 여유 공간을 검사한다. 회의실 장식 이동도 좌우 접근 경로를 이용해 식물 줄을 가로지르지 않게 했다. 장식 표시를 끈 화면에는 충돌 제한을 적용하지 않는다.
 - 검증: frontend typecheck, ESLint, Vitest 22개, production build, Playwright 데스크톱/모바일 배치 회귀 2개가 통과했다. 테스트는 격리된 fixture 화면을 사용했으며 실제 API나 GPU 성능은 측정하지 않았다.
 - 제한: 충돌 대상은 고정 식물 위치다. 전체 가구/벽 geometry, 경로 탐색, 방 간 이동, 캐릭터 간 동적 회피 및 서비스 실제 작업에 따른 이동은 미완료다. 전체 Goal을 계속 진행한다.
+
+### 2026-12-31 고유 캐릭터 걷기 프레임 연결
+
+- 총 30개 캐릭터 identity에 실제 walking pose를 연결했다. 기존 6종은 6×2 legacy walking atlas, 추가 24종은 각자 대응하는 6×4 walking A/B atlas를 사용한다. 보행 프레임은 180ms 간격으로 바뀌고, 실제 장면에서 IDLE 캐릭터가 회의실로 이동할 때만 사용한다. 걷기 종료 시 기존 idle pose로 돌아간다.
+- 24종 고유 idle 및 WORKING pose atlas는 새 버전으로 교체해 걷기 atlas와 identity 순서를 맞췄다. 업무 상태의 기존 역할별 보조 모션은 그대로 두었으며, 건강 상태만으로 WORKING을 추론하지 않는다.
+- 로컬 검증: typecheck, ESLint, Vitest 23개, production build, 5/10/30 서비스 desktop/mobile layout E2E, 실제 API 상태 fixture E2E, 회의실 이동 및 optional atlas 실패 fallback E2E 통과. 이미지 증거는 `artifacts/verification/product/office-30/`, `artifacts/verification/product/character-work-poses/`, `artifacts/verification/autonomous/office-movement/`에 있다.
+- asset 비용: idle 2,187,652 bytes, working 2,371,840 bytes, walking A 2,352,296 bytes, walking B 2,260,773 bytes, legacy walking 1,090,227 bytes. build 결과 atlas는 별도 raster asset으로 출력됐으나 약 9.8 MB의 신규 art asset 전달 비용이 생겼다. 실제 GPU/기기 FPS나 네트워크 캐시 효과는 측정하지 않았다.
+- 제한: 두 프레임 걷기는 단순 왕복 보행 cycle이다. 반복 팔/손 업무 프레임 애니메이션, 전체 가구/벽 collision과 경로, 방 간 상태 기반 이동, GPU 성능 및 30개 서비스 목표 FPS는 미완료다. 전체 Goal을 계속 진행한다.

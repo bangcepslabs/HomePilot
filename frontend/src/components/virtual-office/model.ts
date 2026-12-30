@@ -9,6 +9,10 @@ export type OfficePosition = { x: number; y: number };
 export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean };
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
 
+export function walkingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
+  return Math.floor(elapsedMs / 180 + index * 1.7) % 2 === 0 ? 0 : 1;
+}
+
 export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
   return Math.abs(baseScale) * facing;
 }
