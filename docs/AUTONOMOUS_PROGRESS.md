@@ -228,3 +228,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 모델 테스트 1건 추가. typecheck, ESLint, Vitest 13개, production build와 기존 가상 사무실 desktop/mobile Playwright 6개가 통과했다.
 - 실제 브라우저에서 DEMO/MOCK 사무실을 확인하고 걷는 프레임을 캡처했다: artifacts/verification/autonomous/office-motion/demo-walking.png, demo-mobile-walking.png. 모바일 viewport 390px에서 document 가로 넘침은 없었다. 이 화면은 운영 API 증거가 아니다.
 - 이 변경은 전체 이동·충돌 해소가 아니다. 방 사이 경로 탐색, 역할별 작업 동작, 가구 충돌, 캐릭터 간 충돌, 배치 편집 및 실제 상태 기반 목적지는 계속 미완료다. 기존 장면의 시각적 일관성과 sprite 보행 프레임도 후속 작업이 필요하다.
+
+## 2026-12-30 AI Runner OS sandbox 경계 강화
+
+- Linux bubblewrap 명령에 explicit user namespace, nested user namespace 차단, `--assert-userns-disabled`, capability 전체 drop을 적용했다. 첫 runner 시도는 `--disable-userns`가 `--unshare-user`를 요구한다는 bubblewrap 오류를 잡았고, 두 번째 시도는 nested namespace probe가 특정 errno만을 성공 조건으로 가정한 테스트 결함을 잡았다. 옵션 검증과 생성 성공 여부 판정으로 고쳤다.
+- 최종 코드 SHA `256f875bd67edeab0c91d110b23d1735deb012da`: 기본 CI run `52727650491` 전체 성공, Linux deployment run `52727650508` 전체 성공, Docker 통합·보안 run `52727650526` 전체 성공. Linux deployment에는 bwrap OS 경계 테스트, demo egress, 격리 lifecycle 및 browser integration job이 포함됐다.
+- Docker workflow에서 현재 checkout Gitleaks, runtime/dev pip-audit, runtime 및 Collector OS/library Trivy, CycloneDX SBOM, 격리 Docker 통합 테스트가 성공했다. Trivy DB revision 및 전체 Git 이력 Gitleaks는 별도 증거로 확인하지 않았으므로 미확인 상태다. push-triggered Full Soak job은 skip됐다.
+- Windows 로컬: `tests/test_ai_runner_sandbox.py` 2 passed, Linux-only 1 skipped; 대상 Ruff, compileall, `git diff --check` 통과. 실제 OS 경계 주장은 Linux runner 결과에 한정한다.
+- 외부 AI provider는 호출하지 않았다. 운영 AI·credential 전달과 production container 격리는 여전히 비활성/미검증이다. 전체 Goal 미완료이며 다음 우선순위는 office 이동/애니메이션 상호작용과 Phase 9 운영 감시 잔여 기능이다.

@@ -20,7 +20,7 @@
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
-| 17 | Codex CLI provider | Linux bubblewrap host file/network 차단 및 `/work` path mapping을 run `52680902046`에서 통과 | 실제 외부 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
+| 17 | Codex CLI provider | Linux bubblewrap에서 host 경로 읽기·쓰기, loopback 연결, runtime 쓰기, tmpfs 분리, capability 0, nested user namespace 차단을 SHA `256f875bd67edeab0c91d110b23d1735deb012da`의 deployment run `52727650508`에서 통과 | 실제 외부 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
@@ -31,6 +31,12 @@
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 코드 SHA `7d34f1d83ebd58de2457541393d75456d5c121af`에서 기본 CI, Gitleaks checkout, pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인은 남음 |
+
+### 2026-12-30 AI Runner OS sandbox 증거
+
+- bubblewrap 실행은 user namespace를 명시 생성한 뒤 nested user namespace를 비활성화하고, sandbox capability를 모두 drop한다. 실행 시 `--assert-userns-disabled`로 차단 설정을 검사한다.
+- 격리 Linux runner는 host marker 읽기·쓰기, host loopback listener 접속, runtime 경로 쓰기, `/tmp` 격리, `CapEff=0`, nested `CLONE_NEWUSER` 시도를 확인했다. Windows 로컬의 OS 통합 테스트는 의도된 skip이며 성공으로 세지 않는다.
+- 이 검증은 Linux Actions runner에서 실행한 system Python probe의 경계 증거다. 실제 Codex provider 호출, production container 동작 및 운영 credential 접근은 수행하지 않았고 비활성 상태다.
 
 ## 현재 작업 게이트
 

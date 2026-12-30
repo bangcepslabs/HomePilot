@@ -137,3 +137,9 @@ SQLite online backup? ????? ?? systemd timer ???? dry-run ?? ?? ?? ???? ????. Un
 - `full-soak-once`? push-triggered workflow?? skip??. ??? ??/?? ?? ?? ??? ?? ??? ???.
 - ?? local HEAD? `origin/feature/phase-8-deployment`? push ?? ????, ?? ??? clean??.
 - ??: Ubuntu ?? ??, ?? ???/credentials ??, Docker daemon ?? ??, Executor transport/OS AI sandbox, ?? ??? ?????? ??, ? GPU ? browser CPU/RAM/heap ??, ?? Git ?? Gitleaks, Trivy DB revision, 90? Full Soak.
+## 2026-12-30 AI Runner OS sandbox 증거 보완
+
+- 최종 코드 SHA `256f875bd67edeab0c91d110b23d1735deb012da`에서 기본 CI `52727650491`, Linux deployment `52727650508`, Docker 통합·보안 `52727650526`가 각각 전체 성공했다.
+- Linux deployment job은 bubblewrap의 explicit user namespace 및 nested user namespace 차단을 확인하고 host 파일 읽기·쓰기, host loopback 접근, runtime filesystem readonly, private `/tmp`, capability 0을 probe했다. Windows 로컬에서는 이 Linux-only 테스트 1개가 skip되고 나머지 2개가 통과했다.
+- Docker/security run에서 checkout Gitleaks, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM 및 격리 daemon 통합이 완료됐다. Full Soak은 실행하지 않았다. Trivy DB revision 및 전체 Git 이력 Gitleaks는 미확인이다.
+- 실제 Codex provider, 운영 credentials, production container sandbox는 호출·활성화하지 않았다. 이 결과는 Linux CI runner에서의 OS sandbox 경계 확인이며 운영 활성화 승인이 아니다.
