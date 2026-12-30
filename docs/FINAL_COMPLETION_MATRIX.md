@@ -128,8 +128,8 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
 | 30종 전체 고유 걷기·작업 frame animation | 부분 완료 | 이번 변경에서 30종 모두 고유 idle/working 외형과 2프레임 걷기 pose를 연결했다. 첫 6종은 legacy walking sheet, 나머지 24종은 고유 walking A/B atlas를 쓴다. 역할별 working 보조 동작은 기존 기능이다. 팔·손의 반복 working frame animation, 전 캐릭터의 더 풍부한 동작, GPU/실기기 성능 측정은 미완료다. |
-| 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 최소 간격 검사를 자동·저장·편집 배치에 공통 적용한다. furniture anchor vertical clearance 108px는 desk/chair 101px footprint에 여유를 둔다. 회의실 동선은 여전히 장식 경로이며 background furniture, 벽 및 전 이동 경로 collision은 검사하지 않는다. |
-| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 회의실 장식 경로에 있는 캐릭터가 중앙 출입구와 통로를 따라 자신의 책상으로 복귀한다. 합성 Demo fixture 기반 desktop/mobile E2E 2개에서 확인했다. 실제 FastAPI 응답 기반 상태 전환, 다른 방 이동, 전체 가구·벽 충돌 검증은 미완료다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. |
+| 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 배치 간격을 자동·저장·편집 배치에 적용한다. WORKING/SUCCESS 상태 복귀 경로는 30개 책상 배치에서 desk/chair footprint와 식물을 피하는지 검사했다. IDLE 회의 이동은 장식 경로로 남고 background furniture, 벽, 임의 사용자 배치 및 전체 이동 경로 collision은 검사하지 않는다. |
+| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 캐릭터가 자신의 책상으로 복귀한다. 상태 전환 때 다른 책상/의자 footprint와 화분을 피하는 격자 경로를 계산한다. 30책상×5회의 좌석 경로 150개를 25ms 간격으로 충돌 검사하고 fixture desktop/mobile E2E 2개를 통과했다. 실제 FastAPI 상태 변동, IDLE 장식 동선, 사용자 임의 배치와 벽·전체 가구 충돌은 미검증이다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. |
 | 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
 
 ## 2026-12-30 Phase 9 격리 복원 검증
