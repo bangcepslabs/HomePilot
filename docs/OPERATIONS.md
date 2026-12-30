@@ -43,6 +43,27 @@ Agent는 성공 후 설정 주기로 재전송하고 통신 실패에는 상한�
 
 운영 인증정보는 관리자, Host Agent, Collector, Executor, AI와 알림 역할별로 별도 발급하고 서로 재사용하지 않습니다. 진단 출력과 애플리케이션 로그에는 secret 값이나 token 경로의 파일 내용을 출력하지 않습니다. 운영 백업은 DB 내용이 포함될 수 있으므로 접근을 제한하고 별도 보관 정책을 정해야 합니다. Compose secret은 파일 전달 기능이며 at-rest 암호화를 보장하지 않습니다. credential 생성, 소유자와 mode, 교체, 폐기 및 백업 제외 정책은 운영 전 확인 항목입니다.
 
+## 일일 운영 보고서 템플릿
+
+`homepilot-report.timer`는 매일 UTC 05:00 무렵 실행되는 systemd 템플릿입니다. 보고 프로세스는 app 컨테이너 안에서 SQLite를 읽기 전용으로 조회해 최근 24시간의 호스트 집계, 서비스 상태 수, incident 수, worker 상태, 예약 백업 상태와 DB/WAL 크기를 출력합니다. 이름, URL, incident 본문, 백업 이름·digest 및 인증정보는 보고서에 포함하지 않습니다. 작업 겹침은 `flock`으로 건너뛰며 실패는 systemd 서비스의 non-zero 결과로 남습니다.
+
+호스트 스크립트는 검증된 JSON만 `/opt/HomePilot/reports/`에 mode 0600으로 원자 저장하고 90일이 지난 `homepilot-<UTC timestamp>.json` 파일만 정리합니다. `latest.json`은 최근 성공 보고서의 복사본입니다. 보고 생성은 HomePilot Compose app에만 `exec`하며 Docker control API, 외부 네트워크 또는 다른 Compose project를 호출하지 않습니다.
+
+`deploy.sh`와 `update.sh`는 전용 보고서 디렉터리를 준비합니다. systemd unit 설치와 timer 활성화는 운영 환경 변경이므로 이 저장소 작업에서는 수행하지 않습니다. 운영자가 별도 검토 후 활성화할 때 사용할 명령은 다음과 같습니다.
+
+보고 service는 Compose CLI를 통해 app 컨테이너에서 조회 명령만 실행하지만, 현재 systemd unit은 root와 Docker socket을 사용합니다. Docker socket의 권한을 제한하는 구성은 아니며 service나 script가 침해되면 Docker daemon 권한 위험이 남습니다. 운영 보안 승인을 통과한 구조로 간주하지 않습니다.
+
+```bash
+sudo install -m 0644 /opt/HomePilot/deploy/systemd/homepilot-report.service /etc/systemd/system/
+sudo install -m 0644 /opt/HomePilot/deploy/systemd/homepilot-report.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemd-analyze verify /etc/systemd/system/homepilot-report.service /etc/systemd/system/homepilot-report.timer
+sudo systemctl start homepilot-report.service
+sudo systemctl status homepilot-report.service
+sudo systemctl enable --now homepilot-report.timer
+systemctl list-timers homepilot-report.timer
+```
+
 ## Phase 8-C secret 파일
 
 외부 알림을 선택적으로 준비할 때 `deploy/compose.notifications.yaml`을 추가하고 저장소 밖의 권한 제한 디렉터리를 read-only mount합니다. `HOMEPILOT_TELEGRAM_BOT_TOKEN_FILE`, `HOMEPILOT_TELEGRAM_CHAT_ID_FILE`, `HOMEPILOT_NTFY_TOKEN_FILE`은 해당 mount 안의 파일을 가리킵니다. 파일은 정규 일반 파일이어야 하며 Linux에서는 group/other 권한이 없어야 합니다. 값은 API 응답이나 로그에 출력하지 않습니다. 실제 발송 활성화 및 운영 자격 증명 준비는 이번 단계에서 수행하지 않았습니다.

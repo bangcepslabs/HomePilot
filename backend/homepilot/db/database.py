@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from sqlalchemy import Engine, create_engine, event, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from homepilot.core.config import Settings
@@ -21,6 +21,35 @@ def make_engine(settings: Settings) -> Engine:
         cursor.execute("PRAGMA busy_timeout=30000")
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.close()
+
+    return engine
+
+
+def make_readonly_sqlite_engine(database_url: str) -> Engine:
+    """Open an existing SQLite database without changing persistent pragmas."""
+    url = make_url(database_url)
+    if url.drivername != "sqlite" or url.database in (None, ":memory:"):
+        raise ValueError("a file-backed SQLite database is required")
+    database_path = Path(unquote(url.database)).resolve(strict=True)
+    if not database_path.is_file():
+        raise ValueError("the configured SQLite database is not a regular file")
+    read_only_url = URL.create(
+        "sqlite+pysqlite",
+        database=database_path.as_uri(),
+        query={"mode": "ro", "uri": "true"},
+    )
+    engine = create_engine(
+        read_only_url,
+        connect_args={"check_same_thread": False, "timeout": 30},
+        pool_pre_ping=True,
+    )
+
+    @event.listens_for(engine, "connect")
+    def set_readonly_connection_pragmas(connection, _record) -> None:
+        cursor = connection.cursor()
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.execute("PRAGMA query_only=ON")
         cursor.close()
 
     return engine

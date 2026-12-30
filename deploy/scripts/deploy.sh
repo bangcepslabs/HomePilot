@@ -48,6 +48,7 @@ hp_compose pull app
 install -d -m 0700 "$HP_STATE_DIR"
 chmod 0700 "$HP_STATE_DIR"
 install -d -m 0755 "$INSTALL_DIR/automation-status"
+install -d -m 0700 "$INSTALL_DIR/reports"
 hp_compose up -d app
 hp_wait_ready
 printf '%s\n' "$image" > "$HP_STATE_DIR/current-image"

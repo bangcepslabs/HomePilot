@@ -391,3 +391,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Linux의 process-scoped `flock`은 유지한다. Windows에서는 named mutex 소유 전용 thread가 mutex를 acquire/release하도록 바꿔 callback thread와 HTTP handler 사이에서도 안전하게 release하고, 프로세스 강제 종료 시 OS가 잠금을 회수하게 했다. Windows 자식 프로세스 종료 회수 테스트와 callback timeout·잠금 유지·replay 차단 테스트가 통과했다.
 - 변경 검증: executor transport 관련 20개 테스트 통과, 전체 backend pytest 218 passed/1 Linux 전용 bubblewrap skip, Ruff 전체 및 `compileall -q backend tests scripts alembic` 통과. 전체 테스트가 만든 Phase 6 JSON 증거의 일시적 차이는 원본 상태로 복원했다. commit `385b9a3fe1b0162426c9e75572c64ffd601f1a02` 기준 기본 CI `52769456586`, Linux Deployment Checks `52769456579`, Docker integration and security `52769456577` 전체 성공. 해당 Docker workflow에서 Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy와 SBOM job도 성공했다.
 - 운영 Executor와 운영 자동 복구는 여전히 비활성이다. callback timeout과 로컬 transport 잠금 검증은 운영 daemon 권한 경계 검증을 대체하지 않는다.
+
+### 2026-12-30 Phase 9 일일 운영 보고 스케줄
+
+- app의 기존 SQLite 관측 데이터를 읽어 최근 24시간 호스트 aggregate, enabled 서비스의 최신 Health 분포, incident 수, worker 표본, 예약 백업 상태 및 DB/WAL 크기를 JSON으로 투영하는 CLI를 추가했다. 호스트/서비스명, target URL, incident 본문, backup 이름/digest, 인증정보를 제외하는 부정 테스트가 포함된다.
+- `scheduled-report.sh`는 HomePilot 전용 Compose app에만 `exec`하고 `flock`으로 중복을 막는다. 결과 schema와 금지 필드를 검증한 후 mode 0600 파일과 `latest.json`을 원자 배치하며, 정확한 HomePilot timestamp 이름의 90일 초과 보고서만 지운다. 매일 UTC 05:00 systemd timer/service 템플릿을 추가했으며 운영 활성화는 하지 않았다.
+- Python 보고서 테스트 3개와 전체 backend pytest 221 passed/1 Linux 전용 bubblewrap skip, Ruff 전체, compileall이 통과했다. fake-Docker 격리 스크립트는 중복 방지, projection 필드 차단, 90일 보존 및 실패 전파를 통과했다. 전체 deployment shell tests 중 `deployment_lifecycle.sh`는 Windows/WSL 로컬에서 `RUNNER_TEMP`가 없고 disposable Linux Docker daemon 전용이므로 실행되지 않았다. 실제 Ubuntu/systemd 예약 실행은 미검증이며 Linux ShellCheck/Deployment workflow에서 후속 확인한다.

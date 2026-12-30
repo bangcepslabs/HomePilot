@@ -7,6 +7,7 @@ on:
       - deploy/**
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
+      - tests/scheduled_report.sh
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
@@ -34,6 +35,7 @@ on:
       - deploy/**
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
+      - tests/scheduled_report.sh
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
@@ -90,11 +92,12 @@ jobs:
       - name: Bash syntax
         run: find deploy/scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: ShellCheck
-        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh tests/backup_retention.sh tests/scheduled_backup_lock.sh tests/update_candidate.sh tests/database_maintenance.sh
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh tests/backup_retention.sh tests/scheduled_backup_lock.sh tests/scheduled_report.sh tests/update_candidate.sh tests/database_maintenance.sh
       - name: Backup retention safety
         run: |
           bash tests/backup_retention.sh
           bash tests/scheduled_backup_lock.sh
+          bash tests/scheduled_report.sh
           bash tests/update_candidate.sh
           bash tests/database_maintenance.sh
       - name: Compose development profiles
