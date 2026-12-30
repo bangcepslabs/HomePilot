@@ -162,3 +162,7 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - bubblewrap이 없거나 Linux가 아니면 Codex Provider는 `UNAVAILABLE`로 닫힌다. sandbox 안에는 네트워크 장치가 없으므로 외부 AI 호출은 불가능하며 실제 AI 요청을 하지 않는다. 이는 OS 경계 구현이지 provider 외부 연동 완료가 아니다.
 - `tests/test_ai_runner_sandbox.py`는 sandbox subprocess가 host 임시 marker를 읽거나 외부 TCP 연결을 하지 못하는지 검사한다. Windows 로컬에서 새 테스트는 OS 차이로 skip됐고, Codex 관련 backend 테스트 24개와 Ruff/compileall은 통과했다. Linux deployment workflow에 bubblewrap 설치 및 강제 실행 단계를 추가해 실제 격리 증거는 그 workflow에서 확보한다.
 - 다음 단계는 최신 commit의 Linux sandbox 테스트 결과 확인이다. namespace 생성이 runner 정책에 막히면 성공으로 처리하지 않고 실패 원인에 맞춰 격리 방식을 재검토한다. 실제 Codex 실행, auth credential 전달과 egress proxy는 사용하지 않는다.
+
+
+- Linux deployment run `52678007487`에서 sandbox 부정 테스트가 실패했다. 로그상 Actions `setup-python`이 제공한 `/opt/hostedtoolcache/.../python3.13` 경로가 의도된 `/usr`, `/bin`, `/lib`, `/lib64` runtime allowlist 밖이어서 거부된 것이다. 정책 완화 대신 probe를 system Python으로 고정하고 결과 파일은 허용된 `/work` bind 안에 쓰도록 수정했다.
+- 수정 후 Windows 잠금 의존성 환경에서는 해당 테스트 모듈 2개 통과, Linux 전용 bubblewrap 검사는 환경상 skip, Ruff 통과를 확인했다. 수정된 OS 격리 동작의 Linux 재검증은 아직 필요하다. 이 실패는 테스트 probe의 환경 경로 선택 문제이며 OS namespace 보안 검증 성공으로 간주하지 않는다.

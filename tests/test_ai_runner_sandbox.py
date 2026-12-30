@@ -65,12 +65,23 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         "sock.close()\n"
         "json.dump({'host_file_blocked': host_file_blocked, "
         "'network_blocked': network_blocked},\n"
-        f"  open({str(result_path)!r}, 'w'))\n",
+        "  open('/work/result.json', 'w'))\n",
         encoding="utf-8",
     )
-    python = shutil.which("python3")
-    assert python is not None
-    command = sandbox.wrap([str(Path(python).resolve()), "/work/probe.py"], str(workdir))
+    # Actions/setup-python places its interpreter under /opt/hostedtoolcache,
+    # which is deliberately outside the sandbox runtime allowlist. Use the
+    # runner's system interpreter so the test exercises isolation, not path
+    # rejection. The probe only uses Python's standard library.
+    python = next(
+        (
+            path
+            for path in (Path("/usr/bin/python3"), Path("/bin/python3"))
+            if path.is_file()
+        ),
+        None,
+    )
+    assert python is not None, "system Python is required for the Linux sandbox probe"
+    command = sandbox.wrap([str(python.resolve()), "/work/probe.py"], str(workdir))
     completed = subprocess.run(command, capture_output=True, timeout=15, check=False)
     assert completed.returncode == 0, completed.stderr.decode("utf-8", errors="replace")[:1000]
     result = json.loads(result_path.read_text(encoding="utf-8"))
