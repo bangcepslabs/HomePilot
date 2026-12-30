@@ -264,3 +264,13 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 5개: 30 FPS, frame mean 34.04 ms, 측정 구간별 p95 최대 49.9 ms, frame max 50.1 ms, Chromium heap 13.4 MB. 10개: 30 FPS, 33.96 ms, p95 최대 33.5 ms, max 50.1 ms, heap 13.4 MB. 30개: 28.75 FPS 평균, 34.08 ms, p95 최대 33.5 ms, max 66.6 ms, heap 13.4 MB.
 - 이전 Phase 8 기록은 30개 20 FPS / mean 51.94 ms였고 1440×1000 SwiftShader 조건이지만 Compose 운영형 데모에서 측정했다. 이번에는 로컬 production preview이므로 결과는 유의미한 개선 신호이지 완전히 동일한 호스팅 조건의 비교로 보지 않는다. 30개는 30 FPS 목표에 아직 도달하지 않았고 브라우저 CPU/RAM 및 실제 GPU는 미측정이다.
 - 원본 결과는 로컬 ignored artifact `artifacts/verification/autonomous/office-motion/rendering-5-10-30.json`에 보존했다.
+### 2026-12-30 Worker heartbeat 시각 노출
+
+- 관리 시스템 API가 기존 in-memory worker heartbeat를 상태별 UTC timestamp projection으로 반환하고 Preferences > Integration boundaries가 상태와 함께 마지막 heartbeat를 표시하도록 연결했다.
+- heartbeat가 없거나 NOT_CONFIGURED worker는 `null`과 상태를 구분해 보여준다. 영속 실행 이력이나 장기 trend를 제공하는 것은 아니며 Worker loop health의 한 부분만 보완한다.
+- API contract 및 desktop/mobile preferences E2E에 heartbeat 응답/표시를 추가했다. 해당 테스트와 전체 관련 회귀 검증은 이 commit에서 확인한다.
+
+
+### Worker heartbeat ?? ?? ?? ??
+
+API contract pytest 21?, backend ?? ?? Ruff ? compileall, frontend typecheck?ESLint?Vitest 14?? production build? ????. Preferences desktop/mobile Playwright? 2? ?? ????. ? E2E ??? ?? ?? ??? assertion? heartbeat ?? ??? ??? ???, Worker ? ?? assertion?? ??? ? ????. ?? Backend suite? ?? ???? ????? ???.

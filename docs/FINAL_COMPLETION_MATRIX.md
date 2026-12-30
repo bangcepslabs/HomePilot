@@ -95,3 +95,10 @@ IDLE 캐릭터에만 제한된 왕복 작업공간 보행과 짧은 정지 구�
 ### 2026-12-30 가상 사무실 성능 재측정
 
 Production preview를 사용한 SwiftShader 측정에서 5/10/30개 시나리오 평균 FPS는 30/30/28.75였다. 30개는 이전 기록의 20 FPS보다 개선됐으나 30 FPS 목표 미달이며 old/new 호스팅 방식 차이가 있어 직접 동등 비교로 단정하지 않는다. 실제 GPU 및 브라우저 프로세스 CPU/RAM은 미측정이다.
+
+### 2026-12-30 Worker heartbeat UI
+
+백그라운드 worker 상태와 마지막 in-process heartbeat UTC 시각을 관리자 API 및 Preferences 화면에 함께 노출하고 desktop/mobile fixture E2E로 확인한다. 영속 history, uptime trend, queue/progress 지표는 여전히 미완료다.
+
+
+Worker heartbeat ?? ??? API contract 21?, backend Ruff/compileall, frontend typecheck/ESLint/Vitest 14?, production build, Preferences desktop/mobile Playwright 2?? ????. ?? assertion? Worker ? ??? ????. ?? ??????? ???? ????.

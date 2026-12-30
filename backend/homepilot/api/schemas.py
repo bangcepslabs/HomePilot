@@ -49,6 +49,7 @@ class SystemStatusResponse(BaseModel):
     ai_provider_status: str
     external_notifications_status: str
     background_worker_status: dict[str, str]
+    background_worker_last_heartbeat_at_utc: dict[str, datetime | None]
 
 
 class BackupRunSummary(BaseModel):

@@ -45,6 +45,7 @@ def test_system_status_reports_background_loop_liveness_without_claiming_integra
     with TestClient(app) as client:
         _create_admin(app)
         _login(client)
+        app.state.worker_heartbeats["host_metrics_collector"] = datetime.now(UTC)
         response = client.get("/api/v1/system/status")
 
     assert response.status_code == 200
@@ -52,6 +53,9 @@ def test_system_status_reports_background_loop_liveness_without_claiming_integra
     assert payload["database_capacity_state"] == "OK"
     assert payload["database_capacity_limit_bytes"] == 2_147_483_648
     workers = payload["background_worker_status"]
+    heartbeat_times = payload["background_worker_last_heartbeat_at_utc"]
+    assert heartbeat_times["host_metrics_collector"] is not None
+    assert heartbeat_times["recovery_worker"] is None
     assert workers["host_metrics_collector"] == "RUNNING"
     assert workers["service_monitor"] == "RUNNING"
     assert workers["alert_engine"] == "RUNNING"

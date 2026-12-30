@@ -291,6 +291,7 @@ test("Preferences distinguish configured components from verified security bound
     collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
     executor_status: "DISABLED_AUTHORIZATION_REQUIRED", ai_provider_status: "DISABLED", external_notifications_status: "DISABLED",
     background_worker_status: { service_monitor: "RUNNING", alert_engine: "RUNNING", recovery_worker: "NOT_CONFIGURED", statistical_analysis: "RUNNING", ai_analysis: "RUNNING" },
+    background_worker_last_heartbeat_at_utc: { service_monitor: "2026-12-30T00:00:15Z", alert_engine: "2026-12-30T00:00:14Z", recovery_worker: null, statistical_analysis: "2026-12-30T00:00:13Z", ai_analysis: "2026-12-30T00:00:12Z" },
   } }));
   await page.goto("/preferences");
   await expect(page.getByRole("heading", { name: "Integration boundaries" })).toBeVisible();
@@ -299,7 +300,9 @@ test("Preferences distinguish configured components from verified security bound
   await expect(statusList).toContainText("CONFIGURED_UNVERIFIED");
   await expect(statusList).toContainText("DISABLED_AUTHORIZATION_REQUIRED");
   await expect(page.getByRole("heading", { name: "Worker loop state" })).toBeVisible();
-  await expect(page.locator(".system-list").last()).toContainText("Service monitorRUNNING");
+  const serviceMonitorRow = page.locator(".system-list").last().locator(":scope > div").filter({ hasText: "Service monitor" });
+  await expect(serviceMonitorRow).toContainText("RUNNING");
+  await expect(serviceMonitorRow).toContainText("최근 heartbeat");
   await expect(page.getByRole("heading", { name: "예약 백업 상태" })).toBeVisible();
   await expect(page.locator(".backup-automation-status")).toContainText("SUCCEEDED");
   if (test.info().project.name === "mobile") {

@@ -395,6 +395,17 @@ def system_status(request: Request) -> SystemStatusResponse:
             ),
             "ai_analysis": task_state(getattr(app.state, "ai_task", None), "ai_analysis"),
         },
+        background_worker_last_heartbeat_at_utc={
+            name: worker_heartbeats.get(name)
+            for name in (
+                "host_metrics_collector",
+                "service_monitor",
+                "alert_engine",
+                "recovery_worker",
+                "statistical_analysis",
+                "ai_analysis",
+            )
+        },
     )
 
 

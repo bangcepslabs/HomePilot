@@ -60,6 +60,7 @@ export type SystemStatus = {
   host_agent_status: string; docker_collector_status: string; executor_status: string;
   ai_provider_status: string; external_notifications_status: string;
   background_worker_status: Record<string, string>;
+  background_worker_last_heartbeat_at_utc: Record<string, string | null>;
 };
 export type BackupRunSummary = { status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null };
 export type BackupAutomationStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null; age_seconds: number | null; history: BackupRunSummary[] };
