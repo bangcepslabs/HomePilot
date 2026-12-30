@@ -20,6 +20,13 @@ class CollectorState(StrEnum):
     NOT_CONFIGURED = "NOT_CONFIGURED"
 
 
+class DatabaseCapacityState(StrEnum):
+    UNKNOWN = "UNKNOWN"
+    OK = "OK"
+    WARNING = "WARNING"
+    CRITICAL = "CRITICAL"
+
+
 class SystemStatusResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -34,6 +41,8 @@ class SystemStatusResponse(BaseModel):
     consecutive_failures: int
     database_size_bytes: int
     database_wal_size_bytes: int
+    database_capacity_state: DatabaseCapacityState
+    database_capacity_limit_bytes: int
     host_agent_status: str
     docker_collector_status: str
     executor_status: str

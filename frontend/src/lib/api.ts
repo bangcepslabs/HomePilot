@@ -56,6 +56,7 @@ export type SystemStatus = {
   version: string; environment: string; started_at_utc: string; uptime_seconds: number;
   collector_state: string; collection_mode: string; last_success_at_utc: string | null;
   consecutive_failures: number; database_size_bytes: number; database_wal_size_bytes: number;
+  database_capacity_state: "UNKNOWN" | "OK" | "WARNING" | "CRITICAL"; database_capacity_limit_bytes: number;
   host_agent_status: string; docker_collector_status: string; executor_status: string;
   ai_provider_status: string; external_notifications_status: string;
   background_worker_status: Record<string, string>;

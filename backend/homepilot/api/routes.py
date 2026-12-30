@@ -24,6 +24,7 @@ from homepilot.api.schemas import (
     BackupRunSummary,
     CollectorState,
     CurrentMetricsResponse,
+    DatabaseCapacityState,
     HealthResponse,
     HistoryPoint,
     HistoryResponse,
@@ -43,6 +44,7 @@ from homepilot.core.auth import (
     token_digest,
     verify_password,
 )
+from homepilot.db.database import database_capacity_state as get_database_capacity_state
 from homepilot.db.database import sqlite_file_sizes
 from homepilot.db.models import (
     Admin,
@@ -321,6 +323,12 @@ def system_status(request: Request) -> SystemStatusResponse:
         collector_state = CollectorState.RUNNING
     started = app.state.started_at
     database_size, database_wal_size = sqlite_file_sizes(app.state.settings.database_url)
+    database_total_size = database_size + database_wal_size
+    database_capacity = get_database_capacity_state(
+        database_total_size,
+        app.state.settings.database_size_warning_bytes,
+        app.state.settings.database_size_critical_bytes,
+    )
 
     worker_heartbeats = getattr(app.state, "worker_heartbeats", {})
 
@@ -343,6 +351,8 @@ def system_status(request: Request) -> SystemStatusResponse:
         consecutive_failures=app.state.consecutive_failures,
         database_size_bytes=database_size,
         database_wal_size_bytes=database_wal_size,
+        database_capacity_state=DatabaseCapacityState(database_capacity),
+        database_capacity_limit_bytes=app.state.settings.database_size_critical_bytes,
         host_agent_status=(
             getattr(app.state, "host_agent_state", "NOT_CONFIGURED")
             if app.state.settings.host_agent_enabled

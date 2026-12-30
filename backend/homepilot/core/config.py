@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     containerized: bool = False
     port: int = Field(default=8094, ge=1, le=65535)
     database_url: str = "sqlite:////data/homepilot.db"
+    database_size_warning_bytes: int = Field(default=1_073_741_824, ge=1_048_576)
+    database_size_critical_bytes: int = Field(default=2_147_483_648, ge=1_048_576)
     collection_mode: CollectionMode = CollectionMode.LOCAL_PROCESS
     collection_interval_seconds: float = Field(default=5.0, gt=0, le=3600)
     history_interval_seconds: int = Field(default=60, ge=5, le=86400)
@@ -251,6 +253,12 @@ class Settings(BaseSettings):
             or len(self.docker_collector_token.get_secret_value()) < 32
         ):
             raise ValueError("Docker collector requires a token of at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def validate_database_size_thresholds(self) -> Self:
+        if self.database_size_critical_bytes <= self.database_size_warning_bytes:
+            raise ValueError("database critical size threshold must exceed warning threshold")
         return self
 
     @model_validator(mode="after")

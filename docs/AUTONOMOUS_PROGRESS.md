@@ -251,3 +251,9 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - TypeScript typecheck, ESLint, Vitest 14개, production build가 통과했다. 실제 브라우저에서 12초간 DEMO/MOCK 30-service office를 녹화했고, 4개 이동 캐릭터 수 유지 및 page error 0건을 확인했다. 수정 후 PNG에서 sprite가 책상에 맞는 크기로 보이며 이전 확대/잘림이 재현되지 않았다.
 - 증거(로컬 ignored artifact): `artifacts/verification/autonomous/office-motion/desktop-30-latest.png`, `office-demo-30-walking.webm`, `office-demo-30-walking.json`. 이 검사는 합성 데모이며 실제 Backend/GPU 성능 측정이 아니다.
 - 이 수정은 sprite facing scale 결함만 해결한다. 고유 외형, 역할별 애니메이션, 충돌/공간 이동, 사무실 편집과 GPU 성능 목표는 여전히 미완료이며 전체 Goal은 계속 진행한다.
+### 2026-12-30 DB/WAL 용량 상태 관측
+
+- Phase 9 진행 중 발견한 공백: 시스템 상태 화면은 DB와 WAL 크기를 표시하지만 합산 용량 임계 상태는 제공하지 않았다.
+- 환경변수 `HOMEPILOT_DATABASE_SIZE_WARNING_BYTES` / `HOMEPILOT_DATABASE_SIZE_CRITICAL_BYTES`를 추가했다. 기본 경고는 1 GiB, 위험은 2 GiB이며 잘못된 순서를 설정 검증에서 거부한다. 관리자 시스템 API가 파일 두 개를 합산해 `UNKNOWN`/`OK`/`WARNING`/`CRITICAL`을 반환하고 대시보드에 상태와 위험 한도를 표시한다.
+- 이 기능은 read-only 감시이며 자동 데이터 정리, WAL checkpoint, VACUUM은 수행하지 않는다. 임계값은 제품 기본값이며 운영 디스크 여유 공간과 맞춘다고 보장하지 않는다.
+- 회귀 검증은 새 임계값 경계 테스트, 시스템 API contract, 설정 검증, frontend typecheck/lint/Vitest/build 및 최신 CI에서 확인한다. Windows 전역 Python에는 SQLAlchemy/Ruff가 없어 저장소 `.venv`로 테스트했다.

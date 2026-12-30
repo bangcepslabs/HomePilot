@@ -48,7 +48,10 @@ def test_system_status_reports_background_loop_liveness_without_claiming_integra
         response = client.get("/api/v1/system/status")
 
     assert response.status_code == 200
-    workers = response.json()["background_worker_status"]
+    payload = response.json()
+    assert payload["database_capacity_state"] == "OK"
+    assert payload["database_capacity_limit_bytes"] == 2_147_483_648
+    workers = payload["background_worker_status"]
     assert workers["host_metrics_collector"] == "RUNNING"
     assert workers["service_monitor"] == "RUNNING"
     assert workers["alert_engine"] == "RUNNING"

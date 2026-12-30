@@ -3,6 +3,9 @@ import { AlertTriangle, Check, CircleHelp, LoaderCircle, Minus, X } from "lucide
 import type { Health } from "../lib/api";
 
 const statusMap: Record<string, { label: string; className: string; icon: typeof Check }> = {
+  OK: { label: "정상", className: "success", icon: Check },
+  CRITICAL: { label: "위험", className: "danger", icon: X },
+  WARNING: { label: "주의", className: "warning", icon: AlertTriangle },
   HEALTHY: { label: "정상", className: "success", icon: Check },
   HEALTHY_STATUS: { label: "정상", className: "success", icon: Check },
   RUNNING: { label: "실행 중", className: "success", icon: Check },

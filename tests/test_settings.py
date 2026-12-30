@@ -12,6 +12,17 @@ def test_default_server_binding_stays_localhost() -> None:
     assert settings.aggregate_5m_retention_days == 30
     assert settings.aggregate_1h_retention_days == 365
     assert settings.aggregate_1d_retention_days == 1095
+    assert settings.database_size_warning_bytes == 1_073_741_824
+    assert settings.database_size_critical_bytes == 2_147_483_648
+
+
+def test_database_critical_threshold_must_exceed_warning_threshold() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_size_warning_bytes=2_147_483_648,
+            database_size_critical_bytes=1_073_741_824,
+        )
 
 
 def test_non_loopback_binding_is_rejected() -> None:
