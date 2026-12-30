@@ -55,10 +55,14 @@ def run(
 
 
 def docker_cli(endpoint: str, ca: Path, cert: Path, key: Path, *args: str) -> list[str]:
+    parsed = urllib.parse.urlsplit(endpoint)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise IntegrationFailure("daemon_endpoint_invalid")
+    docker_endpoint = f"tcp://{parsed.netloc}"
     return [
         "docker",
         "--host",
-        endpoint,
+        docker_endpoint,
         "--tlsverify",
         "--tlscacert",
         str(ca),
