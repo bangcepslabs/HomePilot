@@ -23,9 +23,9 @@ def request(
         "User": user,
         "UserAuthNMethod": auth_method,
         "RequestMethod": method,
-        "RequestURI": uri,
+        "RequestUri": uri,
         "RequestBody": body,
-        "RequestHeader": headers or {},
+        "RequestHeaders": headers or {},
     }
 
 
@@ -87,10 +87,10 @@ def test_unix_or_unknown_identity_is_denied_and_admin_is_explicit_tls_identity()
 def test_malformed_plugin_request_is_denied():
     assert authorize_request({}) == (False, "authorization_request_missing:User")
     malformed = request()
-    malformed["RequestURI"] = []
+    malformed["RequestUri"] = []
     assert authorize_request(malformed) == (
         False,
-        "authorization_request_invalid_type:RequestURI",
+        "authorization_request_invalid_type:RequestUri",
     )
     assert authorize_request(None) == (False, "authorization_request_invalid_type:object")
 
