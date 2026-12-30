@@ -543,3 +543,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA `76561caf8aef96f3c304af2f5d4368a54abeb45e`에서 기본 CI [52825929148](https://github.com/bangcepslabs/HomePilot/actions/runs/52825929148), Linux Deployment Checks [52825929331](https://github.com/bangcepslabs/HomePilot/actions/runs/52825929331), Docker integration and security [52825929341](https://github.com/bangcepslabs/HomePilot/actions/runs/52825929341)가 모두 성공했다. Linux workflow의 `browser-integration-demo`도 성공했고 manual/automatic/circuit/office 요약 JSON 및 화면을 `artifacts/verification/autonomous/linux-76561/`에 내려받아 보존했다. Docker workflow의 Full Soak job은 skip 상태로, 이번 단계에서는 장기 Soak을 수행하지 않았다.
 - 기존 manual/automatic/circuit 시나리오는 이번 변경 후 재실행하지 않았다. 전체 제품 Goal은 계속 미완료다. 운영 관측, 상태 변화에 따른 실제 이동 animation, 임의 배치·전체 충돌 회피, 물리 GPU 성능 및 Full Soak은 별도 미완료 항목이다.
 
+
+### 2026-12-31 실제 API 연동 가상 사무실 모바일 증거 보완
+
+- 기존 격리 `phase8_integration_demo.py office` 시나리오를 재사용해 실제 FastAPI, 임시 SQLite, 서비스 수집 loop 및 `/api/v1/characters/states` polling을 검증했다. 브라우저 API 응답 가로채기나 DB 직접 삽입은 사용하지 않았다.
+- 데스크톱에서 실제 관측된 `WORKING` 상태를 확인한 다음 390×844 모바일 viewport로 전환했다. 문서 폭이 390px 이하인지 확인하고 실제 수집 loop가 `SUCCESS`로 바뀐 뒤 UI가 갱신되는 것을 확인했다. E2E 2개 중 해당 live API 시나리오 1개 통과, 1개 기존 격리 시나리오 skip; frontend typecheck, ESLint, Vitest 29개 통과.
+- 증거: `artifacts/verification/autonomous/live-office/phase8-office-state-flow.json`, 데스크톱 `phase8-live-office-working.png`, 모바일 `phase8-live-office-success-mobile.png`. 화면에는 생성된 테스트 서비스 이름과 상태만 보이며 인증정보는 없다. Worker 예상치 못한 오류 및 Executor 호출은 0건이다.
+- 이는 `LOOPBACK_TEST_FIXTURE` 기반 API→UI 연동 증거다. 운영 서비스 관측, 실제 서비스 업무 의미, 캐릭터 이동 애니메이션, 전 화면 모바일 호환 및 Full Soak을 입증하지 않는다. 전체 Goal은 미완료 상태다.

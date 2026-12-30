@@ -196,3 +196,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 범위: API 확인 WORKING/SUCCESS 상태 복귀 경로. 30개 기본 책상과 5개 회의 좌석 조합의 경로를 25ms 간격으로 검사해 다른 책상/의자 footprint 및 화분 여유 영역 충돌이 없음을 확인했다. 데스크톱/모바일 브라우저 복귀 E2E, Vitest 28개, TypeScript, ESLint, production build 통과. 경로 계산은 상태 전환에서만 수행한다.
 
 제한: 경로 계산 실패 시 레거시 fallback이 사용되며, 임의 저장 배치, IDLE 회의 동선, 전체 방 navigation 및 전체 polygon 충돌 회피를 보장하지 않는다. 해당 기능은 부분 완료 상태로 유지한다.
+
+### 2026-12-31 실제 API 기반 모바일 가상 사무실 상태 확인
+
+| 항목 | 상태 | 증거 / 제한 |
+|---|---|---|
+| 실제 FastAPI 관측 기반 모바일 UI 갱신 | 부분 증거 | 격리 FastAPI/SQLite와 loopback fixture에서 desktop WORKING 후 390×844 mobile SUCCESS polling을 확인. `artifacts/verification/autonomous/live-office/phase8-office-state-flow.json`, `phase8-live-office-working.png`, `phase8-live-office-success-mobile.png`. `documentElement.scrollWidth <= 390`. E2E live scenario 통과, typecheck/ESLint/Vitest 29 통과. 운영 데이터/서비스가 아니며 실제 이동 animation, 모든 화면의 모바일 품질, 전체 통합/장기 검증을 뜻하지 않는다. |

@@ -185,9 +185,12 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: join(evidence, "phase8-live-office-working.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.getByTestId("office-character-state")).toContainText("작업 중");
   await setFixture(true, true, "SUCCESS");
   const success = await waitFor(page, characterStates, (items) => items.some((item) => item.service_id === service.id && item.state === "SUCCESS"), "collector persisted success observation");
   await expect(page.getByTestId("office-character-state")).toContainText("작업 완료", { timeout: 20_000 });
-  await page.screenshot({ path: join(evidence, "phase8-live-office-success.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
-  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", states: [initial, running, success].map((items) => items.find((item) => item.service_id === service.id)?.state), browser_ui: ["WORKING", "SUCCESS"], external_services: false }, null, 2)}\n`, "utf8");
+  await page.screenshot({ path: join(evidence, "phase8-live-office-success-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", states: [initial, running, success].map((items) => items.find((item) => item.service_id === service.id)?.state), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }], mobile_document_width: 390, external_services: false }, null, 2)}\n`, "utf8");
 });
