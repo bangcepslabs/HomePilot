@@ -381,4 +381,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Linux에서는 private lock file의 nonblocking `flock`, Windows에서는 경로별 kernel named mutex를 쓴다. OS가 프로세스 종료 시 실행 잠금을 회수한다. Replay claim은 별도 SQLite DB에 유지되므로 이미 `RUNNING`인 request는 잠금이 풀려도 다시 실행되지 않고 불확실 결과로 남는다.
 - 이전 `executor_lock` row는 새 잠금 판단에 사용하지 않아 과거 stale row가 실행을 영구 차단하지 않도록 했다. Replay DB는 기존 allowlist된 table 검사에 따라 별도 파일이어야 한다.
 - 이전 persistent lock row를 포함한 하위 호환 테스트와 자식 프로세스 강제 종료 후 잠금 회수 테스트를 추가했다. 전체 backend pytest 217개 통과, Linux 전용 bubblewrap 테스트 1개는 Windows 환경에서 의도된 skip이다. Ruff 전체와 backend/tests/scripts/alembic compileall도 통과했다. 최종 코드 commit의 GitHub Actions는 push 후 확인해야 한다.
+- 첫 Linux CI는 이전 lock row 하위 호환 fixture가 파일을 0644로 생성해 private replay DB 조건을 위반한 것으로 실패했다. 저장소 자체의 private-file 조건을 바꾸지 않고 fixture를 0600으로 생성하도록 수정했다. 변경 Executor 관련 테스트 19개와 Ruff/compileall이 다시 통과했으며, Linux CI 재실행 결과는 아직 대기 중이다.
 - 이 수정은 TEST/격리 Executor 경로의 프로세스 잠금 회복만 다룬다. callback 자체가 hang하면 해당 프로세스 종료 전까지 실행 슬롯이 점유되며, 실제 운영 Executor와 Docker daemon 권한 경계는 여전히 미완료·비활성이다.

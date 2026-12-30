@@ -213,6 +213,7 @@ def test_sqlite_executor_lock_ignores_legacy_persistent_lock_row(tmp_path):
         connection.execute(
             "INSERT INTO executor_lock(lock_id, owner_id) VALUES (1, 'old-process')"
         )
+    path.chmod(0o600)
     store = SQLiteReplayStore(str(path))
     assert store.try_acquire()
     store.release()
