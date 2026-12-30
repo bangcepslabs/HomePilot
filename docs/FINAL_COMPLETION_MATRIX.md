@@ -119,3 +119,5 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 - Linux deployment lifecycle 첫 실행은 `chown`이 비루트 runner에서 거부되어 실패했다. 스크립트가 scratch owner UID/GID로 검증 컨테이너를 실행하도록 고쳤고, 재검증 결과 대기 중이다.
 - SHA `0b61800`의 Linux lifecycle은 `RESTORE_CHECK_FAILED`로 실패했고, 당시 컨테이너 내부 단계는 미확인이다. 다음 수정에서 scratch owner 실행 유지, mount target 단순화 및 단계별 allowlisted 진단 코드를 추가했다. 재검증이 필요하다.
 - SHA `e4089f4`에서 임시 복사 성공 후 container input DB integrity 단계가 실패했다. mount 접근 오류와 integrity 결과를 구분하는 제한 코드 추가 후 Linux 재검증이 대기 중이다.
+- SHA `1dc44a7`에서 input file 접근 검사는 통과했고 SQLite 예외가 발생했다. path/error message는 보존하지 않고 SQLite 오류 이름을 좁힌 범주로 매핑하는 진단을 추가해 재검증한다.
+- 읽기 전용 bind backup을 SQLite로 직접 열 때 WAL 지원 파일 제한이 있을 수 있어, verified byte copy를 writable scratch DB로 복제한 뒤 integrity check/migration하도록 수정했다. 근거는 host backup integrity check 및 byte 비교이며 runner 확인 대기다.

@@ -161,3 +161,9 @@ Commit `0b61800` passed the Linux deployment static checks but lifecycle restore
 ### 입력 DB 단계 진단 강화
 
 SHA `e4089f4`의 isolated lifecycle은 컨테이너에서 입력 백업 integrity 단계에서 실패했다. 상태 projection만으로는 mount 접근과 SQLite 결과를 구분할 수 없어, read/regular-file 검사와 고정 오류 범주를 추가했다. 다음 Linux 실행에서 해당 상태를 확인한다.
+### SQLite 입력 오류 분류
+
+SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했지만 SQLite 입력 무결성 구간에서 `INPUT_SQLITE_ERROR`로 종료됐다. 예외 원문 대신 SQLite의 제한된 오류 이름(CANTOPEN, NOTADB, CORRUPT, READONLY, IOERR, BUSY 등)만 runner artifact에 남기도록 구분을 추가했다. 아직 실제 오류 이름 및 수정 결과는 다음 Linux 실행에서 확인한다.
+### 복원 사본 WAL 호환 보정
+
+입력 백업은 host `backup.sh` integrity check 및 byte-for-byte copy 비교를 거친다. container에서는 read-only input 파일을 곧바로 SQLite로 열지 않고, 쓰기 가능한 격리 scratch DB에 복사한 뒤 integrity check와 Alembic migration을 수행하도록 보정했다. SQLite WAL sidecar가 필요한 read-only mount 상황을 피하기 위한 변경이며, 실제 Linux runner 검증은 아직이다.

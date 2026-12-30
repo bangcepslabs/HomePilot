@@ -128,16 +128,17 @@ if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
   --env HOMEPILOT_DATABASE_URL=sqlite:////restore-work/restored.db \
   "$image" sh -c '
     set -eu
-    printf INPUT_INTEGRITY > /restore-work/verification-stage
+    printf COPY_BACKUP > /restore-work/verification-stage
     if [ ! -f /restore-input.db ] || [ ! -r /restore-input.db ]; then printf INPUT_NOT_READABLE > /restore-work/verification-stage; exit 1; fi
+    cp /restore-input.db /restore-work/restored.db
+    printf INPUT_INTEGRITY > /restore-work/verification-stage
     python -c '\''import pathlib, sqlite3; marker=pathlib.Path("/restore-work/verification-stage");
 try:
- db=sqlite3.connect("file:/restore-input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close()
-except sqlite3.Error:
- marker.write_text("INPUT_SQLITE_ERROR"); raise
+ db=sqlite3.connect("/restore-work/restored.db", timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close()
+except sqlite3.Error as exc:
+ names={"SQLITE_CANTOPEN":"INPUT_SQLITE_CANTOPEN", "SQLITE_NOTADB":"INPUT_SQLITE_NOTADB", "SQLITE_CORRUPT":"INPUT_SQLITE_CORRUPT", "SQLITE_READONLY":"INPUT_SQLITE_READONLY", "SQLITE_IOERR":"INPUT_SQLITE_IOERR", "SQLITE_BUSY":"INPUT_SQLITE_BUSY"}
+ marker.write_text(names.get(getattr(exc, "sqlite_errorname", ""), "INPUT_SQLITE_OTHER")); raise
 if result != "ok": marker.write_text("INPUT_INTEGRITY_MISMATCH"); raise SystemExit(2)'\''
-    printf COPY_BACKUP > /restore-work/verification-stage
-    cp /restore-input.db /restore-work/restored.db
     printf ALEMBIC_MIGRATION > /restore-work/verification-stage
     python -c '\''from alembic.config import Config; from alembic import command; config=Config("/app/alembic.ini"); config.set_main_option("sqlalchemy.url", "sqlite:////restore-work/restored.db"); command.upgrade(config, "head")'\''
     printf POST_MIGRATION_INTEGRITY > /restore-work/verification-stage
@@ -147,6 +148,13 @@ if result != "ok": marker.write_text("INPUT_INTEGRITY_MISMATCH"); raise SystemEx
     INPUT_INTEGRITY) error_code="INPUT_INTEGRITY_FAILED" ;;
     INPUT_NOT_READABLE) error_code="INPUT_NOT_READABLE" ;;
     INPUT_SQLITE_ERROR) error_code="INPUT_SQLITE_ERROR" ;;
+    INPUT_SQLITE_CANTOPEN) error_code="INPUT_SQLITE_CANTOPEN" ;;
+    INPUT_SQLITE_NOTADB) error_code="INPUT_SQLITE_NOTADB" ;;
+    INPUT_SQLITE_CORRUPT) error_code="INPUT_SQLITE_CORRUPT" ;;
+    INPUT_SQLITE_READONLY) error_code="INPUT_SQLITE_READONLY" ;;
+    INPUT_SQLITE_IOERR) error_code="INPUT_SQLITE_IOERR" ;;
+    INPUT_SQLITE_BUSY) error_code="INPUT_SQLITE_BUSY" ;;
+    INPUT_SQLITE_OTHER) error_code="INPUT_SQLITE_OTHER" ;;
     INPUT_INTEGRITY_MISMATCH) error_code="INPUT_INTEGRITY_MISMATCH" ;;
     COPY_BACKUP) error_code="BACKUP_COPY_IN_CONTAINER_FAILED" ;;
     ALEMBIC_MIGRATION) error_code="MIGRATION_FAILED" ;;
