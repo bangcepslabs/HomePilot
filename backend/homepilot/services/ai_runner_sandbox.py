@@ -68,5 +68,19 @@ class LinuxBubblewrapSandbox:
         args.extend(("--setenv", "HOME", "/home/codex"))
         args.extend(("--setenv", "CODEX_HOME", "/home/codex"))
         args.extend(("--setenv", "LANG", "C.UTF-8"))
-        args.extend(("--chdir", "/work", "--", *command))
+        sandbox_command: list[str] = []
+        for argument in command:
+            try:
+                candidate = Path(argument)
+                if not candidate.is_absolute():
+                    sandbox_command.append(argument)
+                    continue
+                relative = candidate.resolve(strict=False).relative_to(working)
+            except (OSError, RuntimeError, ValueError):
+                sandbox_command.append(argument)
+                continue
+            sandbox_command.append(
+                "/work" if not relative.parts else f"/work/{relative.as_posix()}"
+            )
+        args.extend(("--chdir", "/work", "--", *sandbox_command))
         return args

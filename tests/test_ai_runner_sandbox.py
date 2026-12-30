@@ -52,7 +52,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
     result_path = workdir / "result.json"
     probe = workdir / "probe.py"
     probe.write_text(
-        "import json, socket\n"
+        "import json, socket, sys\n"
         f"marker = {str(marker)!r}\n"
         "try:\n"
         "    open(marker, encoding='utf-8').read()\n"
@@ -65,7 +65,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         "sock.close()\n"
         "json.dump({'host_file_blocked': host_file_blocked, "
         "'network_blocked': network_blocked},\n"
-        "  open('/work/result.json', 'w'))\n",
+        "  open(sys.argv[1], 'w'))\n",
         encoding="utf-8",
     )
     # Actions/setup-python places its interpreter under /opt/hostedtoolcache,
@@ -81,7 +81,10 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         None,
     )
     assert python is not None, "system Python is required for the Linux sandbox probe"
-    command = sandbox.wrap([str(python.resolve()), "/work/probe.py"], str(workdir))
+    command = sandbox.wrap(
+        [str(python.resolve()), "/work/probe.py", str(result_path)], str(workdir)
+    )
+    assert command[-1] == "/work/result.json"
     completed = subprocess.run(command, capture_output=True, timeout=15, check=False)
     assert completed.returncode == 0, completed.stderr.decode("utf-8", errors="replace")[:1000]
     result = json.loads(result_path.read_text(encoding="utf-8"))

@@ -69,7 +69,7 @@
 | 알림/incident | `backend/homepilot/services/alerting.py`, `docs/ALERTING_ARCHITECTURE.md` | 내부 outbox 및 mock 경로 검증. 실제 외부 채널은 기본 비활성. |
 | 인증·감사 | `backend/homepilot/core/auth.py`, API routes 및 DB models | 관리자 인증/세션/감사 흐름이 있다. HTTPS proxy·운영 계정 정책은 Ubuntu에서 검증해야 한다. |
 | recovery worker/executor | `backend/homepilot/services/recovery_worker.py`, `backend/homepilot/services/executor_boundary.py` | TEST loopback 통합에서 검증. 운영 Executor·daemon 권한 경계는 활성화하지 않는다. |
-| AI analysis/provider | `backend/homepilot/services/analysis.py`, `backend/homepilot/services/ai_analysis.py` | provider 구조가 있다. Codex CLI 실행 및 OS sandbox의 실효성은 미검증이라 운영 호출하지 않는다. |
+| AI analysis/provider | `backend/homepilot/services/analysis.py`, `backend/homepilot/services/ai_analysis.py`, `backend/homepilot/services/ai_runner_sandbox.py` | Linux runner에서 bubblewrap host file/network 차단 검증을 했다. 실제 외부 provider 연결·credentials 전달과 production container 실행은 미검증이라 운영 호출하지 않는다. |
 | 배포/보호 | `deploy/compose.yaml`, `deploy/scripts/`, `docs/BACKUP_RESTORE.md` | 설치·backup·restore·rollback·진단 코드와 격리 lifecycle이 있다. 실제 NAS 설치·storage target 검증은 미완료. |
 | 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
 
