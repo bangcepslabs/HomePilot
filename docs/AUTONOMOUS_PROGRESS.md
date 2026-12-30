@@ -507,3 +507,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 추가 단위 검증에서 기본 30개 책상 각각과 회의 좌석 5곳의 복귀 경로를 50ms 간격으로 표본화했다(총 2,100 frame). 현재 모델에 선언된 고정 화분 장애물과 겹치는 표본은 없었다. 이는 임의 가구·벽 geometry의 충돌 회피 증거는 아니다.
 - 이 보완 후 전체 Vitest 27개와 ESLint가 통과했다. 앞서 같은 코드 변경에서 typecheck, production build 및 데스크톱·모바일 복귀 E2E 2개도 통과했으며, 이번 단위 테스트 추가는 화면 코드나 API 계약을 변경하지 않았다.
+
+### 2026-12-31 예약 운영 timer의 UTC 고정 및 Linux 정적 검증 추가
+
+- 백업, 운영 보고서, 주간 격리 복원검증 systemd timer의 `OnCalendar`에 UTC를 명시했다. 호스트의 `/etc/localtime` 설정에 따라 예약 시간이 달라지는 모호성을 없앤다.
+- Linux Deployment Checks에 `systemd-analyze calendar`를 사용하는 계약 검사를 추가했다. 세 timer 각각에 대응 service, `Persistent=true`, randomized delay, UTC calendar, 저장소 내 실행 스크립트가 존재하는지 검증한다. 정적 계약 검증일 뿐 Ubuntu timer 설치·활성화·재부팅 후 실행을 뜻하지 않는다.
+- Windows 개발 환경에는 `systemd-analyze`와 ShellCheck가 없어 로컬 통과로 표시하지 않는다. Linux workflow 결과를 확인한 뒤 완료 매트릭스 상태를 갱신한다.

@@ -2,7 +2,7 @@
 Description=Weekly HomePilot isolated backup restore verification
 
 [Timer]
-OnCalendar=Sun *-*-* 05:30:00
+OnCalendar=Sun *-*-* 05:30:00 UTC
 RandomizedDelaySec=30m
 Persistent=true
 Unit=homepilot-restore-verify.service

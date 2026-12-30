@@ -2,7 +2,7 @@
 Description=Daily HomePilot operations report schedule
 
 [Timer]
-OnCalendar=*-*-* 05:00:00
+OnCalendar=*-*-* 05:00:00 UTC
 RandomizedDelaySec=10m
 Persistent=true
 Unit=homepilot-report.service

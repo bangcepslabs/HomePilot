@@ -92,7 +92,9 @@ jobs:
       - name: Bash syntax
         run: find deploy/scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: ShellCheck
-        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh tests/backup_retention.sh tests/scheduled_backup_lock.sh tests/scheduled_report.sh tests/update_candidate.sh tests/database_maintenance.sh
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh tests/backup_retention.sh tests/scheduled_backup_lock.sh tests/scheduled_report.sh tests/update_candidate.sh tests/database_maintenance.sh tests/systemd_timer_contract.sh
+      - name: Verify systemd timer contracts on Linux
+        run: bash tests/systemd_timer_contract.sh
       - name: Backup retention safety
         run: |
           bash tests/backup_retention.sh
