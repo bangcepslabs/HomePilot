@@ -421,3 +421,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 걷기 atlas는 선택 자산으로 처리한다. 다운로드 실패 부정 테스트에서 기존 canvas와 IDLE 이동이 유지된다.
 - Frontend typecheck, ESLint, Vitest 20개, production build, 변경 영향 범위 Playwright 4개가 통과했다. 신규 atlas는 2.46 MB이며 office page chunk에서만 참조한다. 전체 브라우저 회귀는 아직 실행하지 않았다.
 - 이 변경은 장식 이동을 더 분명히 하지만 완전한 frame animation은 아니다. 30종 전체 walk/work cycle, furniture collision, 서비스 실제 작업에 따른 공간 이동, GPU/30개 성능은 계속 미완료다.
+
+### 2026-12-31 Linux Docker CI의 stale fixture race
+
+- SHA `697be028e91737a6c7eff07c2cdc53c47b911c1b` 기본 CI `52781772608`은 전체 성공했다. Docker 통합·보안 run `52781772520`은 security-audit와 image-security가 성공했으나 pytest의 `test_stale_event_is_emitted_once_and_recovery_is_recorded`에서 `DATA_STALE` 2건으로 실패했다. Full Soak은 skip됐다.
+- 원인은 이 단위 테스트가 `TestClient` lifespan을 시작해 실제 background service monitor의 stale 검사를 켠 상태로 같은 함수를 수동 호출한 것이다. 두 호출이 겹칠 수 있는 fixture에서 이벤트 단일 발생을 검사하고 있어 테스트 자체가 비결정적이었다. 서비스 monitor task가 필요 없는 사례라 DB schema를 직접 준비하고 detector를 순차 호출하도록 테스트를 고쳤다.
+- 이 수정은 제품 이벤트 처리 코드를 변경하지 않는다. Windows 기본 Python에는 `argon2`/Ruff 등 backend 개발 의존성이 없어 해당 테스트를 로컬 실행하지 못했고, Python compileall만 확인했다. Linux workflow에서 수정 SHA 검증이 끝나기 전까지 이 회귀는 미완료 상태다.

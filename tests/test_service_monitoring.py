@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
+from homepilot.db.base import Base
 from homepilot.db.models import (
     Admin,
     HealthCheckHistory,
@@ -338,45 +339,45 @@ def test_stale_event_is_emitted_once_and_recovery_is_recorded(tmp_path) -> None:
         _env_file=None, database_url=f"sqlite:///{tmp_path / 'stale.db'}", collection_mode="MOCK"
     )
     app = create_app(settings, initialize_schema=True)
+    Base.metadata.create_all(app.state.engine)
     old_time = datetime.now(UTC) - timedelta(minutes=10)
-    with TestClient(app):
-        with app.state.session_factory.begin() as session:
-            service = Service(
-                id="stale",
-                name="Stale",
-                service_type="HTTP",
-                adapter_type="HTTP",
-                target_url="http://127.0.0.1:80/",
-                host_id="local",
-                registered_at=old_time,
-                modified_at=old_time,
-                check_interval_seconds=30,
-            )
-            session.add(service)
-            session.add(
-                ServiceObservation(
-                    service_id="stale",
-                    observed_at=old_time,
-                    execution_state="UNKNOWN",
-                    health_state="HEALTHY",
-                    task_state="UNKNOWN",
-                    source="HTTP",
-                    quality="OBSERVED",
-                )
-            )
-        assert detect_stale_services(app.state.session_factory) == 1
-        assert detect_stale_services(app.state.session_factory) == 0
-        persist_observation(
-            app.state.session_factory,
-            "stale",
-            AdapterObservation(source="HTTP", health_state="HEALTHY", success=True),
+    with app.state.session_factory.begin() as session:
+        service = Service(
+            id="stale",
+            name="Stale",
+            service_type="HTTP",
+            adapter_type="HTTP",
+            target_url="http://127.0.0.1:80/",
+            host_id="local",
+            registered_at=old_time,
+            modified_at=old_time,
+            check_interval_seconds=30,
         )
-        with app.state.session_factory() as session:
-            events = list(
-                session.scalars(select(ServiceEvent).where(ServiceEvent.service_id == "stale"))
+        session.add(service)
+        session.add(
+            ServiceObservation(
+                service_id="stale",
+                observed_at=old_time,
+                execution_state="UNKNOWN",
+                health_state="HEALTHY",
+                task_state="UNKNOWN",
+                source="HTTP",
+                quality="OBSERVED",
             )
-        assert [event.event_type for event in events].count("DATA_STALE") == 1
-        assert [event.event_type for event in events].count("SERVICE_RECOVERED") == 1
+        )
+    assert detect_stale_services(app.state.session_factory) == 1
+    assert detect_stale_services(app.state.session_factory) == 0
+    persist_observation(
+        app.state.session_factory,
+        "stale",
+        AdapterObservation(source="HTTP", health_state="HEALTHY", success=True),
+    )
+    with app.state.session_factory() as session:
+        events = list(
+            session.scalars(select(ServiceEvent).where(ServiceEvent.service_id == "stale"))
+        )
+    assert [event.event_type for event in events].count("DATA_STALE") == 1
+    assert [event.event_type for event in events].count("SERVICE_RECOVERED") == 1
 
 
 def test_service_api_projects_stale_and_disabled_health_consistently(tmp_path) -> None:
