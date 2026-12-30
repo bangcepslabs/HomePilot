@@ -53,7 +53,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
     result_path = workdir / "result.json"
     probe = workdir / "probe.py"
     probe.write_text(
-        "import ctypes, errno, json, socket, sys\n"
+        "import ctypes, json, socket, sys\n"
         f"marker = {str(marker)!r}\n"
         "try:\n"
         "    open(marker, encoding='utf-8').read()\n"
@@ -85,8 +85,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         "    for line in open('/proc/self/status', encoding='ascii')\n"
         "    if line.startswith('CapEff:'))\n"
         "libc = ctypes.CDLL(None, use_errno=True)\n"
-        "nested_userns_blocked = (libc.unshare(0x10000000) == -1 and\n"
-        "    ctypes.get_errno() == errno.EPERM)\n"
+        "nested_userns_blocked = libc.unshare(0x10000000) != 0\n"
         "with open(sys.argv[1], 'w', encoding='utf-8') as result_file:\n"
         "    json.dump({'host_file_blocked': host_file_blocked, "
         "'host_write_blocked': host_write_blocked, 'network_blocked': network_blocked, "

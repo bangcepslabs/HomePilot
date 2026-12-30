@@ -58,6 +58,7 @@ class LinuxBubblewrapSandbox:
             "--unshare-all",
             "--unshare-user",
             "--disable-userns",
+            "--assert-userns-disabled",
             "--cap-drop",
             "ALL",
             "--clearenv",
