@@ -64,9 +64,13 @@ Docker Gateway는 별도 프로세스에서 Docker Socket을 보유하고 고정
 
 Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.
 
+### AI CLI OS 자원 제한
+
+선택형 AI CLI는 Linux bubblewrap network/PID/user namespace 안에서만 실행할 수 있습니다. bubblewrap 안의 `prlimit`이 실행 파일과 자식 프로세스에 address space 2 GiB, CPU 180 seconds, file size 32 MiB, open files 64, core dump 0을 적용합니다. `bwrap` 또는 `prlimit`을 사용할 수 없으면 provider를 unavailable로 닫습니다. 이 제한은 외부 provider에 대한 접근을 허용하지 않으며 실제 AI CLI 호출이나 credential 전달 증거가 아닙니다. 운영 Compose에서는 AI provider가 비활성입니다.
+
 ## Phase 8-C 보안 상태
 
-알림 자격 증명은 선택형 Compose overlay를 통해 read-only secret directory에서 파일로 읽을 수 있습니다. 기본 Compose는 외부 알림을 계속 비활성화합니다. Docker Collector socket을 가진 프로세스의 daemon-wide 권한, 운영 Executor transport 미구현, Codex CLI의 OS 격리 미구현은 운영 활성화 차단 사항입니다. 세부사항은 [Phase 8-C 보고서](PHASE_8_C_REPORT.md)를 참조합니다.
+알림 자격 증명은 선택형 Compose overlay를 통해 read-only secret directory에서 파일로 읽을 수 있습니다. 기본 Compose는 외부 알림을 계속 비활성화합니다. Docker Collector socket을 가진 프로세스의 daemon-wide 권한과 운영 Executor transport 미구현은 운영 활성화 차단 사항입니다. Codex CLI는 격리 Linux runner에서 bubblewrap 경계와 실행 자원 상한을 검사하되, production container 동작과 운영 provider 사용은 미검증·비활성입니다. 세부사항은 [Phase 8-C 보고서](PHASE_8_C_REPORT.md)를 참조합니다.
 
 ## PWA 캐시 경계
 

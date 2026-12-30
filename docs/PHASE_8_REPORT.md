@@ -183,3 +183,7 @@ SHA `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI [52747183104](https:
 `executor_transport.py`의 loopback HTTP server는 동시에 처리하는 미완료 client 연결을 8개로 제한하고 request socket read timeout을 5초로 둔다. 이 제한은 HTTP 인증/JSON 파싱 단계의 연결 자원만 제한하며, guard 내부 action concurrency 1개 및 durable replay 확인을 대체하지 않는다. 실제 socket 테스트는 8개 partial header 연결 뒤의 overflow 연결 종료와 짧게 설정한 read timeout에 따른 partial header 종료를 검증했다. 62개 recovery/Executor 관련 기존 테스트와 17개 transport suite 테스트가 통과했다. 운영 Executor 활성화, Docker service 제어 및 callback 실행 timeout 보장은 포함하지 않는다.
 
 HMAC signature는 `ExecutorRequestGuard`에서 lowercase 64자 hex로 검증한 뒤 constant-time compare를 수행한다. 잘못된 비 ASCII 64자 서명은 일반 policy rejection으로 응답하고 handler 예외로 전파되지 않는 wire test가 통과했다.
+
+## AI Runner 자식 프로세스 자원 상한
+
+Linux bubblewrap 안에서 `prlimit`이 CLI와 모든 자식 프로세스에 address space 2 GiB, CPU 180초, file size 32 MiB, open files 64, core dump 0을 설정한다. 이 제한은 기존 120초 wall-clock timeout과 출력 byte cap에 추가된다. 필요한 OS 도구를 찾지 못하면 AI provider 실행은 fail-closed다. 격리 Linux runner의 probe가 자식 프로세스 내부 `getrlimit` 값을 확인한다. 실제 AI CLI/provider 및 credentials는 실행하지 않으며 운영 설정도 활성화하지 않는다.

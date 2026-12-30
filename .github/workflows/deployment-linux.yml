@@ -83,7 +83,7 @@ jobs:
       - name: Compile Host Agent
         run: python -m py_compile deploy/host-agent/homepilot-host-agent.py
       - name: Install ShellCheck
-        run: sudo apt-get update && sudo apt-get install -y bubblewrap shellcheck
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap shellcheck util-linux
       - name: Verify AI runner OS isolation without contacting a provider
         run: python -m pytest -q tests/test_ai_runner_sandbox.py
         env:

@@ -22,7 +22,9 @@ def test_sandbox_rejects_non_allowlisted_executable(tmp_path):
     executable.chmod(0o700)
     bubblewrap = tmp_path / "fake-bwrap"
     bubblewrap.write_text("placeholder", encoding="utf-8")
-    sandbox = LinuxBubblewrapSandbox(str(bubblewrap))
+    prlimit = tmp_path / "fake-prlimit"
+    prlimit.write_text("placeholder", encoding="utf-8")
+    sandbox = LinuxBubblewrapSandbox(str(bubblewrap), str(prlimit))
     with pytest.raises(SandboxUnavailableError, match="runtime allowlist"):
         sandbox.wrap([str(executable)], str(tmp_path))
 
@@ -87,12 +89,18 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path, monkeypatch):
         "    if line.startswith('CapEff:'))\n"
         "libc = ctypes.CDLL(None, use_errno=True)\n"
         "nested_userns_blocked = libc.unshare(0x10000000) != 0\n"
+        "import resource\n"
+        "limits = {name: resource.getrlimit(which)[0] for name, which in {"
+        "'address_space': resource.RLIMIT_AS, 'cpu_seconds': resource.RLIMIT_CPU, "
+        "'file_size': resource.RLIMIT_FSIZE, 'open_files': resource.RLIMIT_NOFILE, "
+        "'core_size': resource.RLIMIT_CORE}.items()}\n"
         "host_env_blocked = 'HOMEPILOT_SANDBOX_SECRET_PROBE' not in os.environ\n"
         "with open(sys.argv[1], 'w', encoding='utf-8') as result_file:\n"
         "    json.dump({'host_file_blocked': host_file_blocked, "
         "'host_write_blocked': host_write_blocked, 'network_blocked': network_blocked, "
         "'runtime_readonly': runtime_readonly, 'private_tmpfs': private_tmpfs, "
         "'no_capabilities': int(caps, 16) == 0, 'nested_userns_blocked': nested_userns_blocked, "
+        "'limits': limits, "
         "'host_env_blocked': host_env_blocked},\n"
         "      result_file)\n",
         encoding="utf-8",
@@ -133,6 +141,13 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path, monkeypatch):
             "no_capabilities": True,
             "nested_userns_blocked": True,
             "host_env_blocked": True,
+            "limits": {
+                "address_space": 2_147_483_648,
+                "cpu_seconds": 180,
+                "file_size": 33_554_432,
+                "open_files": 64,
+                "core_size": 0,
+            },
         }
         assert marker.read_text(encoding="utf-8") == "homepilot-host-file-marker"
         assert not Path(f"/tmp/homepilot-{port}-probe").exists()

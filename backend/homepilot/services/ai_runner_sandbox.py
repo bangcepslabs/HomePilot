@@ -17,13 +17,21 @@ class SandboxUnavailableError(RuntimeError):
 
 
 class LinuxBubblewrapSandbox:
-    """Build a fail-closed bubblewrap command with a small read-only runtime."""
+    """Build a fail-closed bubblewrap command with an OS resource budget."""
 
-    def __init__(self, executable: str) -> None:
+    # The AI process and its descendants inherit these kernel-enforced limits.
+    # The wall-clock deadline in the caller remains a separate outer bound.
+    LIMITS = ("--as=2147483648", "--cpu=180", "--fsize=33554432", "--nofile=64", "--core=0")
+
+    def __init__(self, executable: str, prlimit_executable: str | None = None) -> None:
         path = Path(executable)
         if not path.is_absolute() or not path.is_file():
             raise SandboxUnavailableError("OS sandbox executable is unavailable")
         self.executable = str(path)
+        prlimit = Path(prlimit_executable) if prlimit_executable else None
+        if prlimit is None or not prlimit.is_absolute() or not prlimit.is_file():
+            raise SandboxUnavailableError("OS resource limit executable is unavailable")
+        self.prlimit_executable = str(prlimit)
 
     @classmethod
     def discover(cls) -> LinuxBubblewrapSandbox:
@@ -32,8 +40,14 @@ class LinuxBubblewrapSandbox:
         executable = shutil.which("bwrap")
         if executable is None:
             raise SandboxUnavailableError("bubblewrap is not installed")
+        prlimit = shutil.which("prlimit")
+        if prlimit is None:
+            raise SandboxUnavailableError("prlimit is not installed")
         try:
-            return cls(str(Path(executable).resolve(strict=True)))
+            return cls(
+                str(Path(executable).resolve(strict=True)),
+                str(Path(prlimit).resolve(strict=True)),
+            )
         except (OSError, RuntimeError) as exc:
             raise SandboxUnavailableError("bubblewrap is unavailable") from exc
 
@@ -87,5 +101,15 @@ class LinuxBubblewrapSandbox:
             sandbox_command.append(
                 "/work" if not relative.parts else f"/work/{relative.as_posix()}"
             )
-        args.extend(("--chdir", "/work", "--", *sandbox_command))
+        args.extend(
+            (
+                "--chdir",
+                "/work",
+                "--",
+                self.prlimit_executable,
+                *self.LIMITS,
+                "--",
+                *sandbox_command,
+            )
+        )
         return args

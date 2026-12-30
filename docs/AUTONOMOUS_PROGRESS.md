@@ -558,3 +558,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 단위 회귀에서 실패 경로가 경유·도착으로 바뀌지 않는 것을 확인했다. Frontend Vitest 31개, typecheck, ESLint, production build 통과. 기존 desk/meeting 이동 Playwright는 desktop/mobile 4개 통과했다.
 - 이는 안전 경로 부재에서의 동작만 고친 것이다. 전체 배경 artwork의 벽/가구 geometry와 임의 저장 배치, 여러 캐릭터 동시 경로 충돌은 여전히 모델링 및 검증이 필요하다.
 - 안전 경로 변경의 최신 원격 검증은 SHA `8a3b136b60161d9708f2f67216ff4850bbd67562` 기준이다. 기본 CI [52829317244](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317244) 전체 성공. Docker integration and security [52829317386](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317386) 전체 성공: Gitleaks/runtime·dev pip-audit, runtime·Collector Trivy, CycloneDX, Docker daemon integration negative/recovery tests가 성공했다. `full-soak-once`는 skip됐고 장시간 Full Soak은 수행하지 않았다.
+### 2026-12-31 AI Runner 자식 프로세스 자원 상한 연결
+
+- 기존 bubblewrap OS 격리 안쪽에 `prlimit` 실행을 추가했다. AI CLI와 하위 프로세스는 address space 2 GiB, CPU 180초, 파일 크기 32 MiB, open file 64개, core dump 0을 상속한다. 기존 wall-clock timeout 및 출력 제한은 그대로 유지한다. `bwrap` 또는 `prlimit`이 없으면 provider를 unavailable로 닫는다.
+- Linux 전용 probe는 실행된 자식 프로세스의 실제 `getrlimit` 값을 비교하도록 확장했고 Deployment Checks가 bubblewrap·ShellCheck·util-linux를 설치하도록 했다. Windows 로컬에서는 sandbox/provider 25개, Ruff, compileall 통과; bubblewrap probe 1개는 의도된 Linux-only skip이다. Linux run 결과가 나오기 전까지 자원 제한 실증은 pending이다.
+- 외부 AI 호출, token 전달, 운영 Compose 활성화는 없다. 변경 SHA에 대한 기본 CI, Docker/security 및 Linux workflow는 push 후 확인한다.
