@@ -13,16 +13,31 @@ export function characterFacingScale(baseScale: number, facing: -1 | 1): number 
   return Math.abs(baseScale) * facing;
 }
 
-/** Small decorative differences apply only to an API-confirmed WORKING character. */
+/** Role-specific secondary motion applies only to an API-confirmed WORKING character. */
 export function workingRoleFrame(elapsedMs: number, index: number, role: OfficeRole): WorkingRoleFrame {
-  const phase = elapsedMs / 420 + index * 0.73;
-  const wave = Math.sin(phase);
+  const offset = index * 0.73;
   switch (role) {
-    case "operator": return { x: wave * 1.3, y: Math.abs(Math.sin(phase * 1.7)) * -1.3, rotation: wave * 0.015, scaleY: 1 };
-    case "engineer": return { x: Math.sin(phase * 1.35) * 0.65, y: Math.abs(wave) * -0.8, rotation: wave * 0.045, scaleY: 1 };
-    case "analyst": return { x: Math.sin(phase * 0.72) * 0.5, y: wave * -1.8, rotation: Math.sin(phase * 0.5) * 0.012, scaleY: 1 };
-    case "archivist": return { x: Math.sin(phase * 0.6) * 0.35, y: 0, rotation: Math.sin(phase * 0.55) * 0.03, scaleY: 1 };
-    case "coordinator": return { x: Math.sin(phase * 0.95) * 1.1, y: Math.cos(phase * 0.95) * -0.5, rotation: Math.cos(phase * 0.95) * 0.02, scaleY: 1 };
+    case "operator": {
+      const tap = Math.sin(elapsedMs / 155 + offset);
+      const typing = Math.sin(elapsedMs / 92 + offset * 1.7);
+      return { x: typing * 1.8, y: -Math.abs(tap) * 2.2, rotation: typing * 0.028, scaleY: 1 - Math.abs(typing) * 0.012 };
+    }
+    case "engineer": {
+      const inspect = Math.sin(elapsedMs / 610 + offset);
+      return { x: inspect * 1.4, y: -Math.max(0, inspect) * 1.1, rotation: inspect * 0.065, scaleY: 1 + inspect * 0.012 };
+    }
+    case "analyst": {
+      const scan = Math.sin(elapsedMs / 940 + offset);
+      return { x: scan * 1.1, y: Math.cos(elapsedMs / 670 + offset) * -1.5, rotation: scan * 0.052, scaleY: 1 };
+    }
+    case "archivist": {
+      const write = Math.sin(elapsedMs / 245 + offset);
+      return { x: write * 0.9, y: -Math.max(0, write) * 1.8, rotation: write * 0.038, scaleY: 1 - Math.max(0, write) * 0.008 };
+    }
+    case "coordinator": {
+      const gesture = Math.sin(elapsedMs / 520 + offset);
+      return { x: gesture * 2.4, y: Math.cos(elapsedMs / 740 + offset) * -0.9, rotation: gesture * 0.075, scaleY: 1 + Math.max(0, gesture) * 0.014 };
+    }
   }
 }
 

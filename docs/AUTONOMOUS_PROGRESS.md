@@ -445,3 +445,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - focused worker test 23개와 전체 backend pytest 221개가 통과했고 bubblewrap 전용 1개는 Windows에서 skip됐다. Ruff targeted check와 Python `compileall`도 통과했다. 해당 수정은 테스트 동기화와 증거 기록만 바꾸며 worker/executor 제품 코드는 그대로다.
 - e627의 Docker 통합·보안 `52788381224`는 전체 성공했다. 기본 CI의 전체 재실행 결과는 이 race 보완 커밋에서 확인할 예정이다.
 - 수정 커밋 `b0679c0a909f977e96349ddefc429c7fcfc91cb4`에서 기본 CI `52789757324`와 Docker 통합·보안 `52789757316`이 모두 전체 성공했다. 기본 CI의 pytest, Ruff, Compose 검사와 Docker workflow의 pytest, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX 및 격리 daemon 통합 검증이 성공했다.
+
+### 2026-12-31 업무 역할 애니메이션 보완
+
+- 가상 사무실 `WORKING` 캐릭터의 실제 sprite에 역할별 보조 모션을 연결했다. operator의 빠른 타이핑 리듬, engineer의 점검 기울임, analyst의 느린 시선 이동, archivist의 필기 리듬, coordinator의 제스처 리듬을 분리했다. 움직임 범위는 책상 슬롯 주변의 작은 픽셀 범위로 제한했다.
+- 입력 상태는 기존 API 관측 `WORKING`만 사용한다. 서비스가 단지 RUNNING이거나 상태가 UNKNOWN/STALE이면 업무 애니메이션으로 바뀌지 않는다. OS/사용자 reduced-motion 설정과 화면 비활성 시 기존 정지 처리를 그대로 따른다.
+- 검증: frontend typecheck, ESLint, Vitest 20개, production build 및 desktop/mobile의 상태 표현 Playwright 2개 통과.
+- 제한: 단일 업무 sprite의 위치/기울기 보조 모션이며 캐릭터별 팔·손 프레임 애니메이션이나 GPU 성능 검증은 아니다. 가구 충돌, 공간 간 이동 및 실제 GPU/실기기 성능은 미완료로 유지한다.
+- 앞선 SHA `9b8f46d7f721eec7281fa80f08bb002ff3dcfc30`의 기본 CI `52790904088` 및 Docker 통합·보안 `52790903856`은 모두 전체 성공으로 완료됐다. 이번 업무 역할 모션 변경은 그 뒤의 로컬 변경이므로 해당 Actions 결과가 이번 변경을 검증한 것으로 보지 않는다.

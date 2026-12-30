@@ -53,7 +53,9 @@ describe("virtual office status mapping", () => {
     const roles = ["operator", "engineer", "analyst", "archivist", "coordinator"] as const;
     const frames = roles.map((role) => workingRoleFrame(900, 2, role));
     expect(new Set(frames.map((frame) => `${frame.x}:${frame.y}:${frame.rotation}`)).size).toBe(roles.length);
-    expect(frames.every((frame) => Math.abs(frame.x) <= 1.3 && Math.abs(frame.y) <= 1.8)).toBe(true);
+    expect(frames.every((frame) => Math.abs(frame.x) <= 2.4 && Math.abs(frame.y) <= 2.2 && Math.abs(frame.rotation) <= 0.075)).toBe(true);
+    expect(frames.some((frame) => frame.scaleY !== 1)).toBe(true);
+    expect(frames[0]?.x).not.toBeCloseTo(frames[4]?.x ?? 0, 3);
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
   });
   it("clears stale task animation and keeps health separate", () => {
