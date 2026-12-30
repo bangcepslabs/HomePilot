@@ -146,7 +146,11 @@ describe("virtual office status mapping", () => {
   });
   it("changes work poses slowly and staggers characters without changing task state", () => {
     expect(workingCharacterFrame(0, 0)).toBe(0);
+    expect(workingCharacterFrame(399, 0)).toBe(0);
+    expect(workingCharacterFrame(400, 0)).toBe(1);
     expect(workingCharacterFrame(900, 0)).toBe(1);
+    expect(workingCharacterFrame(1_599, 0)).toBe(1);
+    expect(workingCharacterFrame(1_600, 0)).toBe(0);
     expect(workingCharacterFrame(1_700, 0)).toBe(0);
     expect(workingCharacterFrame(900, 0)).not.toBe(workingCharacterFrame(900, 4));
     expect(workingCharacterFrame(2_400, 0)).toBe(workingCharacterFrame(0, 0));

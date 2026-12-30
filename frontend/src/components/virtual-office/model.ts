@@ -22,7 +22,7 @@ export function workingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   const cycleMs = 2_400;
   const phaseOffset = ((index * 317) % cycleMs + cycleMs) % cycleMs;
   const phase = ((elapsedMs + phaseOffset) % cycleMs + cycleMs) % cycleMs;
-  return phase >= 700 && phase < 1_400 ? 1 : 0;
+  return phase >= 400 && phase < 1_600 ? 1 : 0;
 }
 
 export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
