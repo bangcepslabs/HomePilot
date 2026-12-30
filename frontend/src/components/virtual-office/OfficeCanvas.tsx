@@ -6,7 +6,7 @@ const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { automaticCharacterAppearances, idleWalkFrame, officeLayout, officeSceneHeight } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, officeLayout, officeSceneHeight } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
@@ -64,7 +64,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; index: number }> = [];
+    let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; index: number }> = [];
     let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let signature = "";
     const scale = () => app && mount.clientWidth ? app.canvas.width / mount.clientWidth : 1;
     const point = (event: PointerEvent) => ({ x: (event.clientX * scale() - scene.x) / scene.scale.x, y: (event.clientY * scale() - scene.y) / scene.scale.y });
@@ -110,7 +110,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
               ? uniqueWorkingCharacterFrames[identity - 6]
               : uniqueCharacterFrames[identity - 6];
           if (texture) {
-            const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, index });
+            const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, index });
           }
         }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
@@ -141,17 +141,17 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
         let walking = 0;
         for (const item of characters) {
           if (preferencesRef.current[item.id]?.animation === false) {
-            item.sprite.x = item.baseX; item.sprite.y = item.baseY; item.sprite.scale.x = 1;
+            item.sprite.x = item.baseX; item.sprite.y = item.baseY; item.sprite.scale.x = item.baseScaleX;
             continue;
           }
           const phase = ticker.lastTime / 440 + item.index;
           if (item.state === "IDLE") {
             const frame = idleWalkFrame(ticker.lastTime, item.index);
-            item.sprite.x = item.baseX + frame.x; item.sprite.y = item.baseY + frame.y; item.sprite.scale.x = frame.facing;
+            item.sprite.x = item.baseX + frame.x; item.sprite.y = item.baseY + frame.y; item.sprite.scale.x = characterFacingScale(item.baseScaleX, frame.facing);
             if (frame.walking) walking += 1;
           } else {
             item.sprite.y = item.baseY + (item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0);
-            item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); item.sprite.scale.x = 1;
+            item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); item.sprite.scale.x = item.baseScaleX;
           }
         }
         mount.dataset.walkingCount = String(walking);

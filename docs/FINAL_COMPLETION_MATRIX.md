@@ -84,3 +84,6 @@
 ### 2026-12-30 가상 사무실 보행 진행
 
 IDLE 캐릭터에만 제한된 왕복 작업공간 보행과 짧은 정지 구간을 추가했다. 실제 상태 라벨은 그대로 두며 WORKING/장애/UNKNOWN 상태로 보행을 추론하지 않는다. TypeScript, ESLint, Vitest, build, desktop/mobile virtual office E2E가 통과했다. DEMO/MOCK 브라우저 증거는 artifacts/verification/autonomous/office-motion/에 있다. 전면 이동, 방 간 이동, 충돌 회피 및 시각 품질 목표는 여전히 미완료이므로 기능 #1은 부분 완료 상태다.
+### 2026-12-30 가상 사무실 sprite 방향 전환 scale 수정
+
+보행 방향 변경이 기존 맞춤 크기를 덮어쓰던 결함을 수정하고 단위 테스트와 30개 서비스 DEMO/MOCK 브라우저 화면으로 확인했다. 이 결함 항목은 완료됐지만 가상 사무실 전체 기능은 부분 완료이며 고유 외형·충돌·공간 이동·실제 GPU 성능은 미완료다.

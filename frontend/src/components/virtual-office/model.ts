@@ -5,6 +5,10 @@ export type OfficeService = { service: Service; character: CharacterState | unde
 
 export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
 
+export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
+  return Math.abs(baseScale) * facing;
+}
+
 /** Decorative movement stays inside each workstation bay and never changes service/task state. */
 export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
   const cycleMs = 14_000;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { automaticCharacterAppearances, combineOfficeServices, idleWalkFrame, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -13,6 +13,11 @@ const service = (patch: Partial<Service> = {}): Service => ({
 const character = (state: CharacterState["state"]): CharacterState => ({ service_id: "sample", state, reason: "API confirmed", observed_at: null, task_completed_at: null });
 
 describe("virtual office status mapping", () => {
+  it("flips a sprite without replacing its fitted atlas scale", () => {
+    expect(characterFacingScale(0.234375, 1)).toBe(0.234375);
+    expect(characterFacingScale(0.234375, -1)).toBe(-0.234375);
+  });
+
   it("keeps ambient idle walks bounded, deterministic, and separate from work state", () => {
     expect(idleWalkFrame(0, 0)).toMatchObject({ x: 0, y: 0, walking: false });
     const step = idleWalkFrame(5_000, 0);

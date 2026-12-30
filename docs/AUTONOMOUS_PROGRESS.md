@@ -244,3 +244,10 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 검증: backend 전체 pytest 203 passed, Linux-only sandbox 1 skipped; Ruff 전체 backend/tests/alembic/scripts 및 compileall 통과. 후속 변경 후 API/heartbeat pytest 22 passed, frontend typecheck·ESLint·Vitest 13 passed·production build 통과.
 - 기존 Phase 6 실행 증거 JSON은 테스트가 다시 생성했으나 해당 변경은 커밋하지 않고 저장소 기준 버전으로 복원했다. 변경 파일은 worker heartbeat 모듈, 루프·시스템 상태 projection, 상태 UI label 및 회귀 테스트다.
 - 이 기능은 Phase 9 관측성의 제한된 부분 완료다. 최종 회귀/보안 workflow는 코드 push 후 확인한다. Full Soak은 실시하지 않는다.
+### 2026-12-30 office sprite facing-scale regression
+
+- 실제 30개 서비스 DEMO/MOCK 브라우저 녹화에서 보행 방향 전환 시 캐릭터 sprite가 원본 atlas 크기로 확대되고 잘리는 회귀를 확인했다. 원인은 `sprite.width`로 산출된 맞춤 scale을 ticker가 `±1`로 덮어쓰는 것이었다.
+- `OfficeCanvas`가 렌더링 시 설정한 가로 scale을 보존하고 facing 부호만 바꾸도록 수정했다. 애니메이션 비활성 및 비-IDLE 상태에서도 원래 scale을 복원한다. 모델 단위 회귀 테스트를 추가했다.
+- TypeScript typecheck, ESLint, Vitest 14개, production build가 통과했다. 실제 브라우저에서 12초간 DEMO/MOCK 30-service office를 녹화했고, 4개 이동 캐릭터 수 유지 및 page error 0건을 확인했다. 수정 후 PNG에서 sprite가 책상에 맞는 크기로 보이며 이전 확대/잘림이 재현되지 않았다.
+- 증거(로컬 ignored artifact): `artifacts/verification/autonomous/office-motion/desktop-30-latest.png`, `office-demo-30-walking.webm`, `office-demo-30-walking.json`. 이 검사는 합성 데모이며 실제 Backend/GPU 성능 측정이 아니다.
+- 이 수정은 sprite facing scale 결함만 해결한다. 고유 외형, 역할별 애니메이션, 충돌/공간 이동, 사무실 편집과 GPU 성능 목표는 여전히 미완료이며 전체 Goal은 계속 진행한다.
