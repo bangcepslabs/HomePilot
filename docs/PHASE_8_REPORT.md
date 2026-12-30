@@ -167,3 +167,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 복원 사본 WAL 호환 보정
 
 입력 백업은 host `backup.sh` integrity check 및 byte-for-byte copy 비교를 거친다. container에서는 read-only input 파일을 곧바로 SQLite로 열지 않고, 쓰기 가능한 격리 scratch DB에 복사한 뒤 integrity check와 Alembic migration을 수행하도록 보정했다. SQLite WAL sidecar가 필요한 read-only mount 상황을 피하기 위한 변경이며, 실제 Linux runner 검증은 아직이다.
+## 2026-12-30 후속 검증 기록
+
+- 복원 검증 lifecycle: Linux Deployment Checks `52745686234` (SHA `34aa6315346ec73f69e1d83c7261291d596c60dc`) 전체 성공. 격리 DB integrity/migration 검증이 통과했고 Ubuntu timer 설치/활성화는 하지 않았다.
+- 같은 SHA의 기본 CI `52745685699`, Docker integration/security `52745686109` 전체 성공. Docker 통합 negative/recovery 검사, checkout Gitleaks, pip-audit runtime/dev, runtime 및 Collector Trivy, CycloneDX SBOM을 포함한다. push workflow의 Full Soak job은 skip 상태로 남았다.
+- Worker 이력 UI는 최근 24시간 표본을 30분 단위로 시각화하고 미수집 구간을 빈 칸으로 나타낸다. frontend Vitest 16, typecheck, ESLint, production build 및 fixture 기반 데스크톱/모바일 Preferences E2E 2개가 통과했다.
+- 실제 Ubuntu 파일 권한·systemd timer·장기 보존 및 운영 안정성은 미검증이다. Docker daemon-wide 권한 제한도 해결하지 않았다. 전체 Goal은 계속 진행한다.

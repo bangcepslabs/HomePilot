@@ -3,6 +3,7 @@ import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate, useOutletC
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, Bell, Building2, Check, ChevronDown, ChevronUp, CircleHelp, Clock3, Cpu, Database, HardDrive, LayoutDashboard, ListFilter, LogOut, Maximize2, Menu, Minimize2, Moon, Plus, RefreshCw, Server, Settings2, ShieldCheck, Sun, Waypoints, Wrench, X } from "lucide-react";
 import { api, ApiError, type DockerContainer, type Event, type Health, type Range, type Service, type SystemStatus } from "./lib/api";
+import { workerTimelineBuckets } from "./lib/workerTimeline";
 import { bytes, compactDuration, percent, when } from "./lib/format";
 import { useTheme } from "./lib/theme";
 import { Badge, Card, CardHeading, Empty, ErrorState, Loading, Progress } from "./components/ui";
@@ -206,9 +207,9 @@ function WorkerHistoryPanel() {
       samples.push(sample);
       grouped.set(sample.worker_name, samples);
     }
-    return [...grouped.entries()].map(([name, samples]) => ({ name, samples, latest: samples[0] }));
+    return [...grouped.entries()].map(([name, samples]) => ({ name, samples, latest: samples[0], timeline: workerTimelineBuckets(samples.map((sample) => ({ worker_name: name, status: sample.status, sampled_at_utc: sample.sampled_at_utc, heartbeat_at_utc: null })), history.data?.from_utc ?? "", history.data?.to_utc ?? "") }));
   }, [history.data]);
-  return <Card><CardHeading eyebrow="SQLite 보관 기록" title="최근 24시간 Worker 상태 이력" />{history.isPending ? <Loading /> : history.isError ? <ErrorState detail="Worker 상태 이력을 읽을 수 없습니다." /> : workers.length ? <div className="system-list">{workers.map(({ name, samples, latest }) => <div key={name}><span>{workerLabel(name)}<small>{samples.length}개 표본 · 마지막 {when(latest?.sampled_at_utc ?? null)}</small></span><Badge value={latest?.status ?? "UNKNOWN"} /></div>)}</div> : <Empty title="Worker 이력이 아직 없습니다" detail={`첫 표본은 ${history.data.sample_interval_seconds}초 간격으로 저장됩니다.`} />}<p className="field-help">5분 간격 기본 표본을 SQLite에 30일 보관합니다. 현재 loop 상태와 순간 heartbeat는 위 상태 카드에서 확인하세요.{history.data?.truncated ? " 조회 결과는 10,000개로 제한되었습니다." : ""}</p></Card>;
+  return <Card><CardHeading eyebrow="SQLite 보관 기록" title="최근 24시간 Worker 상태 이력" />{history.isPending ? <Loading /> : history.isError ? <ErrorState detail="Worker 상태 이력을 읽을 수 없습니다." /> : workers.length ? <div className="worker-history-list">{workers.map(({ name, samples, latest, timeline }) => <div className="worker-history-row" key={name}><div className="worker-history-heading"><span>{workerLabel(name)}<small>{samples.length}개 표본 · 마지막 {when(latest?.sampled_at_utc ?? null)}</small></span><Badge value={latest?.status ?? "UNKNOWN"} /></div><div className="worker-history-track" role="img" aria-label={`${workerLabel(name)} 최근 24시간 상태. 30분 구간별 마지막 표본이며 빈 구간은 미수집입니다.`}>{timeline.map((bucket, index) => <span key={index} className={`worker-history-segment${bucket.status ? ` status-${bucket.status.toLowerCase()}` : " status-missing"}`} title={`${bucket.from.toLocaleString()} – ${bucket.to.toLocaleTimeString()} · ${bucket.status ?? "미수집"}${bucket.sampleAt ? ` · 표본 ${bucket.sampleAt.toLocaleTimeString()}` : ""}`} />)}</div></div>)}</div> : <Empty title="Worker 이력이 아직 없습니다" detail={`첫 표본은 ${history.data.sample_interval_seconds}초 간격으로 저장됩니다.`} />}<p className="field-help">각 칸은 30분 구간의 마지막 저장 표본입니다. 빈 칸은 기록된 표본이 없음을 뜻하며 정상으로 간주하지 않습니다. 5분 간격 기본 표본을 SQLite에 30일 보관합니다. 현재 loop 상태와 순간 heartbeat는 위 상태 카드에서 확인하세요.{history.data?.truncated ? " 조회 결과는 10,000개로 제한되었습니다." : ""}</p></Card>;
 }
 
 function DashboardLayoutSettings() {

@@ -307,3 +307,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 복원 사본 WAL 호환 보정
 
 입력 백업은 host `backup.sh` integrity check 및 byte-for-byte copy 비교를 거친다. container에서는 read-only input 파일을 곧바로 SQLite로 열지 않고, 쓰기 가능한 격리 scratch DB에 복사한 뒤 integrity check와 Alembic migration을 수행하도록 보정했다. SQLite WAL sidecar가 필요한 read-only mount 상황을 피하기 위한 변경이며, 실제 Linux runner 검증은 아직이다.
+### 2026-12-30 복원 검증 완료 및 Worker 이력 시각화
+
+- 이전 restore lifecycle 대기/실패 기록은 SHA `34aa6315346ec73f69e1d83c7261291d596c60dc`의 Linux Deployment Checks run `52745686234`에서 superseded 됐다. 전체 workflow 성공이며 격리된 백업 입력 검사, disposable scratch DB integrity, Alembic head migration 및 사후 integrity 확인이 통과했다. systemd timer는 Ubuntu에 설치하거나 활성화하지 않았다.
+- 같은 SHA의 기본 CI `52745685699`와 Docker integration/security `52745686109`도 전체 성공했다. Docker workflow의 격리 daemon integration, 연결/복구 및 negative tests, runtime/Collector Trivy, Gitleaks checkout, runtime/dev pip-audit 및 CycloneDX SBOM job이 성공했다. Full Soak job은 push workflow 조건에 따라 skip 됐으며 Soak 완료를 뜻하지 않는다.
+- Preferences의 기존 Worker 이력 UI는 최신 상태와 표본 개수만 보여주었다. 24시간 API 표본을 30분 48칸으로 축약해 시간 흐름, 상태 변화 및 표본 공백을 표시하도록 보완했다. 빈 구간은 미수집으로 유지하고 상태를 추정하지 않는다.
+- 변경 검증: frontend typecheck, ESLint, Vitest 16개, production build, Worker 이력 Preferences Playwright 데스크톱/모바일 2개 통과. Playwright는 fixture API 응답을 사용했다. full backend나 전체 Playwright suite는 이 frontend 변경에서 반복하지 않았다.
+- 현재 변경은 로컬 미커밋 상태다. 전체 Goal은 미완료다. daemon-level Docker 권한 경계, 운영 Executor transport, 실제 OS 격리된 production AI Runner, 사무실 방 이동/충돌/역할 상호작용, Ubuntu 운영 검증 및 90분 Full Soak이 남아 있다.

@@ -310,7 +310,11 @@ test("Preferences distinguish configured components from verified security bound
   await expect(page.getByRole("heading", { name: "예약 백업 상태" })).toBeVisible();
   await expect(page.locator(".backup-automation-status")).toContainText("SUCCEEDED");
   await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
-  await expect(page.locator(".system-list").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
+  await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
+  const workerTimeline = page.getByRole("img", { name: /Service monitor 최근 24시간 상태/ });
+  await expect(workerTimeline.locator(".worker-history-segment")).toHaveCount(48);
+  await expect(workerTimeline.locator(".status-running")).toHaveCount(1);
+  await expect(workerTimeline.locator(".status-missing")).toHaveCount(47);
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

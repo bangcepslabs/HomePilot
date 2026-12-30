@@ -84,3 +84,7 @@
 - Docker Collector는 직접 Docker socket 접근 구조라서 최소 권한 경계가 아니다. 운영 기본 비활성 상태를 유지한다. Recovery executor의 guard/replay store는 존재하지만 외부 transport/runtime 연결은 없다. Codex CLI에는 앱 수준 read-only 옵션이 있으나 OS sandbox로 확인되지 않았다.
 - Service 모델에는 일반적인 서비스 간 dependency relation이 없으며, recovery 정책의 안전성 확인 boolean은 dependency graph를 대체하지 않는다.
 - 27개 완료 매트릭스의 전체 상태는 `FINAL_COMPLETION_MATRIX.md`를 기준으로 하며, Phase 9 장기 운영 자동화와 90분 Full Soak은 남아 있다.
+
+## 2026-12-30 자동화 관측 UI 보완
+
+기존 Worker health history API 표본으로 환경 설정 화면에 최근 24시간 상태 이력을 표시한다. 30분당 마지막 표본을 사용하며 비어 있는 시간 구간은 미수집으로 남겨 정상 상태로 추정하지 않는다. Frontend unit 및 fixture 기반 desktop/mobile E2E로 표시를 확인했다. 이 표시는 운영 DB가 아닌 실제 운영 환경의 장기 내구성, 외부 Worker health 또는 systemd timer 활성화 증거가 아니다.

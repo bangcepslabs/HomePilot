@@ -27,7 +27,7 @@
 | 21 | PWA·모바일 | 구현 일부 | 기기별 설치·오프라인 정책 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
-| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI 및 백엔드 loop heartbeat/STALE UI projection 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 장기 heartbeat 추세, UI 보고 및 격리 복원 스케줄 |
+| 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 복원 검증 상태 및 Worker 24시간 상태 타임라인 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 장기 heartbeat 추세 및 격리 복원 timer 실제 스케줄 검증 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 코드 SHA `7d34f1d83ebd58de2457541393d75456d5c121af`에서 기본 CI, Gitleaks checkout, pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인은 남음 |
@@ -121,3 +121,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 - SHA `e4089f4`에서 임시 복사 성공 후 container input DB integrity 단계가 실패했다. mount 접근 오류와 integrity 결과를 구분하는 제한 코드 추가 후 Linux 재검증이 대기 중이다.
 - SHA `1dc44a7`에서 input file 접근 검사는 통과했고 SQLite 예외가 발생했다. path/error message는 보존하지 않고 SQLite 오류 이름을 좁힌 범주로 매핑하는 진단을 추가해 재검증한다.
 - 읽기 전용 bind backup을 SQLite로 직접 열 때 WAL 지원 파일 제한이 있을 수 있어, verified byte copy를 writable scratch DB로 복제한 뒤 integrity check/migration하도록 수정했다. 근거는 host backup integrity check 및 byte 비교이며 runner 확인 대기다.
+
+### 2026-12-30 Worker 상태 이력 타임라인
+
+- Preferences의 기존 24시간 Worker history API를 30분 구간 48칸 타임라인으로 시각화했다. 각 구간은 그 구간의 가장 최근 저장 표본 상태를 표시하고 표본이 없는 구간은 별도 빈 패턴으로 남긴다. 빈 구간을 HEALTHY로 보간하지 않는다.
+- 최근 상태 Badge와 원래 표본 수는 유지한다. 이는 loop 상태 표본의 시각화이며 작업 진행률, 성공률 또는 외부 collector의 독립 health 신호를 의미하지 않는다.
+- 새 bucket 계산 단위 테스트 2개, frontend Vitest 전체 16개, typecheck, ESLint, production build 및 기존 Preferences desktop/mobile Playwright 2개가 통과했다. Playwright 응답은 fixture를 사용했으며 실제 백엔드 데이터 검증으로 간주하지 않는다.
