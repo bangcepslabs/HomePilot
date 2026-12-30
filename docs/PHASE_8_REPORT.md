@@ -96,3 +96,7 @@ Linux integration workflow에서 API server port를 바꿨지만 Vite proxy targ
 - 최신 local build: entry JS 373.66 kB (gzip 114.06 kB), OfficeCanvas JS 318.37 kB (gzip 100.35 kB), atlas PNG 1,270.91 kB. 이미지 크기와 기존 Phase 3 대비 증가량은 계산 기준이 달라 직접 비교하지 않았다.
 
 이 변경 커밋의 workflow 결과는 push 후 확인한다. Full Soak, Trivy/Gitleaks 전체 이력 검사는 실행하지 않았다.
+
+### CI 첫 실행에서 확인된 테스트 결함
+
+커밋 `604e7632bce22b92aaafc53159ae7a402861a54d`의 Linux run `52649340115`에서 demo Compose image build 및 container health 대기는 성공했고, Compose isolation assertion도 통과했다. 다만 runner host에서 `127.0.0.1:8095`를 호출하는 egress-test harness 단계가 실패했다. 이 결과는 외부 egress 허용 여부를 증명하지 않는다. 테스트는 container 내부 `/ready` 확인과 public IP TCP connect 차단 확인으로 수정했으며, publish IP는 Compose config assertion으로 검사한다. 수정본의 workflow 전체 결과를 별도 확인한다.

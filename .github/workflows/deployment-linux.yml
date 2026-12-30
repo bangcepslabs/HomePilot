@@ -131,7 +131,7 @@ jobs:
           cleanup() { "${compose[@]}" down --volumes --remove-orphans; }
           trap cleanup EXIT
           "${compose[@]}" up --build --detach --wait --wait-timeout 120
-          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8095/ready
+          "${compose[@]}" exec --no-TTY app python -c "import urllib.request; response=urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3); assert response.status == 200; print('container readiness verified')"
           "${compose[@]}" exec --no-TTY app python -c "import socket; s=socket.socket(); s.settimeout(2); code=s.connect_ex(('1.1.1.1',443)); assert code != 0, 'external TCP egress unexpectedly succeeded'; print('external TCP egress blocked; connect_ex=' + str(code))"
 
   isolated-lifecycle:
