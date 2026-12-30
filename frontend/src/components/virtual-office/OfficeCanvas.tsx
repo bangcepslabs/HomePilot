@@ -7,7 +7,7 @@ const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeDecorationObstacles, officeSceneHeight, resolveOfficeLayout, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -124,7 +124,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) };
         const candidate = { x: placement.x, y: placement.y + 45 };
         const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY }));
-        if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; }
+        if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied, decorationsRef.current ? officeDecorationObstacles(height) : [])) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; }
         return;
       }
       const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY;
@@ -156,7 +156,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       };
       const candidate = { x: placement.x, y: placement.y + 45 };
       const occupied = characters.filter((item) => item !== target).map((item) => ({ x: item.baseX, y: item.baseY }));
-      if (!isOfficePosition(placement, height) || !isOfficePositionAvailable(candidate, occupied)) return;
+      if (!isOfficePosition(placement, height) || !isOfficePositionAvailable(candidate, occupied, decorationsRef.current ? officeDecorationObstacles(height) : [])) return;
       target.baseX = candidate.x; target.baseY = candidate.y; target.sprite.x = candidate.x; target.sprite.y = candidate.y;
       positionChangeRef.current?.(target.id, placement);
     };
@@ -164,7 +164,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     mount.addEventListener("keydown", keydown);
     const draw = () => {
       if (!app) return;
-      const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current); const height = layout.height; currentSceneHeight = height; app.renderer.resize(1020, height); mount.style.aspectRatio = `1020 / ${height}`; mount.dataset.sceneHeight = String(height);
+      const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current, decorationsRef.current); const height = layout.height; currentSceneHeight = height; app.renderer.resize(1020, height); mount.style.aspectRatio = `1020 / ${height}`; mount.dataset.sceneHeight = String(height);
       const dark = themeRef.current === "dark";
       mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
       mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";

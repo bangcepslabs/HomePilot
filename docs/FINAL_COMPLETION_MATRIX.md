@@ -161,3 +161,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 2026-12-31 보완 근거
 
 `WORKING` 캐릭터에 저장 역할별 타이핑·점검·분석·필기·제스처 리듬을 실제 Pixi sprite 변환으로 연결했다. 타입 검사, ESLint, Vitest 20개, production build 및 desktop/mobile 상태 화면 E2E 2개를 로컬 실행해 통과했다. 이는 역할별 보조 모션 완료 근거이며 팔/손 sprite-frame 애니메이션, 가구 충돌, 공간 간 상태 기반 이동 또는 실제 GPU 성능 완료를 뜻하지 않는다.
+
+### 2026-12-31 고정 장식물 충돌 결과
+
+저장·자동·수동 배치 시 고정 식물 장식물 주변의 최소 간격을 검사한다. typecheck, ESLint, Vitest 21개, production build 및 데스크톱/모바일 배치 회귀 E2E 2개가 통과했다. 전체 가구 충돌, 경로 탐색, 방 간 이동과 실제 상태 기반 작업 이동은 미완료다. 실제 GPU/30개 서비스 성능은 이번 변경에서 검증하지 않았다.

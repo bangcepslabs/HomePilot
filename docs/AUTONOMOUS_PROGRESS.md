@@ -456,3 +456,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - SHA `56b28be28e0cecbec71d98366420c7262b942aef`의 Docker 통합·보안 run `52791872105`에서 `test_executor_callback_timeout_returns_unknown_without_releasing_execution_lock`가 시간 race로 실패했다. 보안 감사와 runtime/Collector 이미지 Trivy·SBOM job은 성공했지만 Docker 통합 전체는 실패로 기록한다. callback의 250ms sleep이 runner 부하 중 응답 처리와 경합해, `unknown` 결과를 읽을 때 callback이 먼저 끝나 lock이 풀릴 수 있었다. 검증 조건을 유지하고 callback 시작/완료를 Event로 제어하도록 테스트만 수정했다. Windows targeted 및 전체 해당 모듈 20개, Ruff, compileall은 통과했고 수정 SHA CI는 아직 확인 전이다.
 - SHA `56b28be28e0cecbec71d98366420c7262b942aef` 기본 CI run `52791872233`에서는 `test_aggregate_history_chooses_resolution_and_requires_admin`가 host collector startup과 테스트 fixture의 동일 host INSERT race로 실패했다. 테스트가 실행 흐름을 완화하지 않도록 host fixture를 `TestClient` startup 전에 생성하도록 수정했다. 관련 backend 테스트 23개, Ruff, compileall은 통과했다. 선행 수정 SHA `6045fe2281f4701c4882226fbdd2a36e72bc69fa`의 CI는 실행 중이며, 두 race 수정이 모두 들어간 다음 SHA의 전체 CI 결과를 별도로 확인한다.
 - 최종 수정 SHA `78d513e413622c1e5b9bbc192d4cefa3cd951db9`에서 기본 CI run `52792863196` 및 Docker 통합·보안 run `52792863338`이 모두 전체 성공했다. Linux deployment checks run `52792590988`은 직전 코드 변경 SHA `6045fe2281f4701c4882226fbdd2a36e72bc69fa`에서 성공했다. 최종 SHA에서 pytest/Ruff/Compose, Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM, 격리 daemon negative/recovery 테스트가 성공했다. 수동 Full Soak job은 push workflow에서 skip이며 이번에 실행하지 않았다. 전체 Git 이력 Gitleaks, Trivy DB revision 확인, Full Soak 및 실제 GPU/실기기 검증은 여전히 미완료다.
+
+### 2026-12-31 고정 장식물 배치 충돌 보완
+
+- 사무실 장면에 고정으로 그리는 식물 두 줄의 위치를 배치 모델에 반영했다. 저장된 위치 복원, 신규 서비스 자동 배치, 마우스 드래그 및 키보드 이동에서 식물 주변 여유 공간을 검사하며, 장식 표시를 끈 화면에는 충돌 제한을 적용하지 않는다.
+- 검증: frontend typecheck, ESLint, Vitest 21개, production build, Playwright 데스크톱/모바일 배치 회귀 2개가 통과했다. 테스트는 격리된 fixture 화면을 사용했으며 실제 API나 GPU 성능은 측정하지 않았다.
+- 제한: 충돌 대상은 고정 식물 위치다. 전체 가구/벽 geometry, 경로 탐색, 방 간 이동, 캐릭터 간 동적 회피 및 서비스 실제 작업에 따른 이동은 미완료다. 전체 Goal을 계속 진행한다.

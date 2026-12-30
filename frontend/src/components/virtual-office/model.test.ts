@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -97,6 +97,16 @@ describe("virtual office status mapping", () => {
     expect(layout.positions.every((position, index) => isOfficePositionAvailable(position, layout.positions.slice(0, index)))).toBe(true);
     expect(restoredLayout.positions).toEqual(layout.positions);
     expect(restoredLayout.height).toBeGreaterThanOrEqual(Math.max(...restoredLayout.positions.map((position) => position.y + 48)));
+  });
+  it("keeps saved and edited character positions clear of fixed decorative plants", () => {
+    const obstacle = { x: 68, y: 402 };
+    expect(officeDecorationObstacles(600)).toContainEqual(obstacle);
+    expect(isOfficePositionAvailable({ x: 68, y: 405 }, [], [obstacle])).toBe(false);
+    const blocked = resolveOfficeLayout(["service"], { service: { x: 68, y: 360 } });
+    expect(blocked.positions[0]).not.toEqual({ x: 68, y: 360 });
+    expect(isOfficePositionAvailable({ x: blocked.positions[0]!.x, y: blocked.positions[0]!.y + 45 }, [], officeDecorationObstacles(blocked.height))).toBe(true);
+    const intentional = resolveOfficeLayout(["service"], { service: { x: 68, y: 360 } }, 5, false);
+    expect(intentional.positions[0]).toEqual({ x: 68, y: 360 });
   });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");

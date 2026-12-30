@@ -190,11 +190,23 @@ export function isOfficePosition(value: unknown, height: number): value is Offic
 export function isOfficePositionAvailable(
   position: OfficePosition,
   occupied: OfficePosition[],
+  fixedObstacles: OfficePosition[] = [],
 ): boolean {
-  return occupied.every((other) =>
+  const clear = (other: OfficePosition) =>
     Math.abs(position.x - other.x) >= OFFICE_HORIZONTAL_CLEARANCE
-    || Math.abs(position.y - other.y) >= OFFICE_VERTICAL_CLEARANCE,
+    || Math.abs(position.y - other.y) >= OFFICE_VERTICAL_CLEARANCE;
+  return occupied.every(clear) && fixedObstacles.every((other) =>
+    Math.abs(position.x - other.x) >= 52 || Math.abs(position.y - other.y) >= 58,
   );
+}
+
+/** Centers of the two decorative plant rows drawn into the fixed office floor. */
+export function officeDecorationObstacles(height: number): OfficePosition[] {
+  const obstacles: OfficePosition[] = [];
+  for (let y = 222; y < height; y += 180) {
+    obstacles.push({ x: 68, y }, { x: 952, y: y + 72 });
+  }
+  return obstacles;
 }
 
 /** Keep saved furniture placements stable while giving new services a free desk. */
@@ -202,14 +214,16 @@ export function resolveOfficePositions(
   ids: string[],
   saved: Record<string, OfficePosition>,
   columns = 5,
+  decorations = true,
 ): OfficePosition[] {
-  return resolveOfficeLayout(ids, saved, columns).positions;
+  return resolveOfficeLayout(ids, saved, columns, decorations).positions;
 }
 
 export function resolveOfficeLayout(
   ids: string[],
   saved: Record<string, OfficePosition>,
   columns = 5,
+  decorations = true,
 ): { positions: OfficePosition[]; height: number } {
   const baseHeight = officeSceneHeight(ids.length, columns);
   const savedHeight = ids.reduce((maxHeight, id) => {
@@ -219,13 +233,14 @@ export function resolveOfficeLayout(
     return Math.max(maxHeight, position.y + 48);
   }, baseHeight);
   let height = savedHeight;
+  let obstacles = decorations ? officeDecorationObstacles(height) : [];
   const defaults = officeLayout(ids.length, columns);
   const placed = new Map<number, OfficePosition>();
   const occupied: OfficePosition[] = [];
 
   ids.forEach((id, index) => {
     const candidate = saved[id];
-    if (candidate && isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+    if (candidate && isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
       placed.set(index, candidate);
       occupied.push(candidate);
     }
@@ -234,7 +249,7 @@ export function resolveOfficeLayout(
   ids.forEach((_id, index) => {
     if (placed.has(index)) return;
     const preferred = defaults[index];
-    if (preferred && isOfficePositionAvailable(preferred, occupied)) {
+    if (preferred && isOfficePositionAvailable(preferred, occupied, obstacles)) {
       placed.set(index, preferred);
       occupied.push(preferred);
       return;
@@ -243,7 +258,7 @@ export function resolveOfficeLayout(
     for (let row = 0; row < rows && !placed.has(index); row++) {
       for (let col = 0; col < 7 && !placed.has(index); col++) {
         const candidate = { x: 70 + col * 140, y: OFFICE_MIN_Y + row * 126 };
-        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
           placed.set(index, candidate);
           occupied.push(candidate);
         }
@@ -252,9 +267,10 @@ export function resolveOfficeLayout(
     for (let row = rows; !placed.has(index); row++) {
       const y = OFFICE_MIN_Y + row * 126;
       height = Math.max(height, y + 160);
+      if (decorations) obstacles = officeDecorationObstacles(height);
       for (let col = 0; col < 7 && !placed.has(index); col++) {
         const candidate = { x: 70 + col * 140, y };
-        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
           placed.set(index, candidate);
           occupied.push(candidate);
         }
