@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from "pixi.js";
 const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", import.meta.url).href;
-const legacyWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-legacy-walking-v1.png", import.meta.url).href;
-const uniqueCharacterAtlasUrl = new URL("../../assets/office-characters-unique-idle-v2.png", import.meta.url).href;
-const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-working-v2.png", import.meta.url).href;
-const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-v2.png", import.meta.url).href;
-const uniqueWalkingAlternateCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-alt-v1.png", import.meta.url).href;
+const legacyWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-legacy-walking-v1.webp", import.meta.url).href;
+const uniqueCharacterAtlasUrl = new URL("../../assets/office-characters-unique-idle-v2.webp", import.meta.url).href;
+const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-working-v2.webp", import.meta.url).href;
+const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-v2.webp", import.meta.url).href;
+const uniqueWalkingAlternateCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-alt-v1.webp", import.meta.url).href;
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";

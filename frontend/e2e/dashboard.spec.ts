@@ -225,9 +225,9 @@ test("idle demo characters visit separate meeting seats without changing their A
 });
 
 test("virtual office remains available when optional walking atlases fail to load", async ({ page }) => {
-  await page.route("**/office-characters-legacy-walking-v1*.png", (route) => route.abort());
-  await page.route("**/office-characters-unique-walking-v2*.png", (route) => route.abort());
-  await page.route("**/office-characters-unique-walking-alt-v1*.png", (route) => route.abort());
+  await page.route("**/office-characters-legacy-walking-v1*.webp", (route) => route.abort());
+  await page.route("**/office-characters-unique-walking-v2*.webp", (route) => route.abort());
+  await page.route("**/office-characters-unique-walking-alt-v1*.webp", (route) => route.abort());
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/demo/office");
   await page.getByLabel("시나리오").selectOption("small");
