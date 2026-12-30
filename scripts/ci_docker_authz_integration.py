@@ -7,6 +7,7 @@ removes only that container. It never selects the developer's Docker context.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -230,11 +231,15 @@ def run_integration() -> dict:
         root = Path(temporary)
         authz_socket = root / "authz.sock"
         authz_spec = root / "homepilot-authz.spec"
+        executor_targets_path = root / "executor-targets.json"
         authz_spec.write_text("unix:///homepilot-authz/authz.sock\n", encoding="ascii")
+        executor_targets_path.write_text("[]\n", encoding="ascii")
+        executor_targets_path.chmod(0o600)
         (root / image_archive.name).write_bytes(image_archive.read_bytes())
 
         env = os.environ.copy()
         env["HOMEPILOT_DOCKER_AUTHZ_SOCKET"] = str(authz_socket)
+        env["HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_TARGETS_FILE"] = str(executor_targets_path)
         plugin_process = subprocess.Popen(
             [sys.executable, "-m", "homepilot.services.docker_authz_plugin"],
             env=env,
@@ -294,9 +299,7 @@ def run_integration() -> dict:
             admin_cert, admin_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "homepilot-admin"
             )
-            endpoint, _ = wait_for_daemon(
-                container_name, root / "ca.pem", admin_cert, admin_key
-            )
+            endpoint, _ = wait_for_daemon(container_name, root / "ca.pem", admin_cert, admin_key)
             admin = (root / "ca.pem", admin_cert, admin_key)
             collector_cert, collector_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "homepilot-collector"
@@ -304,8 +307,12 @@ def run_integration() -> dict:
             unknown_cert, unknown_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "unlisted-client"
             )
+            executor_cert, executor_key = create_client_certificate(
+                root, root / "ca.pem", root / "ca-key.pem", "homepilot-executor"
+            )
             collector_context = tls_context(root / "ca.pem", collector_cert, collector_key)
             unknown_context = tls_context(root / "ca.pem", unknown_cert, unknown_key)
+            executor_context = tls_context(root / "ca.pem", executor_cert, executor_key)
 
             run(
                 docker_cli(endpoint, *admin, "load", "--input", str(root / image_archive.name)),
@@ -334,16 +341,29 @@ def run_integration() -> dict:
                 raise IntegrationFailure(f"collector_list_denied:{list_status}")
             listed = json.loads(list_body)
             target = next(
-                (
-                    item
-                    for item in listed
-                    if "/homepilot-authz-probe" in item.get("Names", [])
-                ),
+                (item for item in listed if "/homepilot-authz-probe" in item.get("Names", [])),
                 None,
             )
             if target is None:
                 raise IntegrationFailure("collector_probe_container_missing")
             container_id = target["Id"]
+            executor_targets_path.write_text(
+                json.dumps(
+                    [
+                        {
+                            "compose_project": "fixture-lab",
+                            "service_id": "web",
+                            "container_id": container_id,
+                            "target_fingerprint": hashlib.sha256(
+                                f"fixture-lab:web:{container_id}".encode()
+                            ).hexdigest(),
+                        }
+                    ],
+                    separators=(",", ":"),
+                ),
+                encoding="ascii",
+            )
+            executor_targets_path.chmod(0o600)
             inspect_status, _ = api_request(
                 endpoint, collector_context, "GET", f"/v1.41/containers/{container_id}/json"
             )
@@ -355,6 +375,60 @@ def run_integration() -> dict:
             )
             if inspect_status != 200 or stats_status != 200 or not stats_body:
                 raise IntegrationFailure("collector_inspect_or_stats_denied")
+
+            executor_inspect_status, _ = api_request(
+                endpoint, executor_context, "GET", f"/v1.41/containers/{container_id}/json"
+            )
+            executor_stop_status, _ = api_request(
+                endpoint,
+                executor_context,
+                "POST",
+                f"/v1.41/containers/{container_id}/stop?t=10",
+            )
+            executor_start_status, _ = api_request(
+                endpoint,
+                executor_context,
+                "POST",
+                f"/v1.41/containers/{container_id}/start",
+            )
+            executor_restart_status, _ = api_request(
+                endpoint,
+                executor_context,
+                "POST",
+                f"/v1.41/containers/{container_id}/restart?t=10",
+            )
+            if any(
+                status != expected
+                for status, expected in (
+                    (executor_inspect_status, 200),
+                    (executor_stop_status, 204),
+                    (executor_start_status, 204),
+                    (executor_restart_status, 204),
+                )
+            ):
+                raise IntegrationFailure("executor_allowlisted_lifecycle_request_failed")
+            other_id = container_id[:-1] + ("0" if container_id[-1] != "0" else "1")
+            executor_other_target_status, executor_other_target_body = api_request(
+                endpoint,
+                executor_context,
+                "POST",
+                f"/v1.41/containers/{other_id}/restart?t=10",
+            )
+            if (
+                executor_other_target_status < 400
+                or b"authorization" not in executor_other_target_body.lower()
+            ):
+                raise IntegrationFailure("executor_unlisted_target_was_not_denied")
+            executor_create_status, executor_create_body = api_request(
+                endpoint,
+                executor_context,
+                "POST",
+                "/v1.41/containers/create?name=homepilot-authz-executor-denied-probe",
+                body=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
+            if executor_create_status < 400 or b"authorization" not in executor_create_body.lower():
+                raise IntegrationFailure("executor_create_was_not_denied")
 
             denied_status, denied_body = api_request(
                 endpoint,
@@ -385,7 +459,11 @@ def run_integration() -> dict:
             after_status, after_body = api_request(
                 endpoint, collector_context, "GET", "/v1.41/containers/json?all=1&limit=200"
             )
-            if after_status != 200 or b"homepilot-authz-denied-probe" in after_body:
+            if (
+                after_status != 200
+                or b"homepilot-authz-denied-probe" in after_body
+                or b"homepilot-authz-executor-denied-probe" in after_body
+            ):
                 raise IntegrationFailure("denied_create_changed_daemon_state")
 
             evidence["checks"] = {
@@ -393,6 +471,12 @@ def run_integration() -> dict:
                 "collector_container_list": list_status == 200,
                 "collector_inspect": inspect_status == 200,
                 "collector_stats": stats_status == 200,
+                "executor_allowlisted_inspect": executor_inspect_status == 200,
+                "executor_allowlisted_stop": executor_stop_status == 204,
+                "executor_allowlisted_start": executor_start_status == 204,
+                "executor_allowlisted_restart": executor_restart_status == 204,
+                "executor_unlisted_target_denied": executor_other_target_status >= 400,
+                "executor_create_denied": executor_create_status >= 400,
                 "collector_create_denied_by_daemon_authz": denied_status >= 400,
                 "unknown_tls_identity_denied": unknown_status >= 400,
                 "encoded_path_denied": encoded_status >= 400,
@@ -418,9 +502,7 @@ def run_integration() -> dict:
 
 def main() -> int:
     output = Path(
-        os.getenv(
-            "HOMEPILOT_AUTHZ_EVIDENCE_PATH", "artifacts/docker-authz-integration.json"
-        )
+        os.getenv("HOMEPILOT_AUTHZ_EVIDENCE_PATH", "artifacts/docker-authz-integration.json")
     )
     try:
         result = run_integration()

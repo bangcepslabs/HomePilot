@@ -32,3 +32,11 @@ UNKNOWN_OUTCOME 및 최대 시도 후 복구 실패는 durable circuit breaker�
 기존 Phase 6 승인, lease, 재검증, UNKNOWN_OUTCOME과 circuit breaker 계약은 유지합니다. `backend/homepilot/services/executor_boundary.py`는 독립된 고정 enum 요청 검증기이며 HMAC 인증, 짧은 유효기간, unique request ID와 replay claim, server-side `(compose_project, service_id)` allowlist, 대상 fingerprint, approval reference, concurrency limit을 확인합니다. 자동 STOP은 거부합니다.
 
 Loopback listener와 durable replay 검사는 TEST에서 구현·검증했지만, 운영 Executor transport/구체 action adapter/독립 OS 프로세스 배치는 아직 없습니다. `SignedControllerApprovalVerifier`는 HMAC 서명 요청의 컨트롤러 승인 신뢰를 전제로 하므로 별도 프로세스 간 독립적인 관리자 승인 검증을 뜻하지 않습니다. 운영 Docker/서비스 제어와 자동 복구는 비활성 상태이고 실제 운영 제어 호출은 0건입니다. 운영 적용에는 daemon 수준 권한 경계, 별도 승인 경로, secret lifecycle, replay DB 백업·복원 절차와 Linux 통합 검증이 필요합니다.
+
+### 2026-12-31 제한된 Docker mTLS 실행 adapter
+
+- `DockerTLSExecutor`는 기존 Guarded Executor HTTP handler에 직접 주입할 수 있는 구체 operation callback이다. HMAC·만료·독립 replay claim·approval/fingerprint 검증을 통과한 envelope만 받아 verified CA 및 client certificate를 이용해 Docker Engine TLS endpoint로 고정된 v1.41 start/stop/restart/inspect 요청을 보낸다.
+- transport allowlist에는 `(compose_project, service_id, target_fingerprint, container_id)`를 정확히 지정한다. 실행 직전 fingerprint와 container ID가 일치하지 않으면 네트워크 연결을 만들지 않는다. endpoint는 HTTPS origin만 허용하고 hostname verification을 끌 수 없다. response body 크기와 timeout을 제한하며 원문 daemon 오류를 반환하지 않는다. 자동 STOP은 adapter에서도 다시 거부한다.
+- Docker AuthZ의 별도 `homepilot-executor` TLS subject는 같은 target allowlist 파일의 container ID와 고정 GET inspect / POST start·stop·restart route만 사용할 수 있다. create, exec, 다른 container ID, body 포함 요청, encoded path 및 upgrade 요청은 기본 거부한다. allowlist 파일을 읽을 수 없거나 잘못되면 executor 주체는 아무 target도 접근할 수 없다.
+- loopback Guarded Executor handler와 TLS adapter callback 연결은 Windows에서 6개 테스트가 통과했다. 신규 mTLS 실서버 검사와 실제 daemon AuthZ 시나리오는 Linux CI에 추가했으며 최신 workflow 결과를 기다리는 중이다. Windows pytest 전체는 237 passed, 3 skipped다. skip은 Linux bubblewrap, Unix socket AuthZ 및 OpenSSL 인증서 생성의 플랫폼 제한이다.
+- 여전히 운영 Worker 설정, systemd executor process 및 운영 credentials lifecycle에는 연결하지 않았다. Docker daemon admin TLS subject는 기존처럼 전체 HTTP 권한이 있고 AuthZ의 native gRPC/upgrade 한계도 남는다. 따라서 이것은 격리 검증 가능한 transport/권한 정책 구현의 진전이지 운영 권한 경계 승인이나 production activation이 아니다.

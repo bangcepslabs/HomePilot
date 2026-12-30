@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import socketserver
 import threading
@@ -79,9 +80,7 @@ def test_unix_or_unknown_identity_is_denied_and_admin_is_explicit_tls_identity()
     assert authorize_request(
         request(user="homepilot-admin", method="POST", uri="/v1.41/containers/create")
     )[0]
-    assert not authorize_request(
-        request(user="homepilot-admin", auth_method="", method="POST")
-    )[0]
+    assert not authorize_request(request(user="homepilot-admin", auth_method="", method="POST"))[0]
 
 
 def test_malformed_plugin_request_is_denied():
@@ -149,3 +148,81 @@ def test_plugin_exposes_docker_handshake_and_authz_rpc_over_unix_socket(tmp_path
         server.shutdown()
         server.server_close()
         worker.join(timeout=2)
+
+
+def test_executor_identity_is_bound_to_exact_target_and_lifecycle_routes():
+    executor = request(
+        user=docker_authz_plugin.EXECUTOR_SUBJECT,
+        method="POST",
+        uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10",
+    )
+    assert authorize_request(executor, executor_target_ids={CONTAINER_ID}) == (True, "")
+    for method, route in (
+        ("POST", f"/v1.41/containers/{CONTAINER_ID}/start"),
+        ("POST", f"/v1.41/containers/{CONTAINER_ID}/stop?t=10"),
+        ("GET", f"/v1.41/containers/{CONTAINER_ID}/json"),
+    ):
+        assert authorize_request(
+            request(user=docker_authz_plugin.EXECUTOR_SUBJECT, method=method, uri=route),
+            executor_target_ids={CONTAINER_ID},
+        ) == (True, "")
+
+    denied = (
+        request(
+            user=docker_authz_plugin.EXECUTOR_SUBJECT,
+            method="POST",
+            uri=f"/v1.41/containers/{CONTAINER_ID}/exec",
+        ),
+        request(
+            user=docker_authz_plugin.EXECUTOR_SUBJECT,
+            method="POST",
+            uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10",
+            body="eyJIb3N0Q29uZmlnIjp7fX0=",
+        ),
+        request(
+            user=docker_authz_plugin.EXECUTOR_SUBJECT,
+            method="POST",
+            uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10",
+            headers={"Upgrade": ["tcp"], "Connection": ["Upgrade"]},
+        ),
+    )
+    for value in denied:
+        assert authorize_request(value, executor_target_ids={CONTAINER_ID}) == (
+            False,
+            "docker_request_not_allowed",
+        )
+
+
+def test_executor_route_is_denied_without_an_exact_allowlisted_id():
+    value = request(
+        user=docker_authz_plugin.EXECUTOR_SUBJECT,
+        method="POST",
+        uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10",
+    )
+    assert authorize_request(value) == (False, "docker_request_not_allowed")
+    assert authorize_request(value, executor_target_ids={"abcdef012345ffff"}) == (
+        False,
+        "docker_request_not_allowed",
+    )
+
+
+def test_executor_target_file_is_strict_and_fails_closed(tmp_path):
+    allowlist = tmp_path / "executor-targets.json"
+    entry = {
+        "compose_project": "fixture-lab",
+        "service_id": "web",
+        "container_id": CONTAINER_ID,
+        "target_fingerprint": "a" * 64,
+    }
+    allowlist.write_text(json.dumps([entry]), encoding="utf-8")
+    allowlist.chmod(0o600)
+    assert docker_authz_plugin._load_executor_target_ids(str(allowlist)) == {CONTAINER_ID}
+
+    allowlist.write_text(json.dumps([{**entry, "container_id": "../other"}]), encoding="utf-8")
+    assert docker_authz_plugin._load_executor_target_ids(str(allowlist)) == set()
+    assert docker_authz_plugin._load_executor_target_ids(str(tmp_path / "missing.json")) == set()
+
+    if os.name != "nt":
+        allowlist.write_text(json.dumps([entry]), encoding="utf-8")
+        allowlist.chmod(0o666)
+        assert docker_authz_plugin._load_executor_target_ids(str(allowlist)) == set()

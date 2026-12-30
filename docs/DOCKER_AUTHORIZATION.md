@@ -41,3 +41,11 @@ API container는 Docker socket을 받지 않는다. production Compose에는 Col
 POST/PUT/PATCH/DELETE/HEAD/OPTIONS/TRACE/CONNECT, start/stop/restart/delete/create, exec/attach, archive/copy, image pull/remove, volume/network, build/prune, daemon 설정과 모든 미등록 경로·query/version은 거부되어야 한다. 요청 응답은 공개하지 않는다. 실 daemon positive/negative 검사는 격리 GitHub Linux runner에서만 해야 하며 이번 단계의 Windows 로컬 검증은 실제 daemon 권한 경계를 입증하지 않는다.
 
 격리 runner에서 disposable daemon을 통해 정상 목록/inspect/stats 및 금지 요청을 검사한다. Docker AuthZ plugin은 raw inspect 응답을 숨기지 않으므로 민감정보 제거는 별도 Gateway projection 검증 대상이다. Collector outage 시 API 지속 동작도 기존 Docker 통합 workflow에서 분리해 확인한다. Ubuntu 운영 daemon에 AuthZ 적용, TLS client identity migration, native gRPC/stream 경계는 미완료다.
+
+## 제한된 Executor TLS subject (격리 검증용)
+
+`homepilot-executor` subject는 `HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_TARGETS_FILE`의 strict JSON allowlist에 명시된 container ID에서만 inspect, start, stop, restart를 할 수 있다. 허용 대상 파일은 같은 JSON 레코드 (`compose_project`, `service_id`, `container_id`, `target_fingerprint`)를 Executor adapter와 AuthZ plugin이 함께 읽는다. 빈 배열, 누락, 권한 오류, 중복, 잘못된 fingerprint/ID는 fail-closed로 처리된다. `deploy/executor-docker-targets.example.json`의 빈 배열은 활성 target이 전혀 없음을 뜻한다.
+
+`DockerTLSExecutor`는 CA 검증과 hostname verification을 사용하는 mTLS HTTP transport다. exact service/fingerprint와 container ID를 먼저 비교하고 고정된 Docker API v1.41 lifecycle path만 요청한다. 자동 STOP 재검증, 응답 제한, timeout 및 UNKNOWN outcome mapping을 적용한다. `scripts/ci_docker_authz_integration.py`는 disposable nested daemon에서 별도 executor cert로 allowlisted inspect/stop/start/restart, 다른 ID와 create 거부를 검사한다. 이 검증은 CI runner 전용이며 실제 Ubuntu daemon을 대상으로 하지 않는다.
+
+Executor target allowlist를 바꾸면 AuthZ 플러그인과 adapter 모두에 같은 파일을 제공해야 한다. container 재생성 뒤 새로운 ID가 등록되지 않으면 제어 요청이 거부된다. 자동 발견값을 승인 없이 allowlist로 승격하지 않는다. 운영용 Executor service 배치와 systemd 실행, 인증서 발급/교체/폐기, Docker plugin 설치는 이번 변경으로 수행하지 않는다.

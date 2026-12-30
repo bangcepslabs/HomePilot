@@ -21,6 +21,7 @@ from urllib.parse import parse_qsl, urlsplit
 API_VERSION = "v1.41"
 MAX_PLUGIN_REQUEST_BYTES = 128 * 1024
 COLLECTOR_SUBJECT = "homepilot-collector"
+EXECUTOR_SUBJECT = "homepilot-executor"
 ADMIN_SUBJECT = "homepilot-admin"
 CONTAINER_ID_PATTERN = re.compile(r"[a-f0-9]{12,64}\Z")
 
@@ -60,8 +61,7 @@ def _upgrade_requested(headers: object) -> bool:
         if key.casefold() == "upgrade" and any(item.strip() for item in values):
             return True
         if key.casefold() == "connection" and any(
-            "upgrade" in {part.strip().casefold() for part in item.split(",")}
-            for item in values
+            "upgrade" in {part.strip().casefold() for part in item.split(",")} for item in values
         ):
             return True
     return False
@@ -92,9 +92,7 @@ def _collector_route_allowed(method: str, request_uri: str, headers: object) -> 
             return False
         return len(query) == 2 and set(query) == {("all", "1"), ("limit", "200")}
     if parsed.query:
-        match = re.fullmatch(
-            rf"/{API_VERSION}/containers/([a-f0-9]{{12,64}})/(json|stats)", path
-        )
+        match = re.fullmatch(rf"/{API_VERSION}/containers/([a-f0-9]{{12,64}})/(json|stats)", path)
         if not match:
             return False
         endpoint = match.group(2)
@@ -105,17 +103,118 @@ def _collector_route_allowed(method: str, request_uri: str, headers: object) -> 
         except ValueError:
             return False
         return query == [("stream", "false")]
-    match = re.fullmatch(
-        rf"/{API_VERSION}/containers/([a-f0-9]{{12,64}})/(json|stats)", path
-    )
+    match = re.fullmatch(rf"/{API_VERSION}/containers/([a-f0-9]{{12,64}})/(json|stats)", path)
     return bool(match and match.group(2) == "json")
+
+
+def _executor_route_allowed(
+    method: str, request_uri: str, headers: object, allowed_container_ids: set[str]
+) -> bool:
+    if method not in {"GET", "POST"} or _upgrade_requested(headers):
+        return False
+    if "%" in request_uri or "\\" in request_uri or "#" in request_uri:
+        return False
+    try:
+        parsed = urlsplit(request_uri)
+    except ValueError:
+        return False
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        return False
+    if not parsed.path.startswith(f"/{API_VERSION}/") or "//" in parsed.path:
+        return False
+    match = re.fullmatch(
+        rf"/{API_VERSION}/containers/([a-f0-9]{{12,64}})/(json|start|stop|restart)",
+        parsed.path,
+    )
+    if match is None or match.group(1) not in allowed_container_ids:
+        return False
+    operation = match.group(2)
+    if method == "GET":
+        return operation == "json" and not parsed.query
+    if operation == "start":
+        return not parsed.query
+    if operation in {"stop", "restart"}:
+        try:
+            return parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True) == [
+                ("t", "10")
+            ]
+        except ValueError:
+            return False
+    return False
+
+
+def _load_executor_target_ids(path: str | None) -> set[str]:
+    """Read a small, private, fail-closed container ID allowlist."""
+    if not path:
+        return set()
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_size > 16_384
+                or (os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
+            ):
+                return set()
+            payload = json.loads(stream.read(16_385))
+        if not isinstance(payload, list) or len(payload) > 100:
+            return set()
+        target_ids: set[str] = set()
+        target_keys: set[tuple[str, str]] = set()
+        for item in payload:
+            if not isinstance(item, dict) or set(item) != {
+                "compose_project",
+                "service_id",
+                "container_id",
+                "target_fingerprint",
+            }:
+                return set()
+            project = item["compose_project"]
+            service = item["service_id"]
+            container_id = item["container_id"]
+            fingerprint = item["target_fingerprint"]
+            if (
+                not isinstance(project, str)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]{1,63}", project)
+                or not isinstance(service, str)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", service)
+                or any(
+                    marker in value.casefold()
+                    for marker in (
+                        "homepilot",
+                        "host-agent",
+                        "collector",
+                        "executor",
+                        "database",
+                        "-db",
+                    )
+                    for value in (project, service)
+                )
+                or not isinstance(container_id, str)
+                or not CONTAINER_ID_PATTERN.fullmatch(container_id)
+                or not isinstance(fingerprint, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", fingerprint)
+            ):
+                return set()
+            key = (project, service)
+            if key in target_keys or container_id in target_ids:
+                return set()
+            target_keys.add(key)
+            target_ids.add(container_id)
+        return target_ids
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return set()
 
 
 def authorize_request(
     request: dict,
     *,
     collector_subject: str = COLLECTOR_SUBJECT,
+    executor_subject: str = EXECUTOR_SUBJECT,
     admin_subject: str = ADMIN_SUBJECT,
+    executor_target_ids: set[str] | None = None,
 ) -> tuple[bool, str]:
     """Authorize one Docker daemon HTTP request; unknown shapes deny by default."""
     if not isinstance(request, dict):
@@ -140,6 +239,12 @@ def authorize_request(
         return False, "authenticated_tls_identity_required"
     if user == admin_subject:
         return True, ""
+    if user == executor_subject:
+        if _request_body_is_empty(body) and _executor_route_allowed(
+            method, uri, headers, executor_target_ids or set()
+        ):
+            return True, ""
+        return False, "docker_request_not_allowed"
     if user != collector_subject or not _request_body_is_empty(body):
         return False, "docker_request_not_allowed"
     if not _collector_route_allowed(method, uri, headers):
@@ -182,7 +287,11 @@ class AuthorizationPluginHandler(BaseHTTPRequestHandler):
             collector_subject=os.getenv(
                 "HOMEPILOT_DOCKER_AUTHZ_COLLECTOR_SUBJECT", COLLECTOR_SUBJECT
             ),
+            executor_subject=os.getenv("HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_SUBJECT", EXECUTOR_SUBJECT),
             admin_subject=os.getenv("HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT", ADMIN_SUBJECT),
+            executor_target_ids=_load_executor_target_ids(
+                os.getenv("HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_TARGETS_FILE")
+            ),
         )
         self._send(200, {"Allow": allowed, "Msg": reason, "Err": ""})
 
