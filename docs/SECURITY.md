@@ -4,7 +4,7 @@ HomePilot API와 일반 Collector에는 Docker Socket을 마운트하지 않는�
 
 Gateway는 프로세스 수준 요청 allowlist이며 daemon 권한 경계가 아니다. Collector 침해만으로 Socket에 직접 접근하지 못하도록 분리했지만 Gateway 침해 시 daemon-wide 권한이 남는다. 운영 활성화는 금지한다. Docker read-only bind mount도 daemon 권한을 제한하지 않는다. daemon Authorization Plugin 등 daemon 측 enforcement는 Ubuntu 운영 검증 전까지 미완료다.
 
-실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Collector/authorization plugin의 권한 경계와 Ubuntu 실서버 호환은 미검증이며 Phase 3 진입 조건을 충족하지 않는다.
+실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Gateway allowlist/응답 projection은 해당 runner에서 확인했지만 daemon Authorization Plugin과 Ubuntu 실서버 권한은 미검증이며 운영 활성 조건을 충족하지 않는다.
 
 ## Phase 8-A 운영 배포 기본값
 

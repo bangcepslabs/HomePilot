@@ -142,7 +142,9 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - Gateway는 고정 bearer token, GET 전용, 정확한 Docker API path/query allowlist, encoding 및 path traversal 차단, request body와 protocol upgrade 거부, 8개 동시 요청 제한, 5초 daemon timeout, 8 MiB 응답 한도를 적용한다. Docker inspect/stats 응답은 allowlist DTO로 다시 만들어 민감한 원본 응답이 Collector에 전달되지 않게 했다. Gateway host port는 publish하지 않는다.
 - Gateway와 Collector 테스트 26개, 전체 backend pytest 194개, Ruff, compileall, Compose profile 설정 검증을 통과했다. Windows Docker daemon을 통한 통합 실행은 하지 않고, isolated Linux workflow가 실제 daemon 경로를 검증하도록 갱신했다.
 - 이 구조는 Collector와 Socket 보유 프로세스를 나누는 경계다. Gateway 침해 시 daemon-wide 권한이 남으므로 운영 profile은 계속 비활성이다. daemon Authorization Plugin 등 daemon-level enforcement는 미완료다.
-- 최신 Linux 및 Docker 통합 workflow 결과는 새 커밋 push 뒤 확인한다.
+- Gateway 구현 커밋 `ea4e78af8a15b5454d410c842a30c82d743cd7bf`는 기본 CI `52668488021`, Linux deployment `52668487941`, Docker integration/security `52668487949` 전체 성공이다. 통합 artifact에서 5/10/30개 후보 누락·중복 0, Gateway 중단 시 STALE, 복구 후 OBSERVED, 민감 응답 projection을 확인했다.
+- Docker integration artifact `docker-integration.json`에는 token·원본 inspect 없이 readiness, 상태, 후보 수, API latency와 복구 결과만 저장됐다. 5/10/30개 서비스의 평균 API 응답은 5.843/6.089/6.296ms, p95는 6.895/6.752/7.306ms였다. 단기 격리 관측이며 장시간 soak을 대체하지 않는다.
+- Phase 9 scheduled backup에 `flock` 기반 단일 실행 잠금을 추가했다. 격리 fake-Docker/SQLite 테스트에서 동시 실행을 exit 75로 거부하고 DB integrity check가 통과하는 백업 1개만 생성했다. Bash syntax와 test는 통과했고 로컬 ShellCheck는 미설치라 Linux workflow에서 확인한다.
 - `a634d44`의 CI 및 Docker integration/security workflow는 성공했다. Linux deployment workflow는 browser integration에서 allowlist fingerprint가 `host_id=None`을 사용해 실제 Service 기본값 `local`과 다르면서 실패했다. Demo fingerprint 계산을 모델 기본값과 일치시켰다.
 - 수정한 local 실제 FastAPI/SQLite + Playwright Demo는 manual, automatic, circuit 세 시나리오 모두 통과했다. 각각 Worker action 상태 및 executor call 수를 확인했고 예기치 않은 Worker 오류는 0건이다. 정제 JSON과 desktop/mobile 캡처는 `artifacts/verification/phase8/local-recovery-a634d44/`에 보존했다.
 - 다음 검증: 수정된 Demo를 포함하는 Linux workflow를 최신 commit에서 확인한다. `a634d44` Linux 실패는 수정 전 결과이며 성공으로 바꾸어 서술하지 않는다.
