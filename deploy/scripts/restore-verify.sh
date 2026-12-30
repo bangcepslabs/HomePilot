@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
+hp_require_install
+
+umask 077
+backup_dir="$HP_ROOT/backups"
+status_file="$HP_ROOT/automation-status/restore-verification.json"
+install -d -m 0700 "$backup_dir"
+install -d -m 0755 "$(dirname "$status_file")"
+
+exec {lock_fd}>"$backup_dir/.restore-verification.lock"
+if ! flock -n "$lock_fd"; then
+  echo "Another isolated restore verification is already running." >&2
+  exit 75
+fi
+
+started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+finished_at=""
+run_status="RUNNING"
+error_code=""
+backup_size=""
+scratch=""
+
+write_status() {
+  local completed="$1"
+  python3 - "$status_file" "$run_status" "$started_at" "$completed" "$backup_size" "$error_code" <<'PY'
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+destination = Path(sys.argv[1])
+status, started, finished, raw_size, error = sys.argv[2:]
+size = int(raw_size) if raw_size else None
+payload = {
+    "schema_version": 1,
+    "status": status,
+    "started_at_utc": started,
+    "finished_at_utc": finished or None,
+    "backup_size_bytes": size,
+    "error_code": error or None,
+}
+fd, temporary = tempfile.mkstemp(prefix=".restore-verification.", dir=destination.parent)
+try:
+    os.fchmod(fd, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
+        json.dump(payload, output, separators=(",", ":"), sort_keys=True)
+        output.write("\n")
+        output.flush()
+        os.fsync(output.fileno())
+    os.replace(temporary, destination)
+finally:
+    if os.path.exists(temporary):
+        os.unlink(temporary)
+PY
+}
+
+finish() {
+  local exit_code="$?"
+  trap - EXIT
+  if [[ "$exit_code" -eq 0 ]]; then
+    run_status="SUCCEEDED"
+  elif [[ "$run_status" == "RUNNING" ]]; then
+    run_status="FAILED"
+    [[ -n "$error_code" ]] || error_code="RESTORE_CHECK_FAILED"
+  fi
+  finished_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  if ! write_status "$finished_at"; then
+    echo "Unable to persist isolated restore verification status." >&2
+    [[ "$exit_code" -ne 0 ]] || exit_code=1
+  fi
+  if [[ -n "$scratch" && -d "$scratch" ]]; then
+    rm -rf -- "$scratch"
+  fi
+  exit "$exit_code"
+}
+trap finish EXIT
+
+backup=""
+while IFS= read -r candidate; do
+  [[ -n "$candidate" && -f "$candidate" && ! -L "$candidate" ]] || continue
+  [[ "$(basename -- "$candidate")" =~ ^homepilot-[0-9]{8}T[0-9]{6}Z\.db$ ]] || continue
+  if [[ -z "$backup" || "$candidate" -nt "$backup" ]]; then backup="$candidate"; fi
+done < <(find "$backup_dir" -maxdepth 1 -type f -name 'homepilot-????????T??????Z.db' -print)
+if [[ -z "$backup" ]]; then
+  error_code="NO_VERIFIED_BACKUP"
+  echo "No eligible HomePilot backup is available for isolated verification." >&2
+  exit 1
+fi
+
+backup_size="$(stat -c '%s' -- "$backup")"
+available_kib="$(df -Pk "$backup_dir" | awk 'NR == 2 { print $4 }')"
+required_kib=$(( (backup_size * 4 + 16777216 + 1023) / 1024 ))
+if [[ ! "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < required_kib )); then
+  error_code="INSUFFICIENT_SCRATCH_SPACE"
+  echo "Insufficient free space for an isolated restore verification copy." >&2
+  exit 1
+fi
+
+image="$(hp_image)"
+if [[ ! "$image" =~ @sha256:[a-f0-9]{64}$ ]]; then
+  error_code="IMAGE_NOT_DIGEST_PINNED"
+  echo "The configured HomePilot image is not digest pinned." >&2
+  exit 1
+fi
+
+scratch="$(mktemp -d "$backup_dir/.restore-check.XXXXXXXX")"
+chmod 0700 "$scratch"
+chown 10001:10001 "$scratch"
+install -o 10001 -g 10001 -m 0400 -- "$backup" "$scratch/input.db"
+if ! cmp -s -- "$backup" "$scratch/input.db"; then
+  error_code="BACKUP_COPY_MISMATCH"
+  echo "Isolated backup copy verification failed." >&2
+  exit 1
+fi
+install -o 10001 -g 10001 -m 0700 -d "$scratch/work"
+write_status ""
+
+if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
+  --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+  --pids-limit 64 --memory 512m --cpus 1.0 --user 10001:10001 --workdir /app \
+  --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+  --mount "type=bind,src=$scratch/input.db,dst=/verification/input.db,readonly" \
+  --mount "type=bind,src=$scratch/work,dst=/verification/work" \
+  --env HOMEPILOT_DATABASE_URL=sqlite:////verification/work/restored.db \
+  "$image" sh -c '
+    set -eu
+    python -c '\''import sqlite3; db=sqlite3.connect("file:/verification/input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close(); assert result == "ok"'\''
+    cp /verification/input.db /verification/work/restored.db
+    python -c '\''from alembic.config import Config; from alembic import command; config=Config("/app/alembic.ini"); config.set_main_option("sqlalchemy.url", "sqlite:////verification/work/restored.db"); command.upgrade(config, "head")'\''
+    python -c '\''import sqlite3; db=sqlite3.connect("file:/verification/work/restored.db", timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type=\"table\"")}; db.close(); assert result == "ok" and "alembic_version" in tables'\''
+  ' >"$scratch/container.stdout" 2>"$scratch/container.stderr"; then
+  error_code="RESTORE_CHECK_FAILED"
+  echo "Isolated restore verification failed; inspect the administrator automation status." >&2
+  exit 1
+fi
+
+echo "Isolated restore verification passed (SQLite integrity and Alembic head migration)."

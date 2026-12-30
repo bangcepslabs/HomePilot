@@ -169,7 +169,90 @@ def _read_backup_automation_summary(path) -> BackupAutomationStatusResponse:
         backup_size_bytes=latest.backup_size_bytes,
         age_seconds=age_seconds,
         history=history,
+        restore_verification=_read_restore_verification(path),
     )
+
+
+def _read_restore_verification(backup_summary_path) -> BackupRunSummary | None:
+    if backup_summary_path is None:
+        return None
+    path = os.fspath(backup_summary_path)
+    status_path = os.path.join(os.path.dirname(path), "restore-verification.json")
+    try:
+        descriptor = os.open(status_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(descriptor, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
+                raise ValueError("invalid restore status file")
+            payload = json.loads(stream.read(4097))
+    except FileNotFoundError:
+        return BackupRunSummary(
+            status="NO_RECORDED_RUN",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+        )
+    except (OSError, ValueError, json.JSONDecodeError):
+        return BackupRunSummary(
+            status="STATUS_INVALID",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+        )
+
+    try:
+        if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+            raise ValueError("unsupported restore status schema")
+        status_value = payload.get("status")
+        if status_value not in {"RUNNING", "SUCCEEDED", "FAILED"}:
+            raise ValueError("invalid restore status")
+        raw_size = payload.get("backup_size_bytes")
+        if raw_size is not None and (
+            not isinstance(raw_size, int) or isinstance(raw_size, bool) or raw_size < 0
+        ):
+            raise ValueError("invalid restore backup size")
+        started_raw = payload.get("started_at_utc")
+        finished_raw = payload.get("finished_at_utc")
+        started = _parse_status_time(started_raw)
+        finished = _parse_status_time(finished_raw)
+        if status_value == "RUNNING" and (started is None or finished is not None):
+            raise ValueError("invalid running restore state")
+        if status_value == "SUCCEEDED" and (
+            started is None or finished is None or raw_size is None
+        ):
+            raise ValueError("invalid successful restore state")
+        if status_value == "FAILED" and started is None:
+            raise ValueError("invalid failed restore state")
+        now = datetime.now(UTC)
+        reference = finished or started
+        if status_value == "SUCCEEDED" and reference and now - reference > timedelta(days=14):
+            status_value = "STALE"
+        if status_value == "RUNNING" and reference and now - reference > timedelta(hours=3):
+            status_value = "STALE"
+        return BackupRunSummary(
+            status=status_value,
+            started_at_utc=started,
+            finished_at_utc=finished,
+            backup_size_bytes=raw_size,
+        )
+    except (TypeError, ValueError, OverflowError):
+        return BackupRunSummary(
+            status="STATUS_INVALID",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+        )
+
+
+def _parse_status_time(value) -> datetime | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("invalid timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("timestamp must include a timezone")
+    return parsed.astimezone(UTC)
 
 
 def _local_time(request: Request, value: datetime | None) -> datetime | None:

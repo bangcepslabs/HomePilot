@@ -143,3 +143,11 @@ SQLite online backup? ????? ?? systemd timer ???? dry-run ?? ?? ?? ???? ????. Un
 - Linux deployment job은 bubblewrap의 explicit user namespace 및 nested user namespace 차단을 확인하고 host 파일 읽기·쓰기, host loopback 접근, runtime filesystem readonly, private `/tmp`, capability 0을 probe했다. Windows 로컬에서는 이 Linux-only 테스트 1개가 skip되고 나머지 2개가 통과했다.
 - Docker/security run에서 checkout Gitleaks, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM 및 격리 daemon 통합이 완료됐다. Full Soak은 실행하지 않았다. Trivy DB revision 및 전체 Git 이력 Gitleaks는 미확인이다.
 - 실제 Codex provider, 운영 credentials, production container sandbox는 호출·활성화하지 않았다. 이 결과는 Linux CI runner에서의 OS sandbox 경계 확인이며 운영 활성화 승인이 아니다.
+
+## 격리 복원 및 마이그레이션 검증
+
+`restore-verify.sh`는 백업 디렉터리의 최신 형식 적합 파일을 별도 임시 사본으로 만들고, digest 고정 HomePilot 이미지에서 SQLite 무결성 확인과 Alembic head 적용 및 사후 무결성 확인을 수행합니다. 검증 컨테이너는 네트워크가 없고 읽기 전용 root filesystem, capability 제거, 비루트 UID, 자원 제한을 사용합니다. 운영 DB 볼륨과 앱 컨테이너에는 복원 사본을 연결하지 않습니다. 임시 디렉터리는 해당 실행이 생성한 고유 경로만 종료 시 제거합니다.
+
+결과는 `/opt/HomePilot/automation-status/restore-verification.json`에 최소 상태·UTC 시각·백업 크기·허용된 오류 코드만 원자 저장합니다. API는 이 파일을 관리자 전용 백업 상태 응답의 별도 `restore_verification` projection으로 읽습니다. 오래된 성공은 14일 후 `STALE`로 표시합니다. 파일명, 경로, digest, DB 내용 및 컨테이너 오류 본문은 projection에 포함하지 않습니다.
+
+`deploy/systemd/homepilot-restore-verify.service` 및 `.timer`는 주간 실행 템플릿입니다. 이 저장소 작업은 Ubuntu에 unit을 복사하거나 timer를 활성화하지 않습니다. Service가 Docker daemon에 요청하는 권한은 daemon 수준에서 제한되지 않으므로 격리 컨테이너 옵션을 권한 경계 완료로 간주하지 않습니다. 운영 적용은 Docker Authorization Plugin 또는 동등한 daemon 수준 경계 검증 전까지 보류합니다.

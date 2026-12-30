@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly HomePilot isolated backup restore verification
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=homepilot-restore-verify.service
+
+[Install]
+WantedBy=timers.target

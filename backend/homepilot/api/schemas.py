@@ -67,6 +67,7 @@ class BackupAutomationStatusResponse(BaseModel):
     backup_size_bytes: int | None
     age_seconds: int | None
     history: list[BackupRunSummary]
+    restore_verification: BackupRunSummary | None = None
 
 
 class WorkerHealthHistoryEntry(BaseModel):

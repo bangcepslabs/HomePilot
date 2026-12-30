@@ -60,6 +60,20 @@ PY
 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/restore.sh" "$backup" --yes
 restored="$(docker compose --project-name homepilot --env-file "$install_dir/.env.production" -f "$install_dir/deploy/compose.yaml" exec -T app python -c 'import os; print(sum(n.startswith("restored-") for n in os.listdir("/data")))' | tr -d '\r')"
 test "$restored" = 1
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/backup.sh"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/restore-verify.sh"
+python3 - "$install_dir/automation-status/restore-verification.json" <<'PY'
+import json, pathlib, sys
+status = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+assert status["schema_version"] == 1
+assert status["status"] == "SUCCEEDED"
+assert status["backup_size_bytes"] > 0
+assert status["error_code"] is None
+assert set(status) == {
+    "schema_version", "status", "started_at_utc", "finished_at_utc",
+    "backup_size_bytes", "error_code",
+}
+PY
 
 cat > "$RUNNER_TEMP/Dockerfile.updated" <<EOF
 FROM $image
@@ -85,6 +99,7 @@ cat > "$evidence" <<EOF
 - Update: passed after migration check on a disposable SQLite copy.
 - Online backup: passed and SQLite integrity check passed.
 - Restore: passed to a separate database file; active DB was retained.
+- Isolated restore verification: passed SQLite integrity check, Alembic head migration, and post-migration integrity check in a network-disabled, read-only container with a disposable scratch database.
 - Image rollback: passed with DB retained.
 - Readiness before/after update and rollback: passed.
 - Cleanup: workflow removes only the project resources and volume named above; registry container is test-only.

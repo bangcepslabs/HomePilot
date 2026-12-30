@@ -152,6 +152,20 @@ def test_backup_automation_status_is_admin_only_and_never_returns_backup_identit
         ),
         encoding="utf-8",
     )
+    (tmp_path / "restore-verification.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "status": "SUCCEEDED",
+                "started_at_utc": "2026-12-29T03:00:00Z",
+                "finished_at_utc": "2026-12-29T03:01:00Z",
+                "backup_size_bytes": 8192,
+                "error_code": None,
+                "backup_path": "/private/path/should-not-leak.db",
+            }
+        ),
+        encoding="utf-8",
+    )
     settings = Settings(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'backup-api.db'}",
@@ -170,9 +184,12 @@ def test_backup_automation_status_is_admin_only_and_never_returns_backup_identit
     assert result["status"] == "STALE"
     assert result["backup_size_bytes"] == 4096
     assert result["history"][0]["status"] == "FAILED"
+    assert result["restore_verification"]["status"] == "SUCCEEDED"
+    assert result["restore_verification"]["backup_size_bytes"] == 8192
     assert "backup_name" not in result
     assert "backup_sha256" not in result
     assert "private-backup-name.db" not in response.text
+    assert "/private/path" not in response.text
 
 
 def test_backup_automation_status_fails_closed_for_invalid_files(tmp_path) -> None:
@@ -220,6 +237,7 @@ def test_backup_automation_status_marks_abandoned_running_job_stale(tmp_path) ->
         response = client.get("/api/v1/automation/backup")
     assert response.status_code == 200
     assert response.json()["status"] == "STALE"
+    assert response.json()["restore_verification"]["status"] == "NO_RECORDED_RUN"
 
 
 def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:
