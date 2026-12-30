@@ -203,3 +203,9 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 미완료: Worker heartbeat/last-progress 기반 정체 감지, backup 상태 UI·격리 복원 스케줄, 전체 통합 검증 및 90분 Soak. 운영 executor/AI/Docker 권한 경계는 여전히 검증 대상이다.
 - Push 이후 CI run `52718622732`에서 새 worker 상태 UI가 기존 Preferences E2E의 `.system-list:last()` 선택자를 바꿔 2개 viewport 테스트가 잘못된 목록을 조회하는 회귀를 확인했다. API/worker 상태 구현 결함은 아니며, 경계 상태 목록을 `Host Agent` 포함으로 특정하고 worker 상태도 E2E fixture에 추가했다. 수정 후 로컬 desktop/mobile 해당 E2E 2개가 통과했다.
 - 같은 SHA의 Linux deployment run `52718622736`은 성공했다. Docker 통합·보안 run `52718622610`은 확인 시점에 진행 중이었다. E2E selector 수정 후 새 SHA에서 기본 CI 재검증이 필요하다.
+## 2026-12-30 Worker loop 상태 가시성 CI 종료 결과
+
+- 코드 및 E2E 수정 SHA `9cfeca97606bdda8ecec8130aec3acafc490bbfc`에서 기본 CI run `52719229182`와 Docker 통합·보안 run `52719229218`이 전체 성공했다. Linux 배포 사전검증은 선행 코드 SHA `84d57f92e7aa32a065e8f009d54c24989ea71b4b`에서 run `52718622736` 성공이다.
+- 기본 CI는 backend pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime 이미지 build/Trivy, frontend typecheck/ESLint/Vitest/production build/Playwright를 포함한다. Docker workflow는 Docker 통합 및 negative tests, Gitleaks, runtime/Collector Trivy, CycloneDX SBOM을 포함한다.
+- 90분 Full Soak은 push workflow에서 실행되지 않았다. 전체 제품 완성 및 성능 목표는 미완료로 유지한다.
+- 코드 변경 뒤 docs-only 상태 기록은 다음에 필요한 경우 성공한 동일 코드 SHA 검증을 참조하고 장시간 검증을 반복하지 않는다.

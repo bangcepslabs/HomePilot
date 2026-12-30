@@ -61,4 +61,4 @@
 ### 2026-12-30 추가 진행 기록
 
 - Phase 9 관측성: 백엔드 background loop task 생존 상태를 관리자 시스템 상태 API와 환경설정의 Integration boundaries 화면에서 확인하도록 추가했다. 현재 상태는 task alive/done 정보만 제공하며 heartbeat, 진행 정체, 큐 지연 및 백업 자동화 상태는 미구현이다. 실제 operation monitoring 완료로 간주하지 않는다.
-- 이번 변경 검증: backend API contract 17 passed, Ruff 통과, frontend typecheck/ESLint/Vitest 12 passed/production build 통과. 실제 Ubuntu 환경 및 장시간 soak 검증은 수행하지 않았다.- CI 후속: worker status UI 추가로 Preferences Playwright가 목록 위치에 결합된 기존 선택자 회귀를 보였다. semantic content 기반 selector로 수정했고 desktop/mobile 2개 대상 E2E는 통과. 최신 후속 커밋 CI에서 전체 재확인 예정.
+- 이번 변경 검증: backend API contract 17 passed, Ruff 통과, frontend typecheck/ESLint/Vitest 12 passed/production build 통과. 실제 Ubuntu 환경 및 장시간 soak 검증은 수행하지 않았다.- CI 후속: worker status UI 추가로 Preferences Playwright가 목록 위치에 결합된 기존 선택자 회귀를 보였다. semantic content 기반 selector로 수정했고 desktop/mobile 2개 대상 E2E는 통과. 최신 후속 커밋 CI에서 전체 재확인 예정.- 최신 검증 결과: SHA `9cfeca97606bdda8ecec8130aec3acafc490bbfc`의 기본 CI run `52719229182` 및 Docker 통합·보안 run `52719229218` 전체 성공. Linux 배포 사전검증 run `52718622736`은 직전 기능 코드 SHA에서 성공. Full Soak은 push에서 skip 됐고 미실행이다.
