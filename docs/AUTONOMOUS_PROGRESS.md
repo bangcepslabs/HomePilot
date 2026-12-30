@@ -599,3 +599,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증: frontend typecheck, ESLint, Vitest 32개, production build 통과. Desktop/mobile Chromium fixture Playwright는 legacy frame 연결 수정 뒤 통과했고, 추가 24종 경로의 기존 E2E/CI 증거는 재사용한다. 합성 브라우저 fixture이며 실제 FastAPI 연동 검증으로 간주하지 않는다.
 - 화면 evidence는 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png` 및 legacy primary pose `desktop-work-main.png`, `mobile-work-main.png`다. 24종용 atlas는 RGBA WebP 1,307,484 bytes, 6종 legacy atlas는 정사각 셀 3×2 RGBA WebP 593,862 bytes다. 빌드에서 자산은 JS와 분리되지만 virtual office scene 초기화 때 로드한다. 두 번째 atlas 추가 후 5/10/30 성능, CPU/RAM, heap, 물리 GPU 및 장기 자원은 미측정이다.
 - 전체 Goal은 계속 미완료다. 캐릭터별 더 풍부한 전신 움직임, 회의/휴게실 상호작용, 전면 collision 검증과 성능 목표가 남는다. Docker 운영 권한 경계·Executor 및 Ubuntu 운영 검증도 계속 비활성/미완료다.
+
+### 2026-12-31 두 작업 atlas 적용 후 5/10/30 fixture 표본
+
+- 기존 비교 방식(1440×1000, DPR 1, 2초 warmup, 8×1초 표본)을 유지해 신규 6종 legacy working atlas 포함 상태를 확인했다. Browser renderer는 Windows Chrome ANGLE Vulkan SwiftShader다. 별도 물리 GPU 결과가 아니다.
+- Desktop 5/10/30 평균 frame은 34.00/33.96/34.10ms, mobile은 34.00/34.69/34.34ms였다. 30FPS ticker cap이 있으므로 모두 처리 여유를 나타내지 않으며 목표 FPS 개선을 입증하지 않는다. 표본 중 일회성 66.6–100ms max frame도 있었고 원인 귀속은 하지 않았다.
+- 동시 desktop/mobile 실행은 SwiftShader 경합으로 60초 test timeout을 넘겼다. 같은 테스트를 `--workers=1`로 실행하자 desktop 33.8초와 mobile 38.9초에 각각 통과했다. 기준/timeout은 바꾸지 않았다.
+- JSON은 `artifacts/verification/product/office-performance/rendering-desktop.json`, `rendering-mobile.json`; 각 5/10/30 화면도 같은 디렉터리에 있다. CPU/RAM, JS heap, 장기 안정성 및 실제 GPU는 미측정이며 전체 성능 목표는 미완료다.

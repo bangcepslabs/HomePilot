@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | 5/10/30 표본 계측 추가. 책상 가구 Graphics를 묶고 상태 모니터는 분리했다. 두 번째 작업 atlas를 scene 초기화 시 함께 요청하도록 추가했으므로 기존 SwiftShader 수치는 이전 자산 구성 기준이며 새 구성 성능을 대표하지 않는다. 기존 표본은 30FPS ticker 상한으로 개선을 입증하지 못함 | 새 작업 atlas 포함 5/10/30 동등 조건 재측정, CPU/RAM/heap, 장기 측정, 물리 GPU 및 동등한 연속 실행 비교 |
+| 20 | 가상 사무실 Pixi 렌더링 | 신규 legacy 작업 atlas 포함 동일 viewport/DPR/샘플 설정에서 fixture 5/10/30 계측. Desktop 평균 frame 34.00/33.96/34.10ms, mobile 34.00/34.69/34.34ms. SwiftShader이며 ticker 30FPS 상한이라 개선을 입증하지 않음 | CPU/RAM/heap, 장기 측정, 물리 GPU 및 CPU 경합 통제 비교 |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현, browser E2E에서 static icon cache와 API 미캐시를 desktop/mobile emulation으로 확인 | 실제 iOS/Android 설치 UX, offline 복구와 네트워크 전환 실기기 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
