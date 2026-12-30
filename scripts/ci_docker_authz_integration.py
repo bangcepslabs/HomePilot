@@ -126,12 +126,15 @@ def wait_for_daemon(name: str, ca: Path, cert: Path, key: Path) -> tuple[str, ss
     error_lines = []
     for line in (logs.stdout + "\n" + logs.stderr).splitlines():
         lowered = line.casefold()
-        if not any(marker in lowered for marker in ("error", "failed", "fatal", "plugin")):
+        if not any(
+            marker in lowered
+            for marker in ("level=error", "error=", "failed to", "fatal", "authorization plugin")
+        ):
             continue
         safe_line = line.replace("/homepilot-authz", "[test-path]")
         safe_line = safe_line[:240]
         error_lines.append(safe_line)
-    summary = " | ".join(error_lines[:8]) or "no_error_line"
+    summary = " | ".join(error_lines[-8:]) or "no_error_line"
     raise IntegrationFailure(
         f"dind_readiness_timeout:{type(last_error).__name__};"
         f"state={state or 'unknown'};daemon={summary}"
