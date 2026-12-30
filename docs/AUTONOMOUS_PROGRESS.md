@@ -429,9 +429,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 첫 후속 SHA `a11ccbd`는 test import 위치 오류로 pytest collection이 중단됐다. 기존 repo pattern과 맞게 `Base` import를 고친 `a14889d8fc968c419a857cf7252e3fdc473bf80b`에서 기본 CI `52782973176`과 Docker 통합·보안 `52782973201` 전체가 성공했다. Backend 221 passed/1 skipped이며 격리 Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, Trivy, SBOM 및 daemon integration job도 통과했다. Full Soak은 skip됐다.
 - 이번 변경은 제품 이벤트 처리 코드를 변경하지 않는다. Windows 기본 Python에는 `argon2`/Ruff 등 backend 개발 의존성이 없어 해당 테스트를 로컬 실행하지 못했고, Python compileall만 확인했다.
 
-### 모바일 가상 사무실 pinch zoom
+### 모바일 가상 사무실 pinch zoom 및 camera pan 저장
 
-- `OfficeCanvas`가 두 개의 활성 pointer 거리와 중심을 사용해 확대/축소하며 확대 중심 아래 장면 위치를 유지한다. 축척 범위는 기존 버튼과 동일하게 65~160%이고, zoom 값은 기존 office preferences에 저장한다. CSS는 세로 페이지 pan을 유지하면서 브라우저 기본 pinch zoom이 app zoom을 가로채지 않도록 한다.
-- Mobile Chromium CDP touch E2E를 구현 전 추가해 100%에서 160%로 확대하고 localStorage 설정을 갱신하는 동작이 없는 상태에서 실패하는 것을 확인했다. 최소 구현 후 같은 E2E가 통과했다. Desktop 프로젝트에서는 mobile-only 테스트를 건너뛴다.
-- 검증: typecheck, ESLint, Vitest 20개, production build 및 기본 `npm run e2e`가 통과했다. Playwright 36개 중 33개 통과, 3개 skip(Desktop의 mobile-only pinch 1개, 격리 FastAPI 미기동으로 보호된 live AI E2E 2개)이다. 6 worker 첫 실행에서 WebGL canvas `data-ready`가 설정되지 않은 실패 2건이 있었고, 단일 worker와 기본 실행을 2 worker로 제한한 뒤 전체 E2E가 통과했다. 이는 headless WebGL 병렬 초기화 자원 경합과 일치하지만 원인을 별도 profiler로 확정하지는 않았다. fixture suite의 선택적 미mock API가 localhost:8094로 연결을 시도하며 ECONNREFUSED 로그를 내지만, 관련 E2E는 통과했다.
-- camera pan 위치 저장, 실제 iOS Safari 및 실기기 제스처는 검증하지 않았다. E2E는 Chromium touch emulation에서 확인했으며 실제 GPU/mobile 기기 성능을 의미하지 않는다.
+- `OfficeCanvas`가 두 pointer 거리와 중심을 사용해 확대/축소하며 확대 중심 아래 장면 위치를 유지한다. 축척은 65~160%이고 기존 office preferences에 확대율과 camera pan offset을 저장한다. 저장된 pan은 유한값과 ±4096 픽셀 범위로 검증하고, 화면 맞춤 동작은 zoom과 pan을 모두 초기화한다.
+- Mobile Chromium CDP touch E2E는 100%에서 160%까지 확대하고 저장 설정을 확인한다. 별도 browser E2E는 빈 바닥 영역을 끌어 pan한 뒤 localStorage 값과 reload 후 복원을 확인한다. 두 동작 모두 첫 구현에서 실패했으며 연결 뒤 통과했다.
+- 최종 로컬 검증: typecheck, ESLint(경고 0), Vitest 20개, production build 통과. 기본 `npm run e2e`: 38개 중 35개 통과, 3개 skip(Desktop mobile-only pinch 1개, 격리 FastAPI 미기동으로 live AI E2E 2개). 6 worker에서 WebGL 초기화 실패 2건을 관측해 기본 worker를 2로 제한했고, 이후 전체 suite가 통과했다. 이는 headless renderer 병렬 자원 경합과 일치하나 별도 profiler로 원인을 확정하지는 않았다. fixture suite의 일부 미mock API는 localhost:8094 ECONNREFUSED 로그를 내지만 관련 테스트는 통과했다.
+- camera pan과 zoom은 브라우저 로컬 설정에만 저장한다. 실제 iOS Safari/실기기 제스처와 실제 GPU 성능은 검증하지 않았다.
+- pinch 지원 및 Playwright worker 제한만 포함한 커밋 `c33f821aaa67332ffe744cf20be6ea0b97bb5cfc`는 원격 기본 CI `52786401943`, Docker 통합·보안 `52786402177` 전체 성공했다. camera pan 저장은 그 뒤 추가한 별도 로컬 변경이며, 이 결과는 아직 해당 최신 변경의 원격 검증을 의미하지 않는다.

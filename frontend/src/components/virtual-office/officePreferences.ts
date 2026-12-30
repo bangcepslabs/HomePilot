@@ -14,6 +14,7 @@ type OfficePreferences = {
   decorations: boolean;
   columns: 3 | 4 | 5;
   zoom: number;
+  pan: OfficePosition;
   getCharacter: (id: string, fallback: string) => CharacterPreference;
   saveCharacter: (id: string, preference: CharacterPreference) => void;
   setOrder: (ids: string[]) => void;
@@ -22,12 +23,13 @@ type OfficePreferences = {
   setDecorations: (decorations: boolean) => void;
   setColumns: (columns: number) => void;
   setZoom: (zoom: number) => void;
+  setPan: (pan: OfficePosition) => void;
   reset: () => void;
 };
 
 const validRole = (value: unknown): value is OfficeRole => typeof value === "string" && officeRoles.includes(value as OfficeRole);
 export const safeDisplayName = (value: string, fallback: string) => value.replace(/[<>]/g, "").trim().slice(0, 32) || fallback.slice(0, 32);
-const defaults = { characters: {} as Record<string, CharacterPreference>, order: [] as string[], positions: {} as Record<string, OfficePosition>, look: "FOLLOW_APP" as OfficeLook, decorations: true, columns: 5 as 3 | 4 | 5, zoom: 1 };
+const defaults = { characters: {} as Record<string, CharacterPreference>, order: [] as string[], positions: {} as Record<string, OfficePosition>, look: "FOLLOW_APP" as OfficeLook, decorations: true, columns: 5 as 3 | 4 | 5, zoom: 1, pan: { x: 0, y: 0 } as OfficePosition };
 
 export const useOfficePreferences = create<OfficePreferences>()(persist((set, get) => ({
   ...defaults,
@@ -39,8 +41,9 @@ export const useOfficePreferences = create<OfficePreferences>()(persist((set, ge
   setDecorations: (decorations) => set({ decorations: Boolean(decorations) }),
   setColumns: (columns) => set({ columns: columns === 3 || columns === 4 ? columns : 5 }),
   setZoom: (zoom) => set({ zoom: Math.max(0.65, Math.min(1.6, Number.isFinite(zoom) ? zoom : 1)) }),
+  setPan: (pan) => set({ pan: { x: Number.isFinite(pan.x) ? Math.max(-4_096, Math.min(4_096, Math.round(pan.x))) : 0, y: Number.isFinite(pan.y) ? Math.max(-4_096, Math.min(4_096, Math.round(pan.y))) : 0 } }),
   reset: () => set(defaults),
-}), { name: "homepilot.office.preferences.v1", storage: createJSONStorage(() => localStorage), version: 1, partialize: (state) => ({ characters: state.characters, order: state.order, positions: state.positions, look: state.look, decorations: state.decorations, columns: state.columns, zoom: state.zoom }) as OfficePreferences, merge: (persisted, current) => {
+}), { name: "homepilot.office.preferences.v1", storage: createJSONStorage(() => localStorage), version: 1, partialize: (state) => ({ characters: state.characters, order: state.order, positions: state.positions, look: state.look, decorations: state.decorations, columns: state.columns, zoom: state.zoom, pan: state.pan }) as OfficePreferences, merge: (persisted, current) => {
   const value = persisted as Partial<OfficePreferences> | undefined;
   const characters: Record<string, CharacterPreference> = {};
   for (const [id, item] of Object.entries(value?.characters ?? {})) {
@@ -53,5 +56,8 @@ export const useOfficePreferences = create<OfficePreferences>()(persist((set, ge
     const x = Number(item.x); const y = Number(item.y);
     if (Number.isFinite(x) && Number.isFinite(y) && x >= 64 && x <= 956 && y >= 360 && y <= 100_000) positions[id] = { x, y };
   }
-  return { ...current, characters, order: Array.isArray(value?.order) ? [...new Set(value.order.filter((id): id is string => typeof id === "string" && id.length <= 128))].slice(0, 100) : [], positions, look: value?.look === "DAY" || value?.look === "NIGHT" ? value.look : "FOLLOW_APP", decorations: value?.decorations !== false, columns: value?.columns === 3 || value?.columns === 4 ? value.columns : 5, zoom: Math.max(0.65, Math.min(1.6, Number(value?.zoom) || 1)) };
+  const rawPan = value?.pan as Partial<OfficePosition> | undefined;
+  const pan = { x: Number(rawPan?.x), y: Number(rawPan?.y) };
+  const safePan = { x: Number.isFinite(pan.x) ? Math.max(-4_096, Math.min(4_096, Math.round(pan.x))) : 0, y: Number.isFinite(pan.y) ? Math.max(-4_096, Math.min(4_096, Math.round(pan.y))) : 0 };
+  return { ...current, characters, order: Array.isArray(value?.order) ? [...new Set(value.order.filter((id): id is string => typeof id === "string" && id.length <= 128))].slice(0, 100) : [], positions, look: value?.look === "DAY" || value?.look === "NIGHT" ? value.look : "FOLLOW_APP", decorations: value?.decorations !== false, columns: value?.columns === 3 || value?.columns === 4 ? value.columns : 5, zoom: Math.max(0.65, Math.min(1.6, Number(value?.zoom) || 1)), pan: safePan };
 } }));

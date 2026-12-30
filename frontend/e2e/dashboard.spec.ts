@@ -256,6 +256,24 @@ test("mobile virtual office pinch zoom updates the saved zoom setting", async ({
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.zoom)).toBe(1.6);
 });
 
+test("virtual office camera pan persists across reloads", async ({ page }) => {
+  await page.goto("/demo/office");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  await page.mouse.move(bounds!.x + bounds!.width * 0.12, bounds!.y + bounds!.height * 0.12);
+  await page.mouse.down();
+  await page.mouse.move(bounds!.x + bounds!.width * 0.22, bounds!.y + bounds!.height * 0.18, { steps: 4 });
+  await page.mouse.up();
+  const savedPan = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.pan);
+  expect(savedPan).toEqual({ x: expect.any(Number), y: expect.any(Number) });
+  expect(Math.abs(savedPan.x) + Math.abs(savedPan.y)).toBeGreaterThan(0);
+  await page.reload();
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.pan)).toEqual(savedPan);
+});
+
 test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
   const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
   const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));

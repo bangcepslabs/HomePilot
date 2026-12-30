@@ -5,7 +5,7 @@
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
 | 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스의 충돌 없는 자동 배정, 수동 선택 저장/복원. 신규 24종에도 WORKING 전용 포즈를 연결했다. reduced-motion·UNKNOWN/STALE 표시와 마지막 행 clip 보정 포함. 부분 완료 | 자연스러운 걷기·방 이동·상호작용, 작업 아닌 역할 포즈, 캐릭터 간 충돌, 장기 자원/실제 GPU 측정 |
-| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동과 모바일 pinch zoom 및 확대율 저장 구현. 포화된 저장 배치에서 바닥을 확장하고 desk/character 겹침을 방지. 부분 완료 | 독립 방 navigation, lounge/interaction, 가구 polygon 충돌 회피, 역할 기반 이동, camera pan 위치 저장 |
+| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동, 모바일 pinch zoom 및 확대율·camera pan 저장 구현. 포화된 저장 배치에서 바닥을 확장하고 desk/character 겹침을 방지. 부분 완료 | 독립 방 navigation, lounge/interaction, 가구 polygon 충돌 회피, 역할 기반 이동 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
