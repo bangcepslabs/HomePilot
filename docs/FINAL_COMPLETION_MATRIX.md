@@ -122,6 +122,16 @@ Worker health snapshot? 5? ?? ???? 30? ?? ???? SQLite? ????, ??? ?? ?? ?? API ? 
 
 Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend typecheck/ESLint/Vitest 14/build ? desktop/mobile E2E 2? ????. Alembic full upgrade? ?? ??? ??? ????.
 
+### 2026-12-31 걷기 pose 연결 결과
+
+| 항목 | 상태 | 근거 및 남은 조건 |
+|---|---|---|
+| 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. `/demo/office` desktop/mobile E2E 통과. |
+| 30종 전체 고유 걷기·작업 frame animation | 미완료 | 첫 6종 및 지속 반복 frame, 역할별 작업 동작이 아직 완성되지 않음. |
+| 가구 충돌 및 공간 상호작용 | 미완료 | 회의실 동선은 장식 경로이며 전체 furniture collision을 검사하지 않음. |
+| 실제 관측 상태 기반 작업 이동 | 미완료 | API 상태 표시는 유지되지만, IDLE 회의 이동은 명시적으로 장식 동작임. |
+| 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
+
 ## 2026-12-30 Phase 9 격리 복원 검증
 
 - `restore-verify.sh`, 관리자 전용 상태 projection 및 UI 표시, 주간 systemd unit 템플릿, Linux deployment lifecycle 검증 단계를 추가했다.

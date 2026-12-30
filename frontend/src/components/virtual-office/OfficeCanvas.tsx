@@ -3,6 +3,7 @@ import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Text
 const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", import.meta.url).href;
 const uniqueCharacterAtlasUrl = new URL("../../assets/office-characters-v2.png", import.meta.url).href;
 const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-working-v1.png", import.meta.url).href;
+const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-walking-v1.png", import.meta.url).href;
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
@@ -69,7 +70,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
+    let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; walkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = 0; let dragY = 0; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     const scale = () => app && mount.getBoundingClientRect().width ? app.canvas.width / mount.getBoundingClientRect().width : 1;
     const localPoint = (event: PointerEvent) => { const rect = mount.getBoundingClientRect(); const factor = scale(); return { x: (event.clientX - rect.left) * factor, y: (event.clientY - rect.top) * factor }; };
@@ -123,6 +124,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       });
       mount.dataset.appearanceCount = String(new Set(appearanceIds).size);
       mount.dataset.uniqueWorkingPoseCount = String(list.filter((item, index) => item.state === "WORKING" && appearanceIds[index]! >= 6).length);
+      mount.dataset.uniqueWalkingPoseCount = String(list.filter((item, index) => item.state === "IDLE" && appearanceIds[index]! >= 6).length);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const c = new Graphics();
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
@@ -142,8 +144,9 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
               : uniqueCharacterFrames[identity - 6];
           if (texture) {
             const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45;
+            const walkingTexture = item.state === "IDLE" && identity >= 6 ? uniqueWalkingCharacterFrames[identity - 6] : undefined;
             const shadow = new Graphics(); shadow.ellipse(0, 0, 15, 3).fill({ color: 0x19232c, alpha: 0.28 }); shadow.x = pos.x; shadow.y = pos.y + 45; scene.addChild(shadow, sprite);
-            characters.push({ sprite, shadow, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
+            characters.push({ sprite, idleTexture: texture, walkingTexture, shadow, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
             canvasCharacter = characters.at(-1);
           }
         } else if (item.state === "OFFLINE" && editingRef.current) {
@@ -162,13 +165,14 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     };
     redrawRef.current = draw;
     void (async () => { try {
-      const [atlas, uniqueAtlas, uniqueWorkingAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl)]);
+      const [atlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWalkingAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl)]);
       characterFrames = makeCharacterFrames(atlas);
       uniqueCharacterFrames = makeUniqueCharacterFrames(uniqueAtlas);
       uniqueWorkingCharacterFrames = makeUniqueCharacterFrames(uniqueWorkingAtlas);
-      if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; return; }
+      uniqueWalkingCharacterFrames = makeUniqueCharacterFrames(uniqueWalkingAtlas);
+      if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; return; }
       const next = new Application(); await next.init({ width: 1020, height: officeSceneHeight(servicesRef.current.length, columnsRef.current), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
-      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
+      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
         frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
@@ -177,7 +181,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
           mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
         }
         if (motionRef.current || editingRef.current) return;
-        let walking = 0; let meetingVisitors = 0;
+        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0;
         for (const item of characters) {
           if (preferencesRef.current[item.id]?.animation === false) {
             item.sprite.x = item.baseX; item.sprite.y = item.baseY; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY; item.sprite.rotation = item.baseRotation; if (item.shadow) { item.shadow.x = item.baseX; item.shadow.y = item.baseY; }
@@ -186,6 +190,8 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
           const phase = ticker.lastTime / 440 + item.index;
           if (item.state === "IDLE") {
             const frame = ambientOfficeFrame(ticker.lastTime, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length);
+            const desiredTexture = frame.walking ? item.walkingTexture : item.idleTexture;
+            if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;
             const stride = frame.walking ? Math.abs(Math.sin(ticker.lastTime / 125 + item.index * 1.7)) : 0;
             item.sprite.x = frame.x; item.sprite.y = frame.y - stride * 3.2; item.sprite.scale.x = characterFacingScale(item.baseScaleX, frame.facing);
             item.sprite.scale.y = item.baseScaleY * (1 + stride * 0.035); item.sprite.rotation = item.baseRotation + (frame.walking ? Math.sin(ticker.lastTime / 125 + item.index * 1.7) * 0.035 : 0);
@@ -199,6 +205,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
             }
             if (item.status) { item.status.x = frame.inMeetingRoom || frame.walking ? frame.x : item.baseX; item.status.y = frame.inMeetingRoom || frame.walking ? frame.y + 17 : item.baseY + 75; }
             if (frame.walking) walking += 1;
+            if (frame.walking && item.walkingTexture) uniqueWalking += 1;
             if (frame.inMeetingRoom) meetingVisitors += 1;
           } else {
             if (item.state === "WORKING") {
@@ -213,13 +220,13 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
           }
         }
-        mount.dataset.walkingCount = String(walking); mount.dataset.meetingVisitors = String(meetingVisitors);
+        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.meetingVisitors = String(meetingVisitors);
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
-    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); mount.removeEventListener("keydown", keydown); };
+    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); mount.removeEventListener("keydown", keydown); };
   }, []);
   const sceneHeight = officeSceneHeight(services.length, columns);
   const staleCount = services.filter((item) => item.service.health_state === "STALE").length;
