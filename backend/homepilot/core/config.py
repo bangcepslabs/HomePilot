@@ -125,7 +125,6 @@ class Settings(BaseSettings):
     ai_provider: str = Field(default="RULE", pattern="^(RULE|MOCK|CODEX_CLI)$")
     ai_codex_enabled: bool = False
     ai_codex_executable: str = "codex"
-    ai_codex_home: Path | None = None
     ai_codex_timeout_seconds: int = Field(default=120, ge=1, le=120)
     ai_daily_call_limit: int = Field(default=3, ge=1, le=100)
     ai_concurrency: int = Field(default=1, ge=1, le=1)
@@ -319,8 +318,6 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Codex CLI provider is disabled in production pending Phase 8 isolation"
             )
-        if self.ai_codex_enabled and self.ai_codex_home is None:
-            raise ValueError("Codex CLI requires a separately managed CODEX_HOME")
         if self.ai_provider == "MOCK" and self.environment is not RuntimeEnvironment.TEST:
             raise ValueError("Mock AI provider is available only in test environments")
         if self.ai_provider == "CODEX_CLI" and not self.ai_codex_enabled:

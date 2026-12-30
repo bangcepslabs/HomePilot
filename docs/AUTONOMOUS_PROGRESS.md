@@ -155,3 +155,10 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 데스크톱/모바일 Playwright에서 no-preference → reduce → no-preference 전환 검증이 통과했다. 프론트엔드 typecheck, Vitest 11개, ESLint, production build도 통과했다.
 - 앞선 `5d08d81529f4f155b0a1821c732144d89d9f0141` 커밋은 기본 CI `52669455323`, Linux 배포 검사 `52669455337`, Docker 통합·보안 `52669455342`가 모두 성공했다. 이번 로컬 UI 수정은 아직 별도 CI 대상이 아니며 변경 커밋에서 검증한다.
 - 남은 큰 항목은 30종 고유 캐릭터/실제 이동 애니메이션, 독립 Linux AI 격리와 제한 네트워크, Docker daemon 수준 권한 경계, 운영 Executor 연결, 장기 운영 검증이다. 이 변경은 OS sandbox나 운영 권한 경계를 해결한 것으로 보지 않는다. 운영 AI/Executor/Docker는 계속 비활성 상태다.
+
+## 2026-12-30 AI Runner OS sandbox 구현
+
+- 선택적 Codex CLI 실행을 Linux bubblewrap으로 감싸도록 연결했다. 실행은 새 user/PID/IPC/UTS/network namespace, read-only runtime, 격리된 요청 작업 디렉터리와 별도 임시 HOME을 사용한다. 운영 DB, host `/run`, Docker socket, 전체 filesystem 및 기존 host `CODEX_HOME`은 노출하지 않는다.
+- bubblewrap이 없거나 Linux가 아니면 Codex Provider는 `UNAVAILABLE`로 닫힌다. sandbox 안에는 네트워크 장치가 없으므로 외부 AI 호출은 불가능하며 실제 AI 요청을 하지 않는다. 이는 OS 경계 구현이지 provider 외부 연동 완료가 아니다.
+- `tests/test_ai_runner_sandbox.py`는 sandbox subprocess가 host 임시 marker를 읽거나 외부 TCP 연결을 하지 못하는지 검사한다. Windows 로컬에서 새 테스트는 OS 차이로 skip됐고, Codex 관련 backend 테스트 24개와 Ruff/compileall은 통과했다. Linux deployment workflow에 bubblewrap 설치 및 강제 실행 단계를 추가해 실제 격리 증거는 그 workflow에서 확보한다.
+- 다음 단계는 최신 commit의 Linux sandbox 테스트 결과 확인이다. namespace 생성이 runner 정책에 막히면 성공으로 처리하지 않고 실패 원인에 맞춰 격리 방식을 재검토한다. 실제 Codex 실행, auth credential 전달과 egress proxy는 사용하지 않는다.

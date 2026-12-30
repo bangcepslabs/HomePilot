@@ -20,7 +20,7 @@
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
-| 17 | Codex CLI provider | 실제 호출 금지 | OS sandbox·계정 정책·과금 조건 검증 후 판단 |
+| 17 | Codex CLI provider | Linux bubblewrap OS 격리 경로 구현, network와 host CODEX_HOME 접근 차단; 격리 CI 실행 대기 | 실제 외부 provider 연결 및 credential 전달은 Goal 범위 밖, production 비활성 유지 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |

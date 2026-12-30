@@ -36,6 +36,11 @@ from homepilot.services.ai_analysis import (
 from sqlalchemy import func, select
 
 
+class _TestOnlyPassthroughSandbox:
+    def wrap(self, command: list[str], workdir: str) -> list[str]:
+        return command
+
+
 def _independent_ai_worker(database_url: str, calls_path: str, start_event) -> None:
     settings = Settings(
         _env_file=None,
@@ -167,10 +172,24 @@ def test_fake_codex_cli_executes_fixed_read_only_contract_and_validates_output(t
         "'evidence_refs':[],'uncertainty':[],'recommended_checks':[],"
         "'recommended_actions':[],'limitations':[],'generated_at':'2026-01-01T00:00:00Z'},open(p,'w'))"
     )
-    provider = CodexCLIProvider(sys.executable, timeout_seconds=3, command_prefix=("-c", script))
+    provider = CodexCLIProvider(
+        sys.executable,
+        timeout_seconds=3,
+        command_prefix=("-c", script),
+        sandbox=_TestOnlyPassthroughSandbox(),
+    )
     result = provider.analyze({"analysis_type": "DAILY_REPORT"}, set())
     assert result["summary"] == "isolated"
     assert result["analysis_type"] == "DAILY_REPORT"
+
+
+def test_codex_cli_provider_never_runs_without_an_os_sandbox():
+    provider = CodexCLIProvider(
+        sys.executable,
+        command_prefix=("-c", "raise SystemExit('must not run')"),
+    )
+    with pytest.raises(AIProviderError, match="ai_os_sandbox_unavailable"):
+        provider.analyze({"analysis_type": "DAILY_REPORT"}, set())
 
 
 def test_missing_codex_cli_is_unavailable_without_exposing_stderr():
@@ -182,7 +201,10 @@ def test_missing_codex_cli_is_unavailable_without_exposing_stderr():
 
 def test_codex_cli_timeout_and_output_limits_are_enforced():
     slow = CodexCLIProvider(
-        sys.executable, timeout_seconds=0.1, command_prefix=("-c", "import time; time.sleep(2)")
+        sys.executable,
+        timeout_seconds=0.1,
+        command_prefix=("-c", "import time; time.sleep(2)"),
+        sandbox=_TestOnlyPassthroughSandbox(),
     )
     started = time.monotonic()
     with pytest.raises(AIProviderError, match="provider_timeout"):
@@ -194,6 +216,7 @@ def test_codex_cli_timeout_and_output_limits_are_enforced():
         timeout_seconds=3,
         max_output_bytes=256,
         command_prefix=("-c", "print('x' * 1000)"),
+        sandbox=_TestOnlyPassthroughSandbox(),
     )
     with pytest.raises(AIProviderError, match="output_limit_exceeded"):
         noisy.analyze({"analysis_type": "DAILY_REPORT"}, set())
@@ -203,7 +226,12 @@ def test_codex_auth_failure_classification_does_not_expose_stderr():
     script = (
         "import sys; print('Authentication required: private-marker', file=sys.stderr); sys.exit(1)"
     )
-    provider = CodexCLIProvider(sys.executable, timeout_seconds=3, command_prefix=("-c", script))
+    provider = CodexCLIProvider(
+        sys.executable,
+        timeout_seconds=3,
+        command_prefix=("-c", script),
+        sandbox=_TestOnlyPassthroughSandbox(),
+    )
     with pytest.raises(AIProviderError) as error:
         provider.analyze({"analysis_type": "DAILY_REPORT"}, set())
     assert error.value.status == "AUTH_REQUIRED"
@@ -219,6 +247,7 @@ def test_codex_invalid_json_and_missing_schema_are_rejected():
             "import sys; p=sys.argv[sys.argv.index('--output-last-message')+1]; "
             "open(p,'w').write('not json')",
         ),
+        sandbox=_TestOnlyPassthroughSandbox(),
     )
     with pytest.raises(AIProviderError, match="invalid_json"):
         invalid.analyze({"analysis_type": "DAILY_REPORT"}, set())
@@ -231,6 +260,7 @@ def test_codex_invalid_json_and_missing_schema_are_rejected():
             "import json,sys; p=sys.argv[sys.argv.index('--output-last-message')+1]; "
             "json.dump({'summary':'missing'},open(p,'w'))",
         ),
+        sandbox=_TestOnlyPassthroughSandbox(),
     )
     with pytest.raises(AIProviderError, match="schema_validation_failed"):
         missing.analyze({"analysis_type": "DAILY_REPORT"}, set())

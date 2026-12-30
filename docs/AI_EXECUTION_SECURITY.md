@@ -36,3 +36,9 @@ SQLite worker lease? ?? ???? claim? ?????? ?? ?? CLI sandbox? ???? ??, Linux ?? 
 Phase 7 Codex adapter와 기존 AI job 보안 계약은 위 내용을 유지합니다. AI 실행기는 Docker socket, Recovery Executor, 관리자 세션, 운영 DB, host 전체 파일시스템, SSH key, 다른 서비스 인증정보와 임의 네트워크 접근을 가져서는 안 됩니다.
 
 이번 단계에서는 Runner container/service나 Provider 연결을 만들지 않았습니다. 운영 기본 Provider는 `RULE`이고 Codex CLI는 비활성입니다. 실제 Codex CLI/API 호출은 0건이며 외부 인증과 격리 검증은 Phase 8-C/8-F에서 다룹니다.
+
+## Linux bubblewrap 격리 경로
+
+선택적 Codex CLI provider의 실행 인자를 Linux bubblewrap으로 감싼다. sandbox는 새 user/PID/IPC/UTS/network namespace, 부모 종료 연동, read-only runtime 경로, 임시 쓰기 공간과 요청별 작업 디렉터리를 사용한다. HomePilot 데이터, Docker socket, host `/run`, 운영 파일시스템과 기존 `CODEX_HOME`은 mount하지 않는다. Linux sandbox가 없으면 provider는 `UNAVAILABLE`로 닫힌다.
+
+network namespace는 의도적으로 연결되지 않는다. 이 경로는 외부 AI를 실행하는 용도가 아니며 실제 Codex CLI 요청·계정 사용·외부 통신을 시도하지 않는다. Linux CI는 무해한 Python probe로 sandbox에서 host 임시 파일 읽기와 외부 TCP 연결이 실패하는지 검증한다. CI namespace 정책이 이를 허용하지 않으면 Linux job은 실패로 남기며 격리 성공으로 간주하지 않는다.

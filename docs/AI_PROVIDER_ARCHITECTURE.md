@@ -6,7 +6,7 @@ HomePilot은 AI Provider 없이도 호스트 및 서비스 관제와 Phase 7-A �
 
 `MOCK`은 테스트 환경에서만 사용할 수 있다. 정상, 지연, timeout, 잘못된 응답, 인증 필요, 사용량 제한 및 금지 조치 추천을 재현한다. 개발·운영 환경에서는 Provider 설정 API가 Mock 선택을 거부한다.
 
-`CODEX_CLI`는 선택 기능이다. 기본 비활성화이며 실제 Codex CLI 호출은 이번 Phase 검증에서 수행하지 않았다. 사용하려면 별도 `CODEX_HOME`과 활성 설정이 필요하다. 운영 환경은 Phase 8 격리 검증 전까지 설정 검증에서 거부한다.
+`CODEX_CLI`는 선택 기능이며 기본 비활성화다. Linux에서 bubblewrap OS sandbox를 사용할 수 없으면 provider 선택이 실패한다. Runner는 호스트 `CODEX_HOME`이나 인증 파일을 마운트하지 않고 network namespace를 분리하므로 외부 AI 서비스에 연결하지 않는다. 따라서 이 sandbox는 로컬 실행 경계 검증용이며, 외부 provider 연결과 credential 전달은 구현·검증 대상에 포함하지 않는다. production은 계속 provider를 거부한다.
 
 ## 작업 흐름
 
