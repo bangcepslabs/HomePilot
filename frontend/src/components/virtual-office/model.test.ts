@@ -35,15 +35,14 @@ describe("virtual office status mapping", () => {
   it("routes idle characters through the clear aisle to distinct meeting seats and back", () => {
     const home = { x: 146, y: 360 };
     expect(ambientOfficeFrame(0, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: true, inMeetingRoom: false });
-    const halfway = ambientOfficeFrame(2_000, 0, home, 5);
+    const halfway = ambientOfficeFrame(1_000, 0, home, 5);
     expect(halfway.walking).toBe(true);
     expect(halfway.y).toBeLessThan(405);
-    expect(ambientOfficeFrame(5_000, 0, home, 5)).toMatchObject({ x: 390, y: 270, walking: false, inMeetingRoom: true });
-    expect(new Set(Array.from({ length: 5 }, (_, index) => ambientOfficeFrame(5_000, index, home, 5).x)).size).toBe(5);
-    expect(ambientOfficeFrame(15_000, 0, home, 5).walking).toBe(true);
-    expect(ambientOfficeFrame(19_000, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: false, inMeetingRoom: false });
+    expect(ambientOfficeFrame(2_000, 0, home, 5)).toMatchObject({ x: 470, y: 70, walking: false, inMeetingRoom: true });
+    expect(ambientOfficeFrame(7_000, 1, home, 5).walking).toBe(true);
+    expect(ambientOfficeFrame(6_000, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: false, inMeetingRoom: false });
     expect(ambientOfficeFrame(0, 1, { x: 328, y: 360 }, 5).x).toBe(328);
-    expect(ambientOfficeFrame(24_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
+    expect(ambientOfficeFrame(40_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
   });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");

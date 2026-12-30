@@ -59,22 +59,30 @@ export function ambientOfficeFrame(
   const groupSize = 5;
   const group = Math.floor(Math.max(0, index) / groupSize);
   const slot = Math.max(0, index) % groupSize;
-  const routeMs = 4_000;
-  const visitMs = 10_000;
-  const travelMs = 4_000;
-  const groupGapMs = 24_000;
+  const routeMs = 1_500;
+  const visitMs = 3_000;
+  const travelMs = 1_500;
+  const memberGapMs = 7_000;
+  const groupGapMs = 40_000;
   const groups = Math.max(1, Math.ceil(Math.max(1, serviceCount) / groupSize));
   const cycleMs = groups * groupGapMs;
-  const offset = (group * groupGapMs) % cycleMs;
+  const offset = (group * groupGapMs + slot * memberGapMs) % cycleMs;
   const time = ((elapsedMs - offset) % cycleMs + cycleMs) % cycleMs;
-  const target: OfficePosition = { x: 390 + slot * 60, y: 270 };
-  const aisleY = 320;
+  const seats: OfficePosition[] = [
+    { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
+    { x: 500, y: 165 }, { x: 560, y: 165 },
+  ];
+  const target = seats[slot]!;
+  const aisleY = 230;
+  const doorX = 530;
   const smooth = (value: number) => value * value * (3 - 2 * value);
   const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
   const route = [
     { x: home.x, y: home.y + 45 },
     { x: home.x, y: aisleY },
-    { x: target.x, y: aisleY },
+    { x: doorX, y: aisleY },
+    { x: doorX, y: 190 },
+    { x: target.x, y: 190 },
     target,
   ];
   const frameAt = (progress: number): AmbientOfficeFrame => {
