@@ -236,6 +236,10 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         "1",
         "-subj",
         "/CN=HomePilot test CA",
+        "-addext",
+        "basicConstraints=critical,CA:TRUE",
+        "-addext",
+        "keyUsage=critical,keyCertSign,cRLSign",
     )
     ca_key.chmod(0o600)
     server_key = tmp_path / "server.key"
