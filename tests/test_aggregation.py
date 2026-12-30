@@ -116,12 +116,13 @@ def test_aggregate_history_chooses_resolution_and_requires_admin(tmp_path):
     app = create_app(settings, initialize_schema=True)
     Base.metadata.create_all(app.state.engine)
     now = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+    # Seed the observed host before TestClient startup launches the collector loop.
+    with app.state.session_factory.begin() as session:
+        session.add(Host(id="aggregate-host", first_seen_at=now, last_seen_at=now))
     with TestClient(app) as client:
         denied = client.get("/api/v1/host/metrics/aggregates")
         with app.state.session_factory.begin() as session:
             session.add(Admin(username="admin", password_hash=hash_password("one-time-test")))
-            if session.get(Host, "aggregate-host") is None:
-                session.add(Host(id="aggregate-host", first_seen_at=now, last_seen_at=now))
             session.add(
                 HostMetricAggregate(
                     host_id="aggregate-host",
