@@ -8,7 +8,7 @@
 | 2 | 사무실 구역·배치·장면 | 상단 제어·회의·서버실 원본 배경, 부분 완료 | 독립 방 navigation, lounge/interaction, 사용자 배치 편집 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
-| 5 | UNKNOWN/STALE와 빈 상태 | 구현 일부 검증 | enabled 서비스 실제 API 기반 화면 증거 |
+| 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시, fixture 데스크톱·모바일 E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
 | 7 | Docker 관제 | API/Collector 미소켓, opt-in Gateway 요청 allowlist와 민감 응답 DTO projection 구현 | Gateway 침해 시 daemon-wide 권한, daemon Authorization Plugin, Ubuntu 운영 검증 미완료 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |

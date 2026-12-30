@@ -8,7 +8,7 @@ import { officeLayout } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
-const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db };
+const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db, STALE: 0xd0a5e3 };
 function makeCharacterFrames(atlas: Texture): Texture[][] {
   const cellWidth = atlas.width / 6;
   const cellHeight = atlas.height / 3;
@@ -93,7 +93,8 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
         }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
         const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
-        const status = new Text({ text: item.state, style: new TextStyle({ fontFamily: "system-ui", fontSize: 9, fill: stateColors[item.state] ?? stateColors.UNKNOWN! }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
+        const displayedState = item.service.health_state === "STALE" ? "STALE" : item.state;
+        const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 9, fill: stateColors[displayedState] ?? stateColors.UNKNOWN! }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
         if (preference?.bubble !== false && (item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS")) { const bubble = new Graphics(); bubble.roundRect(pos.x + 24, pos.y - 28, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8); bubble.circle(pos.x + 32, pos.y - 18, 3).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); const mark = new Text({ text: item.state === "ERROR" ? "!" : item.state === "SUCCESS" ? "✓" : "…", style: new TextStyle({ fontSize: 12, fill: 0x303640, fontWeight: "700" }) }); mark.x = pos.x + 37; mark.y = pos.y - 29; scene.addChild(bubble, mark); }
       });
       app.stage.removeChildren(); app.stage.addChild(scene); scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render();
@@ -122,5 +123,6 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
   }, []);
   const sceneHeight = Math.max(470, 342 + Math.ceil(services.length / columns) * 126);
-  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`Virtual office with ${services.length} registered services`} /></div>;
+  const staleCount = services.filter((item) => item.service.health_state === "STALE").length;
+  return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" data-stale-count={staleCount} ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`가상 사무실, 등록된 서비스 ${services.length}개, 오래된 관측 ${staleCount}건`} /></div>;
 }

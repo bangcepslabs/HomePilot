@@ -7,6 +7,7 @@
 - Demo Compose의 새 network 정의는 외부 egress를 차단하게 했지만 현재 실행 중인 기존 container/network에는 적용하지 않았다. 다음 기동 전 격리된 새 project로 확인할 필요가 있다.
 - Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor 및 AI OS sandbox는 계속 미완료다.
 - 서비스 의존 관계는 현재 영속 graph/API/UI와 TEST 복구 차단 경로까지 구현했다. 운영 복구 안전성 승인으로 확대 해석하지 않는다.
+- 가상 사무실 canvas는 stale 관측 항목을 `STALE` freshness로 직접 표시하고 접근성 이름에 stale 개수를 포함한다. character task state는 `UNKNOWN`을 유지해 과거 작업 상태를 현재 작업으로 표현하지 않는다. fixture API 기반 데스크톱·모바일 E2E만 확인했으며 운영 서비스 관측 검증은 하지 않았다.
 
 이 표는 현재 코드와 검증 증거를 기준으로 사용자가 보게 되는 기능의 완성도를 구분한다. “구현”은 코드가 존재한다는 뜻이며 운영 환경 검증 완료를 의미하지 않는다.
 

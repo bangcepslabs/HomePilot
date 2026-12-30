@@ -150,6 +150,8 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await expect(page.getByText("BlogPilot fixture").first()).toBeVisible();
   await expect(page.getByTestId("office-character-state")).toHaveText("상태 확인 중");
   await expect(page.getByText("오래된 관측").first()).toBeVisible();
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-stale-count", "1");
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("aria-label", /오래된 관측 1건/);
   await expect(page.getByText("확인된 작업 중")).toHaveCount(0);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
   await page.getByTestId("office-zoom-in").click();
