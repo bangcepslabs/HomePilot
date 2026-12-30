@@ -155,3 +155,6 @@ SQLite online backup? ????? ?? systemd timer ???? dry-run ?? ?? ?? ???? ????. Un
 ### Linux lifecycle 진단 보완
 
 최초 runner 통합에서 임시 restore directory `chown`이 권한 거부로 실패했다. runner의 현재 UID 소유 scratch를 보존하고 컨테이너도 해당 UID/GID로 실행하도록 수정했다. 실패행·제한 상태 projection을 lifecycle 증거에 담는 진단도 추가했다. 수정 커밋의 Linux workflow 재검증은 아직 진행 전이다.
+### Isolated restore failure classification
+
+Commit `0b61800` passed the Linux deployment static checks but lifecycle restore verification still failed with `RESTORE_CHECK_FAILED`. The first diagnostic only captured a generic container return and did not preserve a safe stage indicator. The container checks now write an allowlisted phase marker, mount scratch paths at direct container-root locations, and project only the resulting error code. The next Linux run must confirm the stage and the fix before this feature is counted verified.

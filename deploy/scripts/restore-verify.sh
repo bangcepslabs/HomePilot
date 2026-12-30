@@ -123,17 +123,27 @@ if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
   --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --pids-limit 64 --memory 512m --cpus 1.0 --user "$scratch_uid_gid" --workdir /app \
   --tmpfs /tmp:rw,noexec,nosuid,size=16m \
-  --mount "type=bind,src=$scratch/input.db,dst=/verification/input.db,readonly" \
-  --mount "type=bind,src=$scratch/work,dst=/verification/work" \
-  --env HOMEPILOT_DATABASE_URL=sqlite:////verification/work/restored.db \
+  --mount "type=bind,src=$scratch/input.db,dst=/restore-input.db,readonly" \
+  --mount "type=bind,src=$scratch/work,dst=/restore-work" \
+  --env HOMEPILOT_DATABASE_URL=sqlite:////restore-work/restored.db \
   "$image" sh -c '
     set -eu
-    python -c '\''import sqlite3; db=sqlite3.connect("file:/verification/input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close(); assert result == "ok"'\''
-    cp /verification/input.db /verification/work/restored.db
-    python -c '\''from alembic.config import Config; from alembic import command; config=Config("/app/alembic.ini"); config.set_main_option("sqlalchemy.url", "sqlite:////verification/work/restored.db"); command.upgrade(config, "head")'\''
-    python -c '\''import sqlite3; db=sqlite3.connect("file:/verification/work/restored.db", timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type=\"table\"")}; db.close(); assert result == "ok" and "alembic_version" in tables'\''
+    printf INPUT_INTEGRITY > /restore-work/verification-stage
+    python -c '\''import sqlite3; db=sqlite3.connect("file:/restore-input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close(); assert result == "ok"'\''
+    printf COPY_BACKUP > /restore-work/verification-stage
+    cp /restore-input.db /restore-work/restored.db
+    printf ALEMBIC_MIGRATION > /restore-work/verification-stage
+    python -c '\''from alembic.config import Config; from alembic import command; config=Config("/app/alembic.ini"); config.set_main_option("sqlalchemy.url", "sqlite:////restore-work/restored.db"); command.upgrade(config, "head")'\''
+    printf POST_MIGRATION_INTEGRITY > /restore-work/verification-stage
+    python -c '\''import sqlite3; db=sqlite3.connect("file:/restore-work/restored.db", timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type=\"table\"")}; db.close(); assert result == "ok" and "alembic_version" in tables'\''
   ' >"$scratch/container.stdout" 2>"$scratch/container.stderr"; then
-  error_code="RESTORE_CHECK_FAILED"
+  case "$(cat "$scratch/work/verification-stage" 2>/dev/null || true)" in
+    INPUT_INTEGRITY) error_code="INPUT_INTEGRITY_FAILED" ;;
+    COPY_BACKUP) error_code="BACKUP_COPY_IN_CONTAINER_FAILED" ;;
+    ALEMBIC_MIGRATION) error_code="MIGRATION_FAILED" ;;
+    POST_MIGRATION_INTEGRITY) error_code="POST_MIGRATION_INTEGRITY_FAILED" ;;
+    *) error_code="CONTAINER_START_FAILED" ;;
+  esac
   echo "Isolated restore verification failed; inspect the administrator automation status." >&2
   exit 1
 fi
