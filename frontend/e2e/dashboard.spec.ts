@@ -173,6 +173,16 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
     await scenario.selectOption(value);
     await expect(canvas).toHaveAttribute("data-scene-height", height);
   }
+  await expect(canvas).toHaveAttribute("data-appearance-count", "30");
+  await expect(page.getByLabel("캐릭터 외형").locator("option")).toHaveCount(31);
+  mkdirSync("../artifacts/verification/product/office-30", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/product/office-30/${test.info().project.name}.png`, fullPage: true });
+  await page.getByLabel("캐릭터 외형").selectOption("29");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.reload();
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await page.getByLabel("시나리오").selectOption("thirty");
+  await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
 });
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {

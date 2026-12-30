@@ -2,7 +2,7 @@
 
 ## 2026-12-30 검증 및 UI 변경 추가
 
-- 6개 외형의 원본 raster character atlas와 대기/작업/주의 포즈, 낮/밤 전환이 다른 원본 사무실 raster 배경을 추가했다. 30개 service마다 별도 artwork는 아니며 캐릭터 이동, 걷기 frame, 방 상호작용은 구현되지 않았다.
+- 30개 고유 외형 atlas를 연결했다. 기존 6개 인물은 대기/작업/주의 3개 포즈를 사용하고 새 24개 인물은 각각 독립된 투명 idle sprite를 사용한다. 서비스 ID로 자동 배정할 때 현재 목록이 30개 이하이면 외형 충돌 없이 배치하고, 사용자는 30개 중 하나를 선택해 브라우저 설정에 저장·복원할 수 있다. 새 24개 인물의 작업 전용 포즈, 자연스러운 걷기 frame과 방 상호작용은 아직 없다.
 - 5/10/30개 단기 측정과 로컬 스크린샷을 `AUTONOMOUS_PROGRESS.md`에 조건과 함께 기록했다. SwiftShader headless 결과이므로 실제 GPU 성능을 대표하지 않는다.
 - Demo Compose의 새 network 정의는 외부 egress를 차단하게 했지만 현재 실행 중인 기존 container/network에는 적용하지 않았다. 다음 기동 전 격리된 새 project로 확인할 필요가 있다.
 - Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor 및 AI OS sandbox는 계속 미완료다.
@@ -21,9 +21,9 @@
 
 | # | 제품 영역 | 상태 | 근거 및 남은 경계 |
 | ---: | --- | --- | --- |
-| 1 | 서비스별 캐릭터 구분 | 부분 구현 | 이름·역할·색 계열을 다르게 지정할 수 있다. 별도 고유 실루엣/애니메이션 세트는 없다. |
+| 1 | 서비스별 캐릭터 구분 | 부분 구현 | 30종 고유 실루엣을 제공하고 최대 30개 서비스의 기본 외형을 서로 다르게 자동 배정한다. 외형을 수동 선택하고 저장할 수 있다. 신규 24종의 상태별 포즈와 walking animation은 없다. |
 | 2 | 공간 구역과 픽셀 아트 장면 | 완료 | 작업석, 회의·휴식 구역, 서버 랙을 포함한 렌더링 장면을 제공한다. |
-| 3 | 캐릭터 이동 및 대기 | 부분 구현 | 상태별 작은 idle/work/success 움직임은 있다. 방 사이 경로 이동과 충돌 회피는 없다. |
+| 3 | 캐릭터 이동 및 대기 | 부분 구현 | 기존 6종에는 대기/작업/주의 포즈와 작은 상태 모션이 있다. 신규 24종은 idle sprite를 재사용하며 상태별 작업 포즈·방 사이 이동·충돌 회피는 없다. |
 | 4 | 캐릭터 선택과 서비스 상세 | 완료 | 선택을 기존 서비스 상세 정보에 연결한다. |
 | 5 | 상태 말풍선과 최근 작업 맥락 | 부분 구현 | 상태 표현과 상세 정보는 제공한다. 말풍선에 작업 이력 전체를 요약하지 않는다. |
 | 6 | 서비스 추가와 자동 배치 | 부분 구현 | 기존 서비스 등록 API가 관리하며 장면에는 서비스 목록이 반영된다. 사무실에서 직접 등록하는 흐름은 없다. |
@@ -75,7 +75,7 @@
 | 배포/보호 | `deploy/compose.yaml`, `deploy/scripts/`, `docs/BACKUP_RESTORE.md` | 설치·backup·restore·rollback·진단 코드와 격리 lifecycle이 있다. 실제 NAS 설치·storage target 검증은 미완료. |
 | 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
 
-현재 checkout에서는 backend pytest 170개, Ruff, compileall, frontend typecheck/ESLint/Vitest 10개/production build, Docker Compose 설정 및 추적 파일 Gitleaks snapshot을 실행했다. 실제 FastAPI/SQLite 브라우저 통합 Linux job은 workflow에 추가했으며, runner 결과가 나기 전에는 통과로 판정하지 않는다.
+직전 백업 이력 코드 SHA `90de6fa943c7a93984d9c2589fb340fddc01b909`에서 기본 CI, Linux deployment, Docker integration/security workflow 전체 성공을 확인했다. 이번 가상 사무실 변경은 frontend typecheck, ESLint, Vitest 12개, production build, 5/10/30 서비스 데스크톱·모바일 렌더링 E2E를 통과했다. 변경 코드 SHA의 Actions 검증은 아직 실행하지 않았다. 새 atlas는 `OfficeCanvas` dynamic import chunk에서만 참조하므로 일반 대시보드 초기 JS entry에 포함되지 않는다. 화면 증거는 `artifacts/verification/product/office-30/`의 fixture 화면이며 실제 API 데이터가 아니다.
 # 2026-12-30 Goal 재점검 추가사항
 
 - 이전 “Linux workflow 대기” 표현은 최신 Phase 8 증거로 갱신한다. run `52539910685`의 격리 Linux 배포 lifecycle 및 실제 FastAPI/SQLite 브라우저 시나리오는 성공했다. 운영 Ubuntu는 미검증이다.

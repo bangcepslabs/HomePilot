@@ -28,8 +28,8 @@ const defaults = { characters: {} as Record<string, CharacterPreference>, order:
 
 export const useOfficePreferences = create<OfficePreferences>()(persist((set, get) => ({
   ...defaults,
-  getCharacter: (id, fallback) => get().characters[id] ?? { name: fallback.slice(0, 32), role: "operator", palette: 0, bubble: true, animation: true },
-  saveCharacter: (id, value) => set((state) => ({ characters: { ...state.characters, [id]: { name: safeDisplayName(value.name, id), role: validRole(value.role) ? value.role : "operator", palette: Math.max(0, Math.min(5, Math.trunc(value.palette))), bubble: Boolean(value.bubble), animation: Boolean(value.animation) } } })),
+  getCharacter: (id, fallback) => get().characters[id] ?? { name: fallback.slice(0, 32), role: "operator", palette: -1, bubble: true, animation: true },
+  saveCharacter: (id, value) => set((state) => ({ characters: { ...state.characters, [id]: { name: safeDisplayName(value.name, id), role: validRole(value.role) ? value.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(value.palette))), bubble: Boolean(value.bubble), animation: Boolean(value.animation) } } })),
   setOrder: (ids) => set({ order: [...new Set(ids)].slice(0, 100) }),
   setLook: (look) => set({ look: look === "DAY" || look === "NIGHT" ? look : "FOLLOW_APP" }),
   setDecorations: (decorations) => set({ decorations: Boolean(decorations) }),
@@ -41,7 +41,7 @@ export const useOfficePreferences = create<OfficePreferences>()(persist((set, ge
   const characters: Record<string, CharacterPreference> = {};
   for (const [id, item] of Object.entries(value?.characters ?? {})) {
     if (!id || id.length > 128 || !item || typeof item !== "object") continue;
-    characters[id] = { name: safeDisplayName(String(item.name ?? ""), id), role: validRole(item.role) ? item.role : "operator", palette: Math.max(0, Math.min(5, Math.trunc(Number(item.palette) || 0))), bubble: item.bubble !== false, animation: item.animation !== false };
+    characters[id] = { name: safeDisplayName(String(item.name ?? ""), id), role: validRole(item.role) ? item.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(Number(item.palette) || 0))), bubble: item.bubble !== false, animation: item.animation !== false };
   }
   return { ...current, characters, order: Array.isArray(value?.order) ? [...new Set(value.order.filter((id): id is string => typeof id === "string" && id.length <= 128))].slice(0, 100) : [], look: value?.look === "DAY" || value?.look === "NIGHT" ? value.look : "FOLLOW_APP", decorations: value?.decorations !== false, columns: value?.columns === 3 || value?.columns === 4 ? value.columns : 5, zoom: Math.max(0.65, Math.min(1.6, Number(value?.zoom) || 1)) };
 } }));

@@ -36,6 +36,21 @@ export function officeLayout(count: number, columns = 5) {
   }));
 }
 
+export function automaticCharacterAppearances(ids: string[]): Map<string, number> {
+  const appearances = new Map<string, number>();
+  const used = new Set<number>();
+  for (const id of [...new Set(ids)].sort()) {
+    const hash = [...id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
+    let appearance = hash % 30;
+    if (used.size < 30) {
+      while (used.has(appearance)) appearance = (appearance + 1) % 30;
+      used.add(appearance);
+    }
+    appearances.set(id, appearance);
+  }
+  return appearances;
+}
+
 export function officeSceneHeight(count: number, columns = 5): number {
   const rows = Math.ceil(Math.max(0, count) / Math.max(1, columns));
   // Leave space after the last desk for both the service name and state label.

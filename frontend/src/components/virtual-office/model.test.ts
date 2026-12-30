@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { combineOfficeServices, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
+import { automaticCharacterAppearances, combineOfficeServices, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -42,15 +42,24 @@ describe("virtual office status mapping", () => {
     expect(serviceRole(service({ id: "docker-collector" }))).toBe("서버 엔지니어");
     expect(serviceRole(service({ id: "custom" }))).toBe("기본 캐릭터");
   });
+  it("assigns distinct stable default appearances to up to 30 service identities", () => {
+    const ids = Array.from({ length: 30 }, (_, index) => `service-${index.toString().padStart(2, "0")}`);
+    const first = automaticCharacterAppearances(ids);
+    const reversed = automaticCharacterAppearances([...ids].reverse());
+    expect(new Set(first.values()).size).toBe(30);
+    expect([...first.entries()]).toEqual([...reversed.entries()]);
+    expect([...first.values()].every((appearance) => appearance >= 0 && appearance < 30)).toBe(true);
+  });
   it("keeps local display names separate and bounded", () => {
     expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");
     expect(safeDisplayName("   ", "Service name")).toBe("Service name");
     expect(safeDisplayName("x".repeat(80), "fallback")).toHaveLength(32);
   });
-  it("limits the selected character appearance to the six bundled sprite variants", () => {
+  it("supports automatic appearance and limits manual selection to 30 bundled variants", () => {
     const store = useOfficePreferences.getState();
-    store.saveCharacter("sprite-test", { name: "Sprite", role: "engineer", palette: 7, bubble: true, animation: true });
-    expect(useOfficePreferences.getState().getCharacter("sprite-test", "Sprite").palette).toBe(5);
+    expect(store.getCharacter("sprite-auto", "Sprite").palette).toBe(-1);
+    store.saveCharacter("sprite-test", { name: "Sprite", role: "engineer", palette: 35, bubble: true, animation: true });
+    expect(useOfficePreferences.getState().getCharacter("sprite-test", "Sprite").palette).toBe(29);
     useOfficePreferences.getState().reset();
   });
 });
