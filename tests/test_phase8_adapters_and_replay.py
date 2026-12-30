@@ -1,7 +1,10 @@
 import asyncio
 import http.client
 import json
+import os
 import socket
+import subprocess
+import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -197,6 +200,69 @@ def test_sqlite_replay_store_serializes_independent_executor_instances(tmp_path)
     first.release()
     assert second.try_acquire()
     second.release()
+
+
+def test_sqlite_executor_lock_ignores_legacy_persistent_lock_row(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "executor-replay.sqlite3"
+    with sqlite3.connect(path) as connection:
+        connection.execute(
+            "CREATE TABLE executor_lock (lock_id INTEGER PRIMARY KEY, owner_id TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO executor_lock(lock_id, owner_id) VALUES (1, 'old-process')"
+        )
+    store = SQLiteReplayStore(str(path))
+    assert store.try_acquire()
+    store.release()
+
+
+def test_sqlite_executor_lock_is_released_by_process_exit(tmp_path):
+    path = str(tmp_path / "executor-replay.sqlite3")
+    marker = tmp_path / "executor-lock-acquired"
+    script = (
+        "import pathlib, sys, time; "
+        "from homepilot.services.executor_boundary import SQLiteReplayStore; "
+        "store = SQLiteReplayStore(sys.argv[1]); "
+        "assert store.try_acquire(); pathlib.Path(sys.argv[2]).touch(); time.sleep(30)"
+    )
+    python_path = os.pathsep.join(
+        filter(None, ["backend", os.environ.get("PYTHONPATH")])
+    )
+    environment = {**os.environ, "PYTHONPATH": python_path}
+    process = subprocess.Popen(
+        [sys.executable, "-c", script, path, str(marker)],
+        cwd=os.getcwd(),
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        deadline = time.monotonic() + 5
+        while (
+            not marker.exists()
+            and process.poll() is None
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.01)
+        if process.poll() is not None:
+            error = process.stderr.read().decode(errors="replace")
+        else:
+            error = "child did not acquire lock"
+        assert marker.exists(), error
+        assert not SQLiteReplayStore(path).try_acquire()
+        process.terminate()
+        process.wait(timeout=5)
+        restarted = SQLiteReplayStore(path)
+        assert restarted.try_acquire()
+        restarted.release()
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=5)
+        if process.stderr:
+            process.stderr.close()
 
 
 def test_sqlite_replay_store_rejects_existing_application_database_before_mutating_it(

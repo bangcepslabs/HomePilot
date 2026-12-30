@@ -373,4 +373,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 캐릭터 atlas의 픽셀 아트와 기존 painterly day/night 배경의 스타일 불일치를 확인해, 같은 카메라/방 배치를 유지하는 새 주간·야간 background asset을 추가했다. 기존 이미지는 삭제하지 않았다. 주간/야간 assets 합계는 3,269,197 bytes이며 기존 쌍 3,945,485 bytes 대비 676,288 bytes 감소했다.
 - Pixi의 확장 바닥은 배경의 나무 plank 패턴으로 이어지도록 바꾸고 edge plants만 배치했다. 서비스 가구와 상태는 여전히 별도 overlay이며, 디자인 장면은 데이터베이스/운영 상태를 뜻하지 않는다.
 - 실제 browser fixture의 30개 서비스 화면을 desktop/mobile에서 확인하고 낮/밤 PNG를 저장했다: `artifacts/verification/autonomous/office-placement/pixel-office-day-desktop.png`, `pixel-office-night-desktop.png`, `pixel-office-day-mobile.png`, `pixel-office-night-mobile.png`. 이 증거는 fixture 기반 시각 확인이다.
-- Frontend typecheck, ESLint, Vitest 18개, production build 및 crowded-layout desktop/mobile E2E 2개가 통과했다. 새 배경 변경 SHA의 CI/security workflow는 push 후 확인해야 한다.
+- Frontend typecheck, ESLint, Vitest 18개, production build 및 crowded-layout desktop/mobile E2E 2개가 통과했다. 배경 commit `e1aeb7cd17d23b4e9bfe395a8a3a1501864b46d9`의 기본 CI `52763661469`와 Docker 통합·보안 `52763661475` 전체가 성공했다. 이 프론트엔드 전용 커밋에서는 Linux deployment workflow가 실행되지 않았다.
+
+### 2026-12-30 Executor 비정상 종료 후 단일 실행 잠금 복구
+
+- 기존 durable replay DB의 `executor_lock` row는 프로세스가 강제 종료되면 남아 다음 Executor 인스턴스의 실행을 계속 막을 수 있었다. replay claim 저장과 실행 단일화 잠금을 분리했다.
+- Linux에서는 private lock file의 nonblocking `flock`, Windows에서는 경로별 kernel named mutex를 쓴다. OS가 프로세스 종료 시 실행 잠금을 회수한다. Replay claim은 별도 SQLite DB에 유지되므로 이미 `RUNNING`인 request는 잠금이 풀려도 다시 실행되지 않고 불확실 결과로 남는다.
+- 이전 `executor_lock` row는 새 잠금 판단에 사용하지 않아 과거 stale row가 실행을 영구 차단하지 않도록 했다. Replay DB는 기존 allowlist된 table 검사에 따라 별도 파일이어야 한다.
+- 이전 persistent lock row를 포함한 하위 호환 테스트와 자식 프로세스 강제 종료 후 잠금 회수 테스트를 추가했다. 전체 backend pytest 217개 통과, Linux 전용 bubblewrap 테스트 1개는 Windows 환경에서 의도된 skip이다. Ruff 전체와 backend/tests/scripts/alembic compileall도 통과했다. 최종 코드 commit의 GitHub Actions는 push 후 확인해야 한다.
+- 이 수정은 TEST/격리 Executor 경로의 프로세스 잠금 회복만 다룬다. callback 자체가 hang하면 해당 프로세스 종료 전까지 실행 슬롯이 점유되며, 실제 운영 Executor와 Docker daemon 권한 경계는 여전히 미완료·비활성이다.

@@ -1,5 +1,7 @@
 """Pure policy checks for an isolated Executor transport; no service control here."""
 
+import ctypes
+import errno
 import hashlib
 import hmac
 import json
@@ -14,6 +16,11 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID, uuid4
+
+if os.name == "nt":
+    from ctypes import wintypes
+else:
+    import fcntl
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -67,12 +74,20 @@ class MemoryReplayStore:
 class SQLiteReplayStore:
     """Durable atomic replay claims for a separately mounted Executor database."""
 
+    _process_locks_guard = threading.Lock()
+    _process_locks: set[str] = set()
+
     def __init__(self, path: str, *, busy_timeout_ms: int = 2_000) -> None:
         if busy_timeout_ms < 1 or busy_timeout_ms > 10_000:
             raise ValueError("invalid replay store timeout")
         self._path = path
         self._busy_timeout_ms = busy_timeout_ms
         self._owner_id = str(uuid4())
+        self._lock_path = f"{path}.execution.lock"
+        self._lock_fd: int | None = None
+        self._lock_handle: int | None = None
+        self._lock_key: str | None = None
+        self._lock_guard = threading.Lock()
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -90,16 +105,9 @@ class SQLiteReplayStore:
             raise OSError("replay store directory is unavailable")
         if os.name != "nt" and parent_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
             raise PermissionError("replay store directory permissions are too broad")
-        try:
-            fd = os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-        except FileExistsError:
-            db_info = os.lstat(self._path)
-            if not stat.S_ISREG(db_info.st_mode) or stat.S_ISLNK(db_info.st_mode):
-                raise ValueError("replay store must be a regular file") from None
-            if os.name != "nt" and db_info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
-                raise PermissionError("replay store permissions are too broad") from None
-        else:
-            os.close(fd)
+        self._ensure_private_database_file(self._path, "replay store")
+        if os.name != "nt":
+            self._ensure_private_database_file(self._lock_path, "executor lock")
         with closing(self._connect()) as connection:
             existing_tables = {
                 row[0]
@@ -113,10 +121,27 @@ class SQLiteReplayStore:
                 "request_id TEXT PRIMARY KEY, expires_at TEXT NOT NULL, state TEXT NOT NULL, "
                 "created_at TEXT NOT NULL)"
             )
-            connection.execute(
-                "CREATE TABLE IF NOT EXISTS executor_lock ("
-                "lock_id INTEGER PRIMARY KEY CHECK(lock_id=1), owner_id TEXT NOT NULL)"
-            )
+        if os.name != "nt":
+            with open(self._lock_path, "r+b") as lock_file:
+                if lock_file.seek(0, os.SEEK_END) == 0:
+                    lock_file.write(b"\0")
+                    lock_file.flush()
+
+    @staticmethod
+    def _ensure_private_database_file(path: str, label: str) -> None:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+        except FileExistsError:
+            try:
+                db_info = os.lstat(path)
+            except OSError as exc:
+                raise ValueError(f"{label} file is unavailable") from exc
+            if not stat.S_ISREG(db_info.st_mode) or stat.S_ISLNK(db_info.st_mode):
+                raise ValueError(f"{label} must be a regular file") from None
+            if os.name != "nt" and db_info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+                raise PermissionError(f"{label} permissions are too broad") from None
+        else:
+            os.close(fd)
 
     def claim(self, request_id: str, expires_at: datetime) -> bool:
         now = datetime.now(UTC)
@@ -146,26 +171,76 @@ class SQLiteReplayStore:
         return self._set_state(request_id, "RUNNING", outcome)
 
     def try_acquire(self) -> bool:
-        with closing(self._connect()) as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self._lock_guard:
+            key = os.path.normcase(os.path.realpath(self._lock_path))
+            with self._process_locks_guard:
+                if key in self._process_locks:
+                    return False
+                if os.name == "nt":
+                    name = "Local\\HomePilotExecutor-" + hashlib.sha256(key.encode()).hexdigest()
+                    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                    kernel32.CreateMutexW.argtypes = [
+                        wintypes.LPVOID,
+                        wintypes.BOOL,
+                        wintypes.LPCWSTR,
+                    ]
+                    kernel32.CreateMutexW.restype = wintypes.HANDLE
+                    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+                    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+                    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                    handle = kernel32.CreateMutexW(None, False, name)
+                    if not handle:
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    result = kernel32.WaitForSingleObject(handle, 0)
+                    if result not in {0, 0x80}:
+                        kernel32.CloseHandle(handle)
+                        if result == 0x102:
+                            return False
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    self._lock_handle = int(handle)
+                    self._lock_key = key
+                    self._process_locks.add(key)
+                    return True
+                fd = os.open(self._lock_path, os.O_RDWR)
             try:
-                connection.execute(
-                    "INSERT INTO executor_lock(lock_id, owner_id) VALUES (1, ?)",
-                    (self._owner_id,),
-                )
-                connection.commit()
-                return True
-            except sqlite3.IntegrityError:
-                connection.rollback()
-                return False
+                os.lseek(fd, 0, os.SEEK_SET)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                os.close(fd)
+                if exc.errno in {errno.EACCES, errno.EAGAIN, errno.EDEADLK}:
+                    return False
+                raise
+            with self._process_locks_guard:
+                self._process_locks.add(key)
+            self._lock_key = key
+            self._lock_fd = fd
+            return True
 
     def release(self) -> None:
-        with closing(self._connect()) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute(
-                "DELETE FROM executor_lock WHERE lock_id=1 AND owner_id=?", (self._owner_id,)
-            )
-            connection.commit()
+        with self._lock_guard:
+            fd, self._lock_fd = self._lock_fd, None
+            if fd is not None:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(fd)
+                    if self._lock_key is not None:
+                        with self._process_locks_guard:
+                            self._process_locks.discard(self._lock_key)
+                        self._lock_key = None
+            handle, self._lock_handle = self._lock_handle, None
+            if handle is not None:
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                if not kernel32.ReleaseMutex(wintypes.HANDLE(handle)):
+                    kernel32.CloseHandle(wintypes.HANDLE(handle))
+                    raise ctypes.WinError(ctypes.get_last_error())
+                kernel32.CloseHandle(wintypes.HANDLE(handle))
+                if self._lock_key is not None:
+                    with self._process_locks_guard:
+                        self._process_locks.discard(self._lock_key)
+                    self._lock_key = None
 
     def _set_state(self, request_id: str, expected: str, state: str) -> bool:
         with closing(self._connect()) as connection:
