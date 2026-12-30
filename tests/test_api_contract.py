@@ -135,6 +135,50 @@ def test_worker_health_history_is_admin_only_bounded_and_excludes_internal_detai
     assert invalid_range.status_code == 422
 
 
+def test_worker_health_trend_is_admin_only_retention_bounded_and_aggregated(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'worker-trend-api.db'}",
+        worker_health_retention_days=30,
+    )
+    app = create_app(settings, initialize_schema=True)
+    sampled_at = datetime.now(UTC).replace(microsecond=0)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/automation/workers/trend").status_code == 401
+        _create_admin(app)
+        _login(client)
+        persist_worker_health_sample(
+            app.state.session_factory,
+            {"service_monitor": ("RUNNING", sampled_at)},
+            sampled_at,
+            retention_days=30,
+        )
+        response = client.get("/api/v1/automation/workers/trend?days=30")
+        invalid_range = client.get("/api/v1/automation/workers/trend?days=31")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["bucket_interval_seconds"] == 54_000
+    assert payload["source_sample_count"] >= 1
+    assert payload["truncated"] is False
+    assert any(item["worker_name"] == "service_monitor" for item in payload["items"])
+    assert invalid_range.status_code == 422
+
+    short_retention_app = create_app(
+        Settings(
+            _env_file=None,
+            database_url=f"sqlite:///{tmp_path / 'worker-trend-short-retention.db'}",
+            worker_health_retention_days=7,
+        ),
+        initialize_schema=True,
+    )
+    with TestClient(short_retention_app) as client:
+        _create_admin(short_retention_app)
+        _login(client)
+        unavailable_range = client.get("/api/v1/automation/workers/trend?days=30")
+    assert unavailable_range.status_code == 422
+
+
 def test_backup_automation_status_is_admin_only_and_never_returns_backup_identity(tmp_path) -> None:
     status_file = tmp_path / "summary.json"
     status_file.write_text(

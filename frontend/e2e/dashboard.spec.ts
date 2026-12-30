@@ -455,6 +455,11 @@ test("Preferences distinguish configured components from verified security bound
     items: [{ worker_name: "service_monitor", status: "RUNNING", sampled_at_utc: "2026-12-30T00:00:00Z", heartbeat_at_utc: "2026-12-30T00:00:00Z" }],
   } });
   });
+  await page.route("**/api/v1/automation/workers/trend?days=30", (route) => route.fulfill({ json: {
+    from_utc: "2026-11-30T00:00:00Z", to_utc: "2026-12-30T00:00:00Z", sample_interval_seconds: 300,
+    bucket_interval_seconds: 54000, source_sample_count: 12000, truncated: false,
+    items: [{ worker_name: "service_monitor", status: "RUNNING", sampled_at_utc: "2026-12-29T20:00:00Z", heartbeat_at_utc: "2026-12-29T20:00:00Z" }],
+  } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: {
     version: "0.3.0", environment: "fixture", started_at_utc: "2026-12-29T00:00:00Z", uptime_seconds: 30,
     collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
@@ -484,6 +489,10 @@ test("Preferences distinguish configured components from verified security bound
   await range.selectOption("168");
   await expect(page.getByRole("heading", { name: "최근 7일 Worker 상태 이력" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Service monitor 최근 7일 상태/ })).toHaveCount(1);
+  await range.selectOption("720");
+  await expect(page.getByRole("heading", { name: "최근 30일 Worker 상태 이력" })).toBeVisible();
+  const monthlyTimeline = page.getByRole("img", { name: /Service monitor 최근 30일 상태. 15시간/ });
+  await expect(monthlyTimeline.locator(".worker-history-segment")).toHaveCount(48);
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

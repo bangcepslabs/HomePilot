@@ -255,3 +255,5 @@ Adapter endpoint 및 지원 범위는 [SERVICE_INTEGRATION_CONTRACTS.md](SERVICE
 `GET /api/v1/automation/workers/history?hours=24`는 관리자 인증이 필요한 읽기 전용 API다. `hours`는 1~168로 제한하고 최대 10,000개 표본만 반환한다. 표본마다 Worker 이름, 제한된 상태 값, 표본 UTC 시각, 마지막 heartbeat UTC 시각을 반환한다. 내부 예외, 파일 경로, 환경변수 및 credential은 포함하지 않는다. 전체 기본 수집 간격은 300초, 보관은 30일이다.
 
 `GET /api/v1/automation/backup` 응답의 `restore_verification`은 별도 상태 파일의 안전한 projection입니다. 상태, UTC 시작/완료 시각 및 백업 크기만 제공하며, 파일명·경로·digest·오류 메시지는 반환하지 않습니다. 미실행, 잘못된 기록 및 14일 지난 성공은 각각 `NO_RECORDED_RUN`, `STATUS_INVALID`, `STALE`로 구분됩니다.
+
+`GET /api/v1/automation/workers/trend?days=30`는 관리자 전용 읽기 API다. `days`는 1~30 범위이며 요청 기간은 `HOMEPILOT_WORKER_HEALTH_RETENTION_DAYS`를 초과할 수 없다. 응답은 최근 표본을 Worker별 48개 시간 구간으로 축약하고 각 구간의 가장 최근 상태만 반환한다. `bucket_interval_seconds`와 `source_sample_count`로 집계 범위와 검사한 원본 표본 수를 명시한다. 원본 읽기는 최대 500,000개이며 초과 시 `truncated=true`를 반환한다. 빈 구간은 항목이 없으며 정상 상태로 간주하지 않는다.

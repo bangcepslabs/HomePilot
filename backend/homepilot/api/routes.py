@@ -33,6 +33,7 @@ from homepilot.api.schemas import (
     SystemStatusResponse,
     WorkerHealthHistoryEntry,
     WorkerHealthHistoryResponse,
+    WorkerHealthTrendResponse,
 )
 from homepilot.collectors.base import MetricSnapshot
 from homepilot.core.auth import (
@@ -57,7 +58,7 @@ from homepilot.db.models import (
     utc_now,
 )
 from homepilot.services.worker_heartbeat import worker_status_projection
-from homepilot.services.worker_monitor import read_worker_health_history
+from homepilot.services.worker_monitor import read_worker_health_history, read_worker_health_trend
 
 logger = logging.getLogger(__name__)
 public_router = APIRouter()
@@ -491,6 +492,44 @@ def worker_health_history(
                 heartbeat_at_utc=row.heartbeat_at,
             )
             for row in rows
+        ],
+    )
+
+
+@api_router.get("/automation/workers/trend", response_model=WorkerHealthTrendResponse)
+def worker_health_trend(
+    request: Request,
+    days: int = Query(default=30, ge=1, le=30),
+) -> WorkerHealthTrendResponse:
+    settings = request.app.state.settings
+    if days > settings.worker_health_retention_days:
+        raise HTTPException(
+            status_code=422,
+            detail="requested range exceeds worker history retention",
+        )
+    now = datetime.now(UTC)
+    since = now - timedelta(days=days)
+    rows, source_sample_count, truncated = read_worker_health_trend(
+        request.app.state.session_factory,
+        since=since,
+        until=now,
+        bucket_count=48,
+    )
+    return WorkerHealthTrendResponse(
+        from_utc=since,
+        to_utc=now,
+        sample_interval_seconds=settings.worker_health_sample_interval_seconds,
+        bucket_interval_seconds=max(1, int((now - since).total_seconds() / 48)),
+        source_sample_count=source_sample_count,
+        truncated=truncated,
+        items=[
+            WorkerHealthHistoryEntry(
+                worker_name=name,
+                status=worker_status,
+                sampled_at_utc=sampled_at,
+                heartbeat_at_utc=heartbeat_at,
+            )
+            for name, worker_status, sampled_at, heartbeat_at in rows
         ],
     )
 

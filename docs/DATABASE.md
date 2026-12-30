@@ -51,3 +51,5 @@ Alembic revision `138d874eb9a8`은 recovery_policies, action_requests, action_ap
 # Worker 상태 표본
 
 `worker_health_samples`는 백그라운드 loop의 상태와 마지막 heartbeat 시각을 5분 간격 기본값으로 보존한다. 기본 보관은 30일이며 `HOMEPILOT_WORKER_HEALTH_SAMPLE_INTERVAL_SECONDS`(60~3600초), `HOMEPILOT_WORKER_HEALTH_RETENTION_DAYS`(1~365일)로 설정한다. worker 이름과 표본 시각의 복합키는 중복 기록을 무시하고, 시각 인덱스로 기간 조회 및 만료 정리를 지원한다. 표본은 상태 감시 증거이며 진행률, 작업 성공률 또는 외부 연동의 준비 상태를 뜻하지 않는다.
+
+Worker 장기 이력 API는 30일 데이터를 Worker별 48개 시간 버킷으로 제한하여 반환한다. 각 버킷의 마지막 관측 상태만 표시하고 데이터가 없으면 빈 구간으로 남긴다. 원본 표본은 요청당 최대 500,000개까지 검사하며 `truncated`를 통해 제한 도달 여부를 알린다. 이 응답은 장기 추세용 projection이며 원시 이력 API의 표본을 대체하지 않는다.

@@ -56,6 +56,55 @@ def read_worker_health_history(session_factory, *, since: datetime, limit: int =
         )
 
 
+def read_worker_health_trend(
+    session_factory,
+    *,
+    since: datetime,
+    until: datetime,
+    bucket_count: int = 48,
+    source_limit: int = 500_000,
+) -> tuple[list[tuple[str, str, datetime, datetime | None]], int, bool]:
+    """Return the latest sample per worker per time bucket with bounded output."""
+    if bucket_count < 1 or until <= since:
+        return [], 0, False
+    bucket_seconds = (until - since).total_seconds() / bucket_count
+    latest: dict[tuple[str, int], tuple[str, str, datetime, datetime | None]] = {}
+    observed = 0
+    truncated = False
+    with session_factory() as session:
+        statement = (
+            select(
+                WorkerHealthSample.worker_name,
+                WorkerHealthSample.status,
+                WorkerHealthSample.sampled_at,
+                WorkerHealthSample.heartbeat_at,
+            )
+            .where(
+                WorkerHealthSample.sampled_at >= since,
+                WorkerHealthSample.sampled_at <= until,
+            )
+            .order_by(WorkerHealthSample.sampled_at.desc(), WorkerHealthSample.worker_name)
+        )
+        for row in session.execute(statement):
+            if observed >= source_limit:
+                truncated = True
+                break
+            observed += 1
+            sampled_at = row.sampled_at
+            bucket = min(
+                bucket_count - 1,
+                max(0, int((sampled_at - since).total_seconds() / bucket_seconds)),
+            )
+            key = (row.worker_name, bucket)
+            # Descending query order makes the first row the newest sample in each bucket.
+            latest.setdefault(
+                key,
+                (row.worker_name, row.status, sampled_at, row.heartbeat_at),
+            )
+    rows = sorted(latest.values(), key=lambda item: (item[0], -item[2].timestamp()))
+    return rows, observed, truncated
+
+
 async def worker_health_monitor_loop(app) -> None:
     """Sample all loop states at a bounded cadence; never block API requests on writes."""
     interval = app.state.settings.worker_health_sample_interval_seconds

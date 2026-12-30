@@ -520,3 +520,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 프론트엔드 API 요청, 기간에 맞는 제목 및 구간 설명, 모바일 레이아웃을 연결했다. API 회귀 테스트는 168시간 범위와 인증 요구 및 169시간 거부를 확인한다. fixture E2E는 범위 전환과 48개 timeline 표시를 확인한다.
 - 검증: frontend typecheck, ESLint, Vitest 27개, production build, Preferences desktop/mobile Playwright 2개, worker history backend API pytest 1개 통과. PowerShell의 npm shim 차단은 실행 정책 변경 없이 npm.cmd를 사용해 해결했다.
 - 제한: 30일 전체 heartbeat 추세, 실운영 표본량과 API 최대 응답, Ubuntu 운영 timer는 검증하지 않았다. 10,000행 응답 상한 및 API의 truncated 표시는 유지된다.
+
+### 2026-12-31 Worker heartbeat 30일 집계 추세
+
+- 기존 30일 SQLite 보관 표본에 관리자 전용 `/api/v1/automation/workers/trend?days=30`을 연결했다. 원시 24시간/7일 endpoint는 유지하고, 장기 endpoint는 Worker별 48개 버킷에 가장 최근 상태만 반환한다. UI에서 30일/15시간 구간 추세로 전환한다.
+- 조회 범위는 설정된 Worker health retention을 넘으면 HTTP 422로 거부한다. 원본 DB cursor 순회는 500,000행으로 제한하며 제한 도달을 응답 `truncated`로 명시한다. 빈 bucket은 정상으로 추정하지 않는다.
+- 검증: trend service에서 버킷별 최신 상태, Worker 분리, 원본 제한 및 truncated 검증; API에서 관리자 인증, 30일 bucket metadata, 잘못된 기간 및 7일 보관 설정의 30일 요청 거부 검증. Frontend typecheck, ESLint, Vitest 27개, production build와 Preferences desktop/mobile Playwright 2개 통과.
+- 제한: 이 테스트는 합성 SQLite 표본 기반이다. 실제 운영 30일 표본 분포, 500,000행 상한에 대한 대형 DB 성능 및 Ubuntu 운영 DB 상태는 검증하지 않았다.

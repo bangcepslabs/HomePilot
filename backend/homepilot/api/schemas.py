@@ -85,6 +85,16 @@ class WorkerHealthHistoryResponse(BaseModel):
     items: list[WorkerHealthHistoryEntry]
 
 
+class WorkerHealthTrendResponse(BaseModel):
+    from_utc: datetime
+    to_utc: datetime
+    sample_interval_seconds: int
+    bucket_interval_seconds: int
+    source_sample_count: int
+    truncated: bool
+    items: list[WorkerHealthHistoryEntry]
+
+
 class HostInfoResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
