@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily HomePilot SQLite backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=homepilot-backup.service
+
+[Install]
+WantedBy=timers.target

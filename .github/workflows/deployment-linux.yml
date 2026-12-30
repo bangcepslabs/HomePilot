@@ -83,7 +83,9 @@ jobs:
       - name: Bash syntax
         run: find deploy/scripts -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: ShellCheck
-        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh tests/deployment_scripts.sh tests/deployment_lifecycle.sh tests/backup_retention.sh
+      - name: Backup retention safety
+        run: bash tests/backup_retention.sh
       - name: Compose development profiles
         run: |
           docker compose config --quiet
