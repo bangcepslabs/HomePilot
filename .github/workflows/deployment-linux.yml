@@ -10,6 +10,7 @@ on:
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
+      - tests/test_ai_runner_sandbox.py
       - backend/**
       - compose.yaml
       - Dockerfile
@@ -36,6 +37,7 @@ on:
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
+      - tests/test_ai_runner_sandbox.py
       - backend/**
       - compose.yaml
       - Dockerfile

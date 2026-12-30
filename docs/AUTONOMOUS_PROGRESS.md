@@ -166,3 +166,4 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 
 - Linux deployment run `52678007487`에서 sandbox 부정 테스트가 실패했다. 로그상 Actions `setup-python`이 제공한 `/opt/hostedtoolcache/.../python3.13` 경로가 의도된 `/usr`, `/bin`, `/lib`, `/lib64` runtime allowlist 밖이어서 거부된 것이다. 정책 완화 대신 probe를 system Python으로 고정하고 결과 파일은 허용된 `/work` bind 안에 쓰도록 수정했다.
 - 수정 후 Windows 잠금 의존성 환경에서는 해당 테스트 모듈 2개 통과, Linux 전용 bubblewrap 검사는 환경상 skip, Ruff 통과를 확인했다. 수정된 OS 격리 동작의 Linux 재검증은 아직 필요하다. 이 실패는 테스트 probe의 환경 경로 선택 문제이며 OS namespace 보안 검증 성공으로 간주하지 않는다.
+- 수정 커밋의 자동 실행 목록에서 Linux deployment workflow가 빠진 것을 확인했다. `tests/test_ai_runner_sandbox.py`를 push/pull request path filter에 추가해 이후 이 검증 변경이 Linux job을 실제로 트리거하도록 했다.
