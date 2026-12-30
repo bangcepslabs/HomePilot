@@ -4,12 +4,13 @@ const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", impor
 const legacyWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-legacy-walking-v1.webp", import.meta.url).href;
 const uniqueCharacterAtlasUrl = new URL("../../assets/office-characters-unique-idle-v2.webp", import.meta.url).href;
 const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-working-v2.webp", import.meta.url).href;
+const uniqueWorkingAlternateCharacterAtlasUrl = new URL("../../assets/office-characters-unique-working-alt-v1.webp", import.meta.url).href;
 const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-v2.webp", import.meta.url).href;
 const uniqueWalkingAlternateCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-alt-v1.webp", import.meta.url).href;
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeDecorationObstacles, officeMeetingSeats, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeDecorationObstacles, officeMeetingSeats, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -84,7 +85,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
     const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[] }>();
-    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
+    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -212,6 +213,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       });
       mount.dataset.appearanceCount = String(new Set(appearanceIds).size);
       mount.dataset.uniqueWorkingPoseCount = String(list.filter((item, index) => item.state === "WORKING" && appearanceIds[index]! >= 6).length);
+      mount.dataset.uniqueWorkingAlternateAvailableCount = String(list.filter((item, index) => item.state === "WORKING" && appearanceIds[index]! >= 6 && uniqueWorkingAlternateCharacterFrames[appearanceIds[index]! - 6]).length);
       mount.dataset.uniqueWalkingPoseCount = String(list.filter((item, index) => {
         if (item.state !== "IDLE") return false;
         const identity = appearanceIds[index]!;
@@ -246,10 +248,12 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               : uniqueCharacterFrames[identity - 6];
           if (texture) {
             const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45;
+            const workingTexture = identity < 6 ? characterFrames[1]?.[identity] : uniqueWorkingCharacterFrames[identity - 6];
+            const alternateWorkingTexture = identity < 6 ? undefined : uniqueWorkingAlternateCharacterFrames[identity - 6];
             const walkingTexture = identity < 6 ? legacyWalkingCharacterFrames[identity] : uniqueWalkingCharacterFrames[identity - 6];
             const alternateWalkingTexture = identity < 6 ? legacyWalkingCharacterFrames[identity + 6] : uniqueWalkingAlternateCharacterFrames[identity - 6];
             const shadow = new Graphics(); shadow.ellipse(0, 0, 15, 3).fill({ color: 0x19232c, alpha: 0.28 }); shadow.x = pos.x; shadow.y = pos.y + 45; scene.addChild(shadow, sprite);
-            characters.push({ sprite, idleTexture: texture, walkingTexture, alternateWalkingTexture, shadow, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
+            characters.push({ sprite, idleTexture: texture, workingTexture, alternateWorkingTexture, walkingTexture, alternateWalkingTexture, shadow, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
             canvasCharacter = characters.at(-1);
           }
         } else if (item.state === "OFFLINE" && editingRef.current) {
@@ -268,16 +272,17 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     };
     redrawRef.current = draw;
     void (async () => { try {
-      const [atlas, legacyWalkingAtlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWalkingAtlas, uniqueWalkingAlternateAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(legacyWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingAlternateCharacterAtlasUrl).catch(() => null)]);
+      const [atlas, legacyWalkingAtlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWorkingAlternateAtlas, uniqueWalkingAtlas, uniqueWalkingAlternateAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(legacyWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingAlternateCharacterAtlasUrl).catch(() => null)]);
       characterFrames = makeCharacterFrames(atlas);
       legacyWalkingCharacterFrames = legacyWalkingAtlas ? makeLegacyWalkingCharacterFrames(legacyWalkingAtlas) : [];
       uniqueCharacterFrames = makeUniqueCharacterFrames(uniqueAtlas);
       uniqueWorkingCharacterFrames = makeUniqueCharacterFrames(uniqueWorkingAtlas);
+      uniqueWorkingAlternateCharacterFrames = uniqueWorkingAlternateAtlas ? makeUniqueCharacterFrames(uniqueWorkingAlternateAtlas) : [];
       uniqueWalkingCharacterFrames = uniqueWalkingAtlas ? makeUniqueCharacterFrames(uniqueWalkingAtlas) : [];
       uniqueWalkingAlternateCharacterFrames = uniqueWalkingAlternateAtlas ? makeUniqueCharacterFrames(uniqueWalkingAlternateAtlas) : [];
-      if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; }
+      if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; }
       const next = new Application(); await next.init({ width: 1020, height: officeSceneHeight(servicesRef.current.length, columnsRef.current), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
-      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
+      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
         frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
@@ -286,10 +291,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
         }
         if (motionRef.current || editingRef.current) return;
-        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let stateReturnWalkers = 0;
+        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0;
         for (const item of characters) {
           const journey = stateJourneys.get(item.id);
           if (preferencesRef.current[item.id]?.animation === false) {
+            if (item.state === "WORKING" && item.workingTexture && item.sprite.texture !== item.workingTexture) item.sprite.texture = item.workingTexture;
             item.sprite.x = item.baseX; item.sprite.y = item.baseY; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY; item.sprite.rotation = item.baseRotation; if (item.shadow) { item.shadow.x = item.baseX; item.shadow.y = item.baseY; }
             if (journey) { journey.current = { x: item.baseX, y: item.baseY }; journey.returnToDesk = false; }
             continue;
@@ -336,6 +342,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             }
             if (journey) journey.current = { x: item.baseX, y: item.baseY };
             if (item.state === "WORKING") {
+              const workElapsed = Math.max(0, ticker.lastTime - (journey?.startedAt ?? 0));
+              const workPose = workingCharacterFrame(workElapsed, item.index) === 1 ? item.alternateWorkingTexture : item.workingTexture;
+              if (workPose && item.sprite.texture !== workPose) item.sprite.texture = workPose;
+              if (workPose === item.alternateWorkingTexture && item.alternateWorkingTexture) workingAlternateFrames += 1; else workingMainFrames += 1;
               const roleFrame = workingRoleFrame(ticker.lastTime, item.index, preferencesRef.current[item.id]?.role ?? "operator");
               item.sprite.x = item.baseX + roleFrame.x; item.sprite.y = item.baseY + roleFrame.y; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY * roleFrame.scaleY; item.sprite.rotation = item.baseRotation + roleFrame.rotation;
             } else {
@@ -347,13 +357,13 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
           }
         }
-        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers);
+        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers);
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
-    return () => { cancelled = true; applyPanRef.current = () => undefined; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); mount.removeEventListener("keydown", keydown); };
+    return () => { cancelled = true; applyPanRef.current = () => undefined; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); mount.removeEventListener("keydown", keydown); };
   }, []);
   const sceneHeight = officeSceneHeight(services.length, columns);
   const staleCount = services.filter((item) => item.service.health_state === "STALE").length;

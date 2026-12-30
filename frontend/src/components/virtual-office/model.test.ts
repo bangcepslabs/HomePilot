@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeMeetingSeats, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeMeetingSeats, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -142,6 +142,14 @@ describe("virtual office status mapping", () => {
     expect(frames.every((frame) => Math.abs(frame.x) <= 2.4 && Math.abs(frame.y) <= 2.2 && Math.abs(frame.rotation) <= 0.075)).toBe(true);
     expect(frames.some((frame) => frame.scaleY !== 1)).toBe(true);
     expect(frames[0]?.x).not.toBeCloseTo(frames[4]?.x ?? 0, 3);
+    expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
+  });
+  it("changes work poses slowly and staggers characters without changing task state", () => {
+    expect(workingCharacterFrame(0, 0)).toBe(0);
+    expect(workingCharacterFrame(900, 0)).toBe(1);
+    expect(workingCharacterFrame(1_700, 0)).toBe(0);
+    expect(workingCharacterFrame(900, 0)).not.toBe(workingCharacterFrame(900, 4));
+    expect(workingCharacterFrame(2_400, 0)).toBe(workingCharacterFrame(0, 0));
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
   });
   it("clears stale task animation and keeps health separate", () => {

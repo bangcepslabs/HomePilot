@@ -591,3 +591,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증: frontend typecheck, ESLint, Vitest 31개, production build 및 5/10/30 브라우저 계측 E2E 통과. 계측 첫 시도는 의도한 표본 시간에 비해 Playwright 기본 30초 제한이 짧아 실패했으며, 해당 계측 테스트에 60초 상한을 설정한 뒤 성공했다. 화면 캡처는 같은 경로의 `5-services-desktop.png`, `10-services-desktop.png`, `30-services-desktop.png`다. 측정은 fixture 화면, 단일 데스크톱 viewport, SwiftShader에 한정되며 CPU/RAM, heap 안정성, 물리 GPU, 실제 API 장면 및 장시간 성능을 확인하지 않았다.
 - 전체 Goal은 미완료다. 고유 애니메이션의 풍부함, 방/충돌 상호작용, Executor 운영 transport 및 실제 권한 경계, Ubuntu 운영 자동화 검증과 Full Soak 등 기존 매트릭스 항목을 계속 남겨 둔다.
 - 렌더 변경 commit `749a2552aeac56a6fc6ec44ad960daca133fc1cd`에서 기본 CI run `52843744443`와 Docker integration and security run `52843744314`가 전체 성공했다. Desktop 5/10/30 계측 E2E를 포함한 frontend Playwright, Backend 테스트, Gitleaks/pip-audit, 이미지 Trivy/SBOM, AuthZ daemon 및 Docker integration이 통과했다. Push 조건상 Full Soak은 skip됐으며 실행하지 않았다.
+
+### 2026-12-31 고유 작업 포즈의 두 번째 프레임
+
+- 기존 고유 캐릭터 24종 작업 atlas에서 한 가지 pose만 고정하던 부분을 보완하기 위해 같은 캐릭터 외형을 유지하는 두 번째 투명 작업 atlas를 추가했다. API에서 확인된 `WORKING`에만 2.4초 주기의 느린 A/B 포즈 전환을 적용하고 index별 위상 차이를 둔다. 첫 6종 legacy character에는 새 frame이 없어 기존 pose를 유지한다.
+- `prefers-reduced-motion`으로 ticker가 중지되거나 캐릭터별 animation 설정이 꺼지면 primary work pose로 고정한다. 단위 테스트는 cadence, stagger, 반복 주기와 `RUNNING`만으로 `WORKING`을 추정하지 않는 기존 상태 규칙을 확인한다. 테스트 전용 data attribute로 실제 ticker가 두 frame을 모두 활성화하는지 검사한다.
+- 검증: frontend typecheck, ESLint, Vitest 32개, production build, desktop/mobile Chromium fixture Playwright 2개 통과. 모바일 첫 실행은 canvas가 viewport 밖에 있어 ticker가 정지한 상태를 드러냈다. E2E에서 canvas를 viewport에 scroll한 뒤 두 프로젝트 모두 통과했다. browser fixtures는 합성 상태이며 실제 FastAPI 연동 검증으로 간주하지 않는다.
+- 화면 evidence는 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png`이며 primary frame 캡처는 `desktop-work-main.png`, `mobile-work-main.png`다. 신규 atlas는 RGBA WebP 1,307,484 bytes다. 빌드 산출물에서 자산은 JS와 분리되지만 virtual office scene 초기화 때 로드한다. 새 자산을 포함한 5/10/30 성능, CPU/RAM, heap, 물리 GPU 및 장기 자원은 미측정이다.
+- 전체 Goal은 계속 미완료다. 첫 6종 작업 두 번째 frame, 캐릭터별 더 풍부한 전신 움직임, 회의/휴게실 상호작용, 전면 collision 검증과 성능 목표가 남는다. Docker 운영 권한 경계·Executor 및 Ubuntu 운영 검증도 계속 비활성/미완료다.

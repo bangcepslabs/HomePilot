@@ -17,6 +17,14 @@ export function walkingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   return Math.floor(elapsedMs / 180 + index * 1.7) % 2 === 0 ? 0 : 1;
 }
 
+/** Slow, staggered work-pose changes remain separate from walking cadence. */
+export function workingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
+  const cycleMs = 2_400;
+  const phaseOffset = ((index * 317) % cycleMs + cycleMs) % cycleMs;
+  const phase = ((elapsedMs + phaseOffset) % cycleMs + cycleMs) % cycleMs;
+  return phase >= 700 && phase < 1_400 ? 1 : 0;
+}
+
 export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
   return Math.abs(baseScale) * facing;
 }

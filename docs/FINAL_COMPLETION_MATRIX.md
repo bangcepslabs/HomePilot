@@ -4,7 +4,7 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스의 충돌 없는 자동 배정, 수동 선택 저장/복원. 신규 24종 WORKING 포즈, reduced-motion·UNKNOWN/STALE 표시 및 마지막 행 clip 보정 포함. 부분 완료 | 자연스러운 이동과 방 상호작용, 역할별 전용 작업 포즈, 캐릭터 간 충돌, 장기 자원/실제 GPU 측정 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 추가 24종 고유 작업 atlas에 느리고 stagger된 두 번째 작업 frame을 연결했다. reduced-motion에서는 기본 작업 포즈로 고정하며 UNKNOWN/STALE 의미는 유지한다. 부분 완료 | 30종 각각의 두 번째 고유 작업 frame, 자연스러운 전신 역할 애니메이션, 방 상호작용, 캐릭터 간 충돌, 실제 GPU 및 장기 자원 측정 |
 | 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동, 모바일 pinch zoom 및 확대율·camera pan 저장 구현. 30개 기본 배치에서 IDLE 회의 왕복 및 WORKING/SUCCESS 책상 복귀 경로가 다른 책상 footprint·화분을 피하는지 표본 검사. 부분 완료 | 독립 방 navigation, lounge/interaction, 임의 저장 배치·전체 가구 polygon 충돌 회피, 역할 기반 공간 이동 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | 5/10/30 표본 계측 추가. 서비스별 책상 가구 Graphics/cache를 공용 Graphics로 묶었고 상태별 모니터 표시를 분리했다. SwiftShader frame time은 기존 수준과 유사하며 30FPS ticker 상한이므로 최적화 성능 향상은 입증되지 않음 | CPU/RAM/heap, 장기 측정, 물리 GPU 및 동등한 연속 실행 비교 |
+| 20 | 가상 사무실 Pixi 렌더링 | 5/10/30 표본 계측 추가. 책상 가구 Graphics를 묶고 상태 모니터는 분리했다. 두 번째 작업 atlas를 scene 초기화 시 함께 요청하도록 추가했으므로 기존 SwiftShader 수치는 이전 자산 구성 기준이며 새 구성 성능을 대표하지 않는다. 기존 표본은 30FPS ticker 상한으로 개선을 입증하지 못함 | 새 작업 atlas 포함 5/10/30 동등 조건 재측정, CPU/RAM/heap, 장기 측정, 물리 GPU 및 동등한 연속 실행 비교 |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현, browser E2E에서 static icon cache와 API 미캐시를 desktop/mobile emulation으로 확인 | 실제 iOS/Android 설치 UX, offline 복구와 네트워크 전환 실기기 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
@@ -177,6 +177,12 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 기존 24개 고유 캐릭터 atlas에 대응하는 idle, WORKING, 걷기 A/B 투명 atlas를 추가하고, 원본 6종에도 기존 외형 순서에 맞춘 2프레임 걷기 atlas를 연결했다. 걷기 pose는 실제 장면의 IDLE 회의실 이동에만 쓰고 정지 시 idle로 돌아간다. 서비스 상태 의미는 변경하지 않았다. Vitest 23개, typecheck, ESLint, production build, 5/10/30 서비스 desktop/mobile 배치 E2E, 실제 API 상태 fixture E2E, 이동 및 optional walking-atlas fallback E2E가 통과했다. 캡처는 `artifacts/verification/product/office-30/`, `artifacts/verification/product/character-work-poses/`, `artifacts/verification/autonomous/office-movement/`에 저장했다.
 
 다섯 캐릭터 atlas는 RGBA 픽셀 일치 확인을 거쳐 lossless WebP로 변환했다. 변환 전 합계 10,262,788 bytes에서 5,737,320 bytes로 44.1% 줄었다. production build, desktop/mobile Chromium 5/10/30 service office E2E, API 상태 fixture E2E 및 optional walking atlas 실패 fallback E2E가 통과했다. 자산은 별도 파일이라 초기 JS 번들 외부에 있지만 scene 초기화 시 요청한다. lazy loading과 실제 GPU/실기기 성능은 측정하지 않았다. 이는 30종 고유 idle·작업·걷기 pose 및 2-frame walk 연결의 진전이며 팔/손 반복 애니메이션, 전체 가구·벽 충돌, 방 간 경로, 상태 기반 업무 목적지와 성능 목표 완료를 뜻하지 않는다.
+
+### 2026-12-31 slow unique working pose alternation
+
+| Item | Status | Evidence / limitation |
+|---|---|---|
+| 24 unique character working pose alternation | Partial progress | Added a second transparent work atlas and a 2.4-second staggered two-pose cadence. The animation is selected only for API-confirmed `WORKING`; reduced-motion and per-character animation-off keep the primary work pose. Frontend Vitest 32, typecheck, ESLint, production build and desktop/mobile fixture Playwright passed. Screenshots: `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png` (main frame evidence: `desktop-work-main.png`, `mobile-work-main.png`). This does not provide second unique frames for the first six legacy characters or a distinct frame for every identity; performance was not remeasured after adding the 1.31 MB atlas. |
 
 ### 2026-12-31 short office rendering sample
 
