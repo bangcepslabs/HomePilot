@@ -9,7 +9,7 @@ const uniqueWalkingAlternateCharacterAtlasUrl = new URL("../../assets/office-cha
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeDecorationObstacles, officeSceneHeight, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeDecorationObstacles, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -83,7 +83,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean }>();
+    const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[] }>();
     let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
@@ -209,7 +209,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         else if (previousJourney.state !== item.state) {
           const from = previousJourney.current;
           const confirmedTaskState = item.state === "WORKING" || item.state === "SUCCESS";
-          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: now, from, current: from, returnToDesk: confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8 });
+          const returnToDesk = confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8;
+          const desks = slots.map((slot) => ({ x: slot.x, y: slot.y + 45 }));
+          const returnRoute = returnToDesk ? planOfficeRoute(from, home, desks, decorationsRef.current ? officeDecorationObstacles(layout.height) : [], layout.height) : undefined;
+          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: now, from, current: from, returnToDesk, returnRoute });
         }
         const c = new Graphics();
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
@@ -302,7 +305,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (frame.inMeetingRoom) meetingVisitors += 1;
           } else {
             if (journey?.returnToDesk) {
-              const frame = stateReturnFrame(ticker.lastTime - journey.startedAt, journey.from, { x: item.baseX, y: item.baseY });
+              const frame = stateReturnFrame(ticker.lastTime - journey.startedAt, journey.from, { x: item.baseX, y: item.baseY }, 1_300, journey.returnRoute);
               const walkingTexture = walkingCharacterFrame(ticker.lastTime - journey.startedAt, item.index) ? item.alternateWalkingTexture ?? item.walkingTexture : item.walkingTexture;
               const desiredTexture = frame.walking ? walkingTexture : item.idleTexture;
               if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;

@@ -190,3 +190,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | Item | Status | Evidence / limitation |
 |---|---|---|
 | Isolated Linux Docker Gateway/Collector integration | Passed in CI | Run `52808238245`, source SHA `a955e84081fbabc3373591f4281b028cdd483fd7`: auth denial, running/healthy/stopped, restart count, collector and gateway interruption/recovery, STALE, removal, recreation identity, sensitive projection all passed. API p95 at 5/10/30 targets: 6.250/6.247/6.550ms; missing and duplicate IDs 0. Dynamic metric numeric equality against daemon was not tested. Evidence: `artifacts/verification/product/docker-integration/docker-integration.json`. This is ephemeral runner evidence, not production daemon authorization proof. |
+
+### 상태 기반 복귀 경로 충돌 회피 (2026-12-31)
+
+범위: API 확인 WORKING/SUCCESS 상태 복귀 경로. 30개 기본 책상과 5개 회의 좌석 조합의 경로를 25ms 간격으로 검사해 다른 책상/의자 footprint 및 화분 여유 영역 충돌이 없음을 확인했다. 데스크톱/모바일 브라우저 복귀 E2E, Vitest 28개, TypeScript, ESLint, production build 통과. 경로 계산은 상태 전환에서만 수행한다.
+
+제한: 경로 계산 실패 시 레거시 fallback이 사용되며, 임의 저장 배치, IDLE 회의 동선, 전체 방 navigation 및 전체 polygon 충돌 회피를 보장하지 않는다. 해당 기능은 부분 완료 상태로 유지한다.

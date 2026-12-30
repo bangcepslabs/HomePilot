@@ -1,4 +1,4 @@
-# HomePilot 자율 개발 진행 기록
+﻿# HomePilot 자율 개발 진행 기록
 
 ## 현재 기준
 
@@ -527,3 +527,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 조회 범위는 설정된 Worker health retention을 넘으면 HTTP 422로 거부한다. 원본 DB cursor 순회는 500,000행으로 제한하며 제한 도달을 응답 `truncated`로 명시한다. 빈 bucket은 정상으로 추정하지 않는다.
 - 검증: trend service에서 버킷별 최신 상태, Worker 분리, 원본 제한 및 truncated 검증; API에서 관리자 인증, 30일 bucket metadata, 잘못된 기간 및 7일 보관 설정의 30일 요청 거부 검증. Frontend typecheck, ESLint, Vitest 27개, production build와 Preferences desktop/mobile Playwright 2개 통과.
 - 제한: 이 테스트는 합성 SQLite 표본 기반이다. 실제 운영 30일 표본 분포, 500,000행 상한에 대한 대형 DB 성능 및 Ubuntu 운영 DB 상태는 검증하지 않았다.
+
+### 2026-12-31 상태 기반 책상 복귀 경로의 가구 충돌 회피
+
+- 실제 API에서 확인된 WORKING/SUCCESS 상태로 캐릭터가 복귀할 때, 16px 격자 경로를 상태 전환 순간에 한 번 계산하도록 연결했다. 경로 탐색은 다른 책상·의자 footprint와 고정 화분 여유 영역을 피하며, 프레임 업데이트에서는 기존 경로만 보간한다. 경로를 찾지 못한 경우 레거시 fallback이 남아 있으므로 모든 사용자 배치에서 충돌 회피가 보장된다는 의미는 아니다.
+- 30개 기본 좌석 × 회의 좌석 5곳 경로를 25ms 간격으로 샘플링해 책상/화분 충돌이 없는지 확인했다. Vitest 전체 28개, TypeScript typecheck, ESLint, production build, 데스크톱/모바일 Playwright 복귀 흐름 2개 통과.
+- 이 변경은 가상 사무실의 모든 캐릭터 이동, ambient 회의 동선, 임의 사용자 배치, 벽/가구 전체 geometry, GPU 및 장시간 브라우저 자원 측정을 완성하지 않는다. 전체 제품 Goal은 계속 미완료다.
+

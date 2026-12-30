@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeDecorationObstacles, officeLayout, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -84,6 +84,28 @@ describe("virtual office status mapping", () => {
             isOfficePositionAvailable(frame, [], obstacles),
             JSON.stringify({ elapsed, from, home, frame }),
           ).toBe(true);
+        }
+      }
+    }
+  });
+  it("plans state-return paths around other desk footprints and decor for all default desks", () => {
+    const desks = officeLayout(30).map(({ x, y }) => ({ x, y: y + 45 }));
+    const obstacles = officeDecorationObstacles(officeSceneHeight(30));
+    const meetingSeats = [
+      { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
+      { x: 500, y: 165 }, { x: 560, y: 165 },
+    ];
+    for (const home of desks) for (const from of meetingSeats) {
+      const route = planOfficeRoute(from, home, desks, obstacles, officeSceneHeight(30));
+      expect(route, JSON.stringify({ from, home })).toBeDefined();
+      expect(route?.[0]).toEqual(from);
+      expect(route?.at(-1)).toEqual(home);
+      const others = desks.filter((desk) => desk !== home && !(desk.x === home.x && desk.y === home.y));
+      for (let elapsed = 0; elapsed <= 1_300; elapsed += 25) {
+        const frame = stateReturnFrame(elapsed, from, home, 1_300, route);
+        if (elapsed < 1_300) {
+          const clearOfFurniture = others.every((desk) => Math.abs(frame.x - desk.x) >= 72 || frame.y < desk.y - 32 || frame.y > desk.y + 56);
+          expect(clearOfFurniture && isOfficePositionAvailable(frame, [], obstacles), JSON.stringify({ elapsed, from, home, frame })).toBe(true);
         }
       }
     }

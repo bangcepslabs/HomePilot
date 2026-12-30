@@ -155,6 +155,7 @@ export function stateReturnFrame(
   from: OfficePosition,
   workstation: OfficePosition,
   durationMs = 1_300,
+  plannedRoute?: OfficePosition[],
 ): IdleWalkFrame {
   const duration = Math.max(1, durationMs);
   const progress = Math.max(0, Math.min(1, elapsedMs / duration));
@@ -162,7 +163,7 @@ export function stateReturnFrame(
 
   const approachX = workstation.x < 120 ? 140 : workstation.x > 900 ? 880 : workstation.x;
   const aisleY = 300;
-  const route = from.y < 190
+  const route = plannedRoute && plannedRoute.length >= 2 ? plannedRoute : from.y < 190
     ? [from, { x: 530, y: 190 }, { x: 530, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]
     : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation];
   const segmentLengths = route.slice(1).map((point, index) => {
@@ -190,6 +191,81 @@ export function stateReturnFrame(
     facing: direction,
     walking: true,
   };
+}
+
+/** Plan once at a state transition, avoiding other desks and fixed decor. */
+export function planOfficeRoute(
+  from: OfficePosition,
+  target: OfficePosition,
+  desks: OfficePosition[],
+  fixedObstacles: OfficePosition[] = [],
+  height = 1_400,
+): OfficePosition[] | undefined {
+  const occupied = desks.filter((desk) => Math.hypot(desk.x - target.x, desk.y - target.y) > 1);
+  if (!isOfficePositionAvailable(target, occupied, fixedObstacles)) return undefined;
+  const step = 16;
+  const minX = 64;
+  const maxX = 956;
+  const minY = 40;
+  const maxY = Math.max(500, height - 32);
+  const key = (x: number, y: number) => `${x},${y}`;
+  const start = { x: Math.round((from.x - minX) / step), y: Math.round((from.y - minY) / step) };
+  const end = { x: Math.round((target.x - minX) / step), y: Math.round((target.y - minY) / step) };
+  const point = (node: { x: number; y: number }): OfficePosition => ({ x: minX + node.x * step, y: minY + node.y * step });
+  const valid = (node: { x: number; y: number }) => {
+    const position = point(node);
+    return position.x >= minX && position.x <= maxX && position.y >= minY && position.y <= maxY
+      // The collision envelope follows the rendered desk/chair footprint rather than
+      // the wider spacing used when placing workstation centers.
+      && occupied.every((desk) => Math.abs(position.x - desk.x) >= 72 || position.y < desk.y - 32 || position.y > desk.y + 56)
+      && fixedObstacles.every((obstacle) => Math.abs(position.x - obstacle.x) >= 60 || Math.abs(position.y - obstacle.y) >= 66);
+  };
+  const nearestValid = (origin: { x: number; y: number }) => {
+    const candidates: Array<{ x: number; y: number; distance: number }> = [];
+    for (let radius = 0; radius <= 8; radius += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) for (let dy = -radius; dy <= radius; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const candidate = { x: origin.x + dx, y: origin.y + dy };
+        if (valid(candidate)) candidates.push({ ...candidate, distance: dx * dx + dy * dy });
+      }
+      if (candidates.length) {
+        const nearest = candidates.sort((a, b) => a.distance - b.distance)[0]!;
+        return { x: nearest.x, y: nearest.y };
+      }
+    }
+    return undefined;
+  };
+  const startNode = nearestValid(start);
+  const endNode = nearestValid(end);
+  if (!startNode || !endNode) return undefined;
+  const startKey = key(startNode.x, startNode.y);
+  const endKey = key(endNode.x, endNode.y);
+  const open = [startNode];
+  let cursorIndex = 0;
+  const cameFrom = new Map<string, string>();
+  const nodes = new Map([[startKey, startNode]]);
+  const closed = new Set<string>([startKey]);
+  const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+  while (cursorIndex < open.length) {
+    const current = open[cursorIndex++]!;
+    const currentKey = key(current.x, current.y);
+    if (currentKey === endKey) {
+      const path = [endNode];
+      let cursor = endKey;
+      while (cameFrom.has(cursor)) { cursor = cameFrom.get(cursor)!; path.push(nodes.get(cursor)!); }
+      path.reverse();
+      const compact = [from, ...path.map(point), target];
+      return compact.filter((position, index) => index === 0 || Math.hypot(position.x - compact[index - 1]!.x, position.y - compact[index - 1]!.y) > 1);
+    }
+    for (const [dx, dy] of neighbors) {
+      const next = { x: current.x + dx, y: current.y + dy };
+      const nextKey = key(next.x, next.y);
+      if (closed.has(nextKey) || !valid(next)) continue;
+      if (dx !== 0 && dy !== 0 && (!valid({ x: current.x + dx, y: current.y }) || !valid({ x: current.x, y: current.y + dy }))) continue;
+      cameFrom.set(nextKey, currentKey); nodes.set(nextKey, next); closed.add(nextKey); open.push(next);
+    }
+  }
+  return undefined;
 }
 
 const knownRoles: Record<string, string> = {
