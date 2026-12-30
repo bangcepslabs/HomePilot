@@ -57,3 +57,8 @@
 - egress Compose 설정은 로컬 JSON 검사에 통과했다. 기존 실행 demo network는 바꾸지 않았으며 egress 차단은 아직 미적용이다.
 - 가상 사무실은 6개 raster 외형과 IDLE/WORKING/alert 포즈를 갖췄지만 30개 서비스마다 독립된 고유 캐릭터를 제공하지 않고, 걷기·경로·방 상호작용과 사용자 자유 배치는 미완료다.
 - 성능 수치는 headless SwiftShader 단기 관측으로 한정한다. 실물 GPU, 브라우저 CPU/RAM/heap, 90분 Full Soak 증거는 없다.
+
+### 2026-12-30 추가 진행 기록
+
+- Phase 9 관측성: 백엔드 background loop task 생존 상태를 관리자 시스템 상태 API와 환경설정의 Integration boundaries 화면에서 확인하도록 추가했다. 현재 상태는 task alive/done 정보만 제공하며 heartbeat, 진행 정체, 큐 지연 및 백업 자동화 상태는 미구현이다. 실제 operation monitoring 완료로 간주하지 않는다.
+- 이번 변경 검증: backend API contract 17 passed, Ruff 통과, frontend typecheck/ESLint/Vitest 12 passed/production build 통과. 실제 Ubuntu 환경 및 장시간 soak 검증은 수행하지 않았다.

@@ -39,6 +39,7 @@ class SystemStatusResponse(BaseModel):
     executor_status: str
     ai_provider_status: str
     external_notifications_status: str
+    background_worker_status: dict[str, str]
 
 
 class HostInfoResponse(BaseModel):

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from collections import defaultdict
@@ -206,6 +207,18 @@ def system_status(request: Request) -> SystemStatusResponse:
         collector_state = CollectorState.RUNNING
     started = app.state.started_at
     database_size, database_wal_size = sqlite_file_sizes(app.state.settings.database_url)
+
+    def task_state(task: asyncio.Task | None, *, configured: bool = True) -> str:
+        if not configured:
+            return "NOT_CONFIGURED"
+        if task is None:
+            return "NOT_STARTED"
+        if task.cancelled():
+            return "STOPPED"
+        if task.done():
+            return "FAILED"
+        return "RUNNING"
+
     return SystemStatusResponse(
         version=app.state.settings.version or __version__,
         environment=app.state.settings.environment.value,
@@ -241,6 +254,17 @@ def system_status(request: Request) -> SystemStatusResponse:
             if not app.state.settings.external_notifications_enabled
             else "ENABLED_UNVERIFIED"
         ),
+        background_worker_status={
+            "service_monitor": task_state(getattr(app.state, "service_monitor_task", None)),
+            "alert_engine": task_state(getattr(app.state, "alert_task", None)),
+            "recovery_worker": task_state(
+                getattr(app.state, "recovery_worker_task", None),
+                configured=app.state.settings.environment.value == "test"
+                and app.state.settings.recovery_executor_mode.value in {"MOCK", "LOOPBACK_FIXTURE"},
+            ),
+            "statistical_analysis": task_state(getattr(app.state, "analysis_task", None)),
+            "ai_analysis": task_state(getattr(app.state, "ai_task", None)),
+        },
     )
 
 

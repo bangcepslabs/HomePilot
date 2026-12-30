@@ -58,6 +58,7 @@ export type SystemStatus = {
   consecutive_failures: number; database_size_bytes: number; database_wal_size_bytes: number;
   host_agent_status: string; docker_collector_status: string; executor_status: string;
   ai_provider_status: string; external_notifications_status: string;
+  background_worker_status: Record<string, string>;
 };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
 export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null; recovery_reason?: string | null; recovery_cooldown_until?: string | null; recovery_consecutive_failures?: number; recovery_incident_attempts?: number; recovery_hourly_attempts?: number; recovery_daily_attempts?: number; recovery_admin_required?: boolean };

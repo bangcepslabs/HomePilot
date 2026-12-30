@@ -235,8 +235,11 @@ function SecurityStatusRows({ system }: { system?: SystemStatus }) {
     ["AI Provider", system?.ai_provider_status],
     ["External notifications", system?.external_notifications_status],
   ];
-  return <Card><CardHeading eyebrow="Operational security status" title="Integration boundaries" /><div className="system-list">{rows.map(([name, state]) => <div key={name}><span>{name}</span><strong>{state ?? "UNKNOWN"}</strong></div>)}</div><div className="read-only-note"><ShieldCheck size={17} /> Configured and verified states remain distinct.</div></Card>;
+  const workers = Object.entries(system?.background_worker_status ?? {});
+  return <Card><CardHeading eyebrow="Operational security status" title="Integration boundaries" /><div className="system-list">{rows.map(([name, state]) => <div key={name}><span>{name}</span><strong>{state ?? "UNKNOWN"}</strong></div>)}</div><CardHeading eyebrow="Background task supervision" title="Worker loop state" /><div className="system-list">{workers.length ? workers.map(([name, state]) => <div key={name}><span>{workerLabel(name)}</span><strong>{state}</strong></div>) : <div><span>Worker status</span><strong>UNKNOWN</strong></div>}</div><div className="read-only-note"><ShieldCheck size={17} /> Loop liveness does not imply external integrations are enabled or verified.</div></Card>;
 }
+
+function workerLabel(key: string) { return ({ service_monitor: "Service monitor", alert_engine: "Alert engine", recovery_worker: "Recovery worker", statistical_analysis: "Statistical analysis", ai_analysis: "AI analysis" } as Record<string, string>)[key] ?? key; }
 
 function EventList({ items }: { items: Event[] }) { return <div className="event-list compact">{items.map((event) => <EventRow key={event.id} event={event} />)}</div>; }
 function EventRow({ event }: { event: Event }) { return <div className="event-row"><span className={`event-marker ${event.event_type.includes("FAIL") || event.new_state === "UNHEALTHY" ? "red" : event.event_type.includes("RECOVER") || event.new_state === "HEALTHY" ? "green" : "blue"}`}><Activity size={14} /></span><div className="event-copy"><strong>{eventLabel(event.event_type)}</strong><small>{event.service_id ?? "시스템"}{event.previous_state && event.new_state ? ` · ${event.previous_state} → ${event.new_state}` : ""}</small></div><time>{when(event.occurred_at)}</time></div>; }

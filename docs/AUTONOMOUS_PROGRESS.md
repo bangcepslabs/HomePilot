@@ -193,3 +193,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - fixture E2E에서 실제 `WORKING` 항목의 자동 배정 외형이 신규 sprite 범위이고 작업 포즈 선택 count가 1인지 확인했다. 데스크톱·모바일 2개 targeted test와 전체 dashboard suite 26개가 통과했고, 전체 suite에서 실제 FastAPI 분석 2개는 자격 증명이 없어 skip됐다. 스크린샷은 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png`다. 실 API 데이터는 아니다.
 - TypeScript, ESLint, Vitest 12개와 production build 통과. 신규 작업 atlas는 2,406.29 kB PNG, `OfficeCanvas` lazy chunk 317.31 kB (gzip 99.84 kB), initial JS 376.73 kB (gzip 114.92 kB)다. 초기 JS 크기는 직전 결과와 사실상 동일하며 atlas들은 office renderer가 dynamic import될 때 사용한다.
 - 현재 최종 코드 SHA `6bad999097fa0d3dc082601174747ded80596b80`에서 기본 CI `52715973186`, Docker 통합·보안 `52715973194` 전체 성공(backend/frontend, Docker integration, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX 포함)했다. push workflow의 Full Soak job은 skip됐다. CI에는 기존 GitHub Action Node.js 20 deprecation annotation이 있었으나 job 결과는 성공이다.
+
+## 2026-12-30 백그라운드 Worker 생존 상태 가시성
+
+- 관리자 전용 `GET /api/v1/system/status` 응답에 `background_worker_status`를 추가했다. Service monitor, alert engine, recovery worker, statistical analysis, AI analysis의 asyncio task 상태를 `RUNNING`/`FAILED`/`STOPPED`/`NOT_STARTED`/`NOT_CONFIGURED`로 구분한다.
+- 설정된 작업 객체가 현재 살아있는지 나타내는 최소한의 생존 정보다. 작업의 처리 성공률, 지연, lease 상태 또는 외부 통합 준비 완료를 나타내지 않는다. UI에도 이 한계를 함께 표시한다.
+- 설정에서 복구 Worker를 실행하지 않는 환경에서는 `NOT_CONFIGURED`를 반환한다. 상태 API는 기존 관리자 인증을 그대로 적용한다.
+- 검증: backend `tests/test_api_contract.py` 17개 통과, 변경 파일 Ruff 통과, frontend typecheck/ESLint/Vitest 12개/production build 통과.
+- 미완료: Worker heartbeat/last-progress 기반 정체 감지, backup 상태 UI·격리 복원 스케줄, 전체 통합 검증 및 90분 Soak. 운영 executor/AI/Docker 권한 경계는 여전히 검증 대상이다.

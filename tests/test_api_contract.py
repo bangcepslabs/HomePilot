@@ -37,6 +37,25 @@ def test_system_details_require_admin_session(tmp_path) -> None:
     assert response.status_code == 401
 
 
+def test_system_status_reports_background_loop_liveness_without_claiming_integration_readiness(
+    tmp_path,
+) -> None:
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'worker-status.db'}")
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/system/status")
+
+    assert response.status_code == 200
+    workers = response.json()["background_worker_status"]
+    assert workers["service_monitor"] == "RUNNING"
+    assert workers["alert_engine"] == "RUNNING"
+    assert workers["statistical_analysis"] == "RUNNING"
+    assert workers["ai_analysis"] == "RUNNING"
+    assert workers["recovery_worker"] == "NOT_CONFIGURED"
+
+
 def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:
     settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'analysis-api.db'}")
     app = create_app(settings, initialize_schema=True)
