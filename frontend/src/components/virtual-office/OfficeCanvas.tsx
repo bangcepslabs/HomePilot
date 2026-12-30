@@ -124,7 +124,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       });
       mount.dataset.appearanceCount = String(new Set(appearanceIds).size);
       mount.dataset.uniqueWorkingPoseCount = String(list.filter((item, index) => item.state === "WORKING" && appearanceIds[index]! >= 6).length);
-      mount.dataset.uniqueWalkingPoseCount = String(list.filter((item, index) => item.state === "IDLE" && appearanceIds[index]! >= 6).length);
+      mount.dataset.uniqueWalkingPoseCount = String(list.filter((item, index) => item.state === "IDLE" && appearanceIds[index]! >= 6 && uniqueWalkingCharacterFrames[appearanceIds[index]! - 6]).length);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const c = new Graphics();
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
@@ -165,11 +165,11 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     };
     redrawRef.current = draw;
     void (async () => { try {
-      const [atlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWalkingAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl)]);
+      const [atlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWalkingAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl).catch(() => null)]);
       characterFrames = makeCharacterFrames(atlas);
       uniqueCharacterFrames = makeUniqueCharacterFrames(uniqueAtlas);
       uniqueWorkingCharacterFrames = makeUniqueCharacterFrames(uniqueWorkingAtlas);
-      uniqueWalkingCharacterFrames = makeUniqueCharacterFrames(uniqueWalkingAtlas);
+      uniqueWalkingCharacterFrames = uniqueWalkingAtlas ? makeUniqueCharacterFrames(uniqueWalkingAtlas) : [];
       if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; return; }
       const next = new Application(); await next.init({ width: 1020, height: officeSceneHeight(servicesRef.current.length, columnsRef.current), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
       if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWalkingCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;

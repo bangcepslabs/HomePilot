@@ -126,7 +126,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 및 남은 조건 |
 |---|---|---|
-| 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. `/demo/office` desktop/mobile E2E 통과. |
+| 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
 | 30종 전체 고유 걷기·작업 frame animation | 미완료 | 첫 6종 및 지속 반복 frame, 역할별 작업 동작이 아직 완성되지 않음. |
 | 가구 충돌 및 공간 상호작용 | 미완료 | 회의실 동선은 장식 경로이며 전체 furniture collision을 검사하지 않음. |
 | 실제 관측 상태 기반 작업 이동 | 미완료 | API 상태 표시는 유지되지만, IDLE 회의 이동은 명시적으로 장식 동작임. |

@@ -224,6 +224,17 @@ test("idle demo characters visit separate meeting seats without changing their A
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
 });
 
+test("virtual office remains available when the optional walking atlas fails to load", async ({ page }) => {
+  await page.route("**/office-characters-walking-v1*.png", (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/office");
+  await page.getByLabel("시나리오").selectOption("small");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(canvas).toHaveAttribute("data-unique-walking-pose-count", "0");
+  await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
+});
+
 test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
   const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
   const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));
