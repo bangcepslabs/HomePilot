@@ -20,7 +20,7 @@
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
-| 17 | Codex CLI provider | Linux bubblewrap host file/network 차단은 run `52679120793` 통과. 작업 디렉터리 인자를 `/work`로 변환하는 후속 수정은 로컬 회귀 검사 통과, Linux CI 재검증 대기 | 실제 외부 provider 연결 및 credential 전달은 Goal 범위 밖, production 비활성 유지 |
+| 17 | Codex CLI provider | Linux bubblewrap host file/network 차단 및 `/work` path mapping을 run `52680902046`에서 통과 | 실제 외부 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
@@ -30,7 +30,7 @@
 | 24 | 백업·복원·롤백 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 timer template 및 제한된 보존 정리 구현 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
-| 27 | 보안·SBOM·공급망 | 단계별 evidence 존재 | 최신 HEAD 기준 전체 CI/Gitleaks/Trivy/SBOM 확인 |
+| 27 | 보안·SBOM·공급망 | 코드 SHA `7d34f1d83ebd58de2457541393d75456d5c121af`에서 기본 CI, Gitleaks checkout, pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인은 남음 |
 
 ## 현재 작업 게이트
 
