@@ -256,4 +256,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - Phase 9 진행 중 발견한 공백: 시스템 상태 화면은 DB와 WAL 크기를 표시하지만 합산 용량 임계 상태는 제공하지 않았다.
 - 환경변수 `HOMEPILOT_DATABASE_SIZE_WARNING_BYTES` / `HOMEPILOT_DATABASE_SIZE_CRITICAL_BYTES`를 추가했다. 기본 경고는 1 GiB, 위험은 2 GiB이며 잘못된 순서를 설정 검증에서 거부한다. 관리자 시스템 API가 파일 두 개를 합산해 `UNKNOWN`/`OK`/`WARNING`/`CRITICAL`을 반환하고 대시보드에 상태와 위험 한도를 표시한다.
 - 이 기능은 read-only 감시이며 자동 데이터 정리, WAL checkpoint, VACUUM은 수행하지 않는다. 임계값은 제품 기본값이며 운영 디스크 여유 공간과 맞춘다고 보장하지 않는다.
-- 회귀 검증은 새 임계값 경계 테스트, 시스템 API contract, 설정 검증, frontend typecheck/lint/Vitest/build 및 최신 CI에서 확인한다. Windows 전역 Python에는 SQLAlchemy/Ruff가 없어 저장소 `.venv`로 테스트했다.
+- 저장소 `.venv`에서 전체 backend pytest 209 passed/1 Linux-only skip, Ruff 전체, compileall 통과. Frontend typecheck, ESLint, Vitest 14개, production build와 development/production/all-profile Compose config 검증도 통과했다. SHA `104ac830eb35cc3f0909b73e653c6a407866d6fd`의 기본 CI, Docker integration/security, Linux deployment workflow가 모두 성공했다. Windows 전역 Python에는 SQLAlchemy/Ruff가 없어 저장소 `.venv`를 사용했다.
+
+### 2026-12-30 가상 사무실 5/10/30 렌더링 재측정
+
+- sprite scale 수정 후 production build를 Vite preview로 서빙해 Chromium headless/SwiftShader, 1440×1000, DPR 1, 시나리오당 8초 조건에서 다시 측정했다. DEMO/MOCK이고 API 요청 0, page error 0이다.
+- 5개: 30 FPS, frame mean 34.04 ms, 측정 구간별 p95 최대 49.9 ms, frame max 50.1 ms, Chromium heap 13.4 MB. 10개: 30 FPS, 33.96 ms, p95 최대 33.5 ms, max 50.1 ms, heap 13.4 MB. 30개: 28.75 FPS 평균, 34.08 ms, p95 최대 33.5 ms, max 66.6 ms, heap 13.4 MB.
+- 이전 Phase 8 기록은 30개 20 FPS / mean 51.94 ms였고 1440×1000 SwiftShader 조건이지만 Compose 운영형 데모에서 측정했다. 이번에는 로컬 production preview이므로 결과는 유의미한 개선 신호이지 완전히 동일한 호스팅 조건의 비교로 보지 않는다. 30개는 30 FPS 목표에 아직 도달하지 않았고 브라우저 CPU/RAM 및 실제 GPU는 미측정이다.
+- 원본 결과는 로컬 ignored artifact `artifacts/verification/autonomous/office-motion/rendering-5-10-30.json`에 보존했다.
