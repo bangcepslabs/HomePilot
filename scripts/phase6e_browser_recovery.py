@@ -1,5 +1,6 @@
 """Run one real browser recovery flow against isolated loopback services."""
 
+import hashlib
 import json
 import logging
 import os
@@ -9,7 +10,7 @@ import sys
 import tempfile
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from secrets import token_urlsafe
 
@@ -22,12 +23,19 @@ from homepilot.core.auth import hash_password  # noqa: E402
 from homepilot.core.config import Settings  # noqa: E402
 from homepilot.db.models import ActionRequest, Admin, Base  # noqa: E402
 from homepilot.main import create_app  # noqa: E402
+from homepilot.services.executor_boundary import (  # noqa: E402
+    ExecutorAllowlist,
+    ExecutorRequestGuard,
+    SignedControllerApprovalVerifier,
+    SQLiteReplayStore,
+)
+from homepilot.services.executor_transport import GuardedExecutorHTTPHandler  # noqa: E402
 
 API_PORT = int(os.environ.get("HOMEPILOT_PHASE6_API_PORT", "8094"))
 FRONTEND_PORT = int(os.environ.get("HOMEPILOT_PHASE6_FRONTEND_PORT", "5173"))
 
 
-class FixtureHandler(BaseHTTPRequestHandler):
+class FixtureHandler(GuardedExecutorHTTPHandler):
     token = ""
     healthy = True
     recover = True
@@ -58,25 +66,15 @@ class FixtureHandler(BaseHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if self.path != "/__homepilot_fixture__/v1/recovery":
-            self.send_response(404)
-            self.end_headers()
-            return
-        if self.headers.get("X-HomePilot-Fixture-Token") != type(self).token:
-            self.send_response(403)
-            self.end_headers()
-            return
+        return super().do_POST()
+
+    def execute_envelope(self, _envelope):
         with type(self).lock:
             type(self).calls += 1
             recover = type(self).recover
             if recover:
                 type(self).healthy = True
-        body = json.dumps({"result": "executed" if recover else "failed"}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        return "executed" if recover else "failed"
 
     def log_message(self, _format, *_args):
         return
@@ -136,6 +134,28 @@ def main() -> int:
             recovery_fixture_port=fixture.server_port,
             recovery_fixture_timeout_seconds=2,
             recovery_fixture_token=FixtureHandler.token,
+        )
+        target_fingerprint = hashlib.sha256(
+            f"phase6-fixture|HTTP|http://127.0.0.1:{fixture.server_port}/health|local".encode()
+        ).hexdigest()
+        allowlist_path = Path(temporary) / "executor-allowlist.json"
+        allowlist_path.write_text(
+            json.dumps(
+                [
+                    {
+                        "compose_project": settings.recovery_fixture_compose_project,
+                        "service_id": "phase6-fixture",
+                        "fingerprint": target_fingerprint,
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        fixture.executor_guard = ExecutorRequestGuard(
+            key=FixtureHandler.token.encode(),
+            allowed_targets=ExecutorAllowlist.load(str(allowlist_path)).as_mapping(),
+            replay_store=SQLiteReplayStore(str(Path(temporary) / "executor-replay.sqlite3")),
+            approval_verifier=SignedControllerApprovalVerifier(),
         )
         app = create_app(settings, initialize_schema=True)
         Base.metadata.create_all(app.state.engine)
@@ -217,6 +237,7 @@ def main() -> int:
                     "action_states": [
                         {
                             "status": row.status,
+                            "result_code": row.result_code,
                             "verification_state": row.verification_state,
                             "execution_mode": row.execution_mode,
                         }

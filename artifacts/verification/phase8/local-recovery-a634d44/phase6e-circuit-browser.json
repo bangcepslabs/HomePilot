@@ -1,0 +1,20 @@
+{
+  "scenario": "circuit",
+  "browser_exit_code": 0,
+  "action_states": [
+    {
+      "status": "FAILED",
+      "result_code": "fixture_execution_failed",
+      "verification_state": null,
+      "execution_mode": "AUTOMATIC"
+    },
+    {
+      "status": "FAILED",
+      "result_code": "fixture_execution_failed",
+      "verification_state": null,
+      "execution_mode": "AUTOMATIC"
+    }
+  ],
+  "executor_calls": 2,
+  "unexpected_worker_errors": []
+}

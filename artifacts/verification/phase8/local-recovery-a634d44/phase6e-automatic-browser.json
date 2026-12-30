@@ -1,0 +1,14 @@
+{
+  "scenario": "automatic",
+  "browser_exit_code": 0,
+  "action_states": [
+    {
+      "status": "SUCCEEDED",
+      "result_code": "fixture_execution_accepted",
+      "verification_state": "SUCCEEDED",
+      "execution_mode": "AUTOMATIC"
+    }
+  ],
+  "executor_calls": 1,
+  "unexpected_worker_errors": []
+}

@@ -60,7 +60,7 @@ AI Provider? ?? Rule?? Codex CLI? ?? ?????. Phase 7 ??? Mock/Rule? ???? ?? AI, ?
 
 Host Agent는 전용 bearer token 파일과 Agent/host ID, bounded DTO, 64 KiB body limit, 요청 속도/시각 제한 및 sequence 중복 방지를 적용합니다. 관리자 session cookie를 Agent 인증에 사용하지 않습니다. Agent 프로세스가 침해되면 공격자는 해당 호스트 관측값의 진실성을 훼손할 수 있지만 API route는 임의 명령이나 Docker 요청을 받지 않습니다.
 
-Docker read-only socket mount는 daemon 제어 권한을 제한하지 않습니다. 기존 Collector projection allowlist와 금지 경로 검사는 응답 최소화용이지만 실제 daemon 권한 분리를 대신하지 않습니다. Docker Authorization Plugin 또는 권한 제한 proxy의 실제 daemon 통합은 아직 하지 않았습니다. Recovery Executor는 이제 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
+Docker read-only socket mount는 daemon 제어 권한을 제한하지 않습니다. 기존 Collector projection allowlist와 금지 경로 검사는 응답 최소화용이지만 실제 daemon 권한 분리를 대신하지 않습니다. Docker Authorization Plugin 또는 권한 제한 proxy의 실제 daemon 통합은 아직 하지 않았습니다. Recovery Executor는 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. 최신 branch CI의 Linux browser integration은 수정 전 allowlist fingerprint 기본값 불일치로 실패했고, 로컬에서 해당 기본값을 고친 뒤 manual/automatic/circuit 실제 API E2E를 통과했습니다. 수정 커밋의 Linux CI는 아직 확인 대상입니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
 
 Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.
 

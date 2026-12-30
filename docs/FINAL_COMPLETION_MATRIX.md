@@ -44,6 +44,7 @@
 - 승인 이후 서비스 target 설정 또는 의존 graph가 바뀌면 실행 전 차단한다. 관계가 유지돼도 선행 서비스가 latest OBSERVED/HEALTHY가 아니거나 STALE/비활성이라면 fixture 호출 전에 차단한다.
 - Listener와 callback은 격리 TEST fixture에만 연결했다. 운영 Compose에 Executor를 넣거나 Docker/외부 서비스를 제어하지 않았다.
 - 신규 wire-level 검증은 정상 실행, 동일 envelope replay 거부, 미허용 HTTP method/path 거부를 실제 loopback HTTP 요청으로 확인한다. 이 변경 상태에서 backend pytest 176개, Ruff 전체, backend compileall이 통과했다.
+- Phase 8 browser Integration Demo를 새 transport로 연결하고 allowlist fingerprint를 `Service.host_id` 기본값에 맞췄다. 수동/자동 복구와 circuit 시나리오가 실제 API/Worker 경로에서 모두 통과했으며 desktop/mobile 정제 증거가 저장돼 있다. workflow SHA `a634d44`의 Linux job은 수정 전 실패이므로 최신 SHA workflow 재확인이 필요하다.
 
 - 실제 FastAPI/SQLite recovery 통합 데모 및 Linux 배포 사전 검증은 run `52539910685`에서 성공했다. 이는 격리 runner 검증이며 운영 배포 성공을 뜻하지 않는다.
 - 과거 Gitleaks 전체 이력 탐지는 공개 이미지 GPG 메타데이터 및 과거 fixture/문서 문자열을 포함한다. 현재 checkout 결과와 이력 결과를 분리한다.

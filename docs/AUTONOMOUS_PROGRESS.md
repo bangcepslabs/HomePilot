@@ -135,3 +135,6 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 실제 TEST transport를 사용하는 Recovery Worker, 자동 복구, 재시작 후 불확실 결과, 실행 직전 dependency 차단 및 실제 FastAPI/SQLite 복구 E2E를 새 endpoint에 연결했다. wire-level 테스트에서 정상 POST 1회, replay 거부, 허용 외 method/path 거부를 확인했다.
 - 최종 로컬 회귀 검증: backend pytest 176개 통과, Ruff 전체 통과, backend compileall 통과. 테스트는 저장소 `.venv`에서 실행했다. 검증 증거 JSON의 테스트 실행 ID만 갱신되었다.
 - 다음 초점은 AI Runner OS sandbox와 Docker Gateway 경계의 기존 구현 검토다. OS 격리가 검증되지 않은 실제 AI 실행과 daemon 권한 경계가 필요한 Docker 제어는 계속 비활성으로 둔다.
+- `a634d44`의 CI 및 Docker integration/security workflow는 성공했다. Linux deployment workflow는 browser integration에서 allowlist fingerprint가 `host_id=None`을 사용해 실제 Service 기본값 `local`과 다르면서 실패했다. Demo fingerprint 계산을 모델 기본값과 일치시켰다.
+- 수정한 local 실제 FastAPI/SQLite + Playwright Demo는 manual, automatic, circuit 세 시나리오 모두 통과했다. 각각 Worker action 상태 및 executor call 수를 확인했고 예기치 않은 Worker 오류는 0건이다. 정제 JSON과 desktop/mobile 캡처는 `artifacts/verification/phase8/local-recovery-a634d44/`에 보존했다.
+- 다음 검증: 수정된 Demo를 포함하는 Linux workflow를 최신 commit에서 확인한다. `a634d44` Linux 실패는 수정 전 결과이며 성공으로 바꾸어 서술하지 않는다.
