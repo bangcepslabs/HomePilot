@@ -557,3 +557,4 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 경로 계산 결과가 없는 경우 IDLE 회의 방문과 WORKING/SUCCESS 책상 복귀에서 legacy 직선 fallback을 사용하지 않도록 변경했다. 안전 경로가 없는 장면에서는 캐릭터가 현재 위치를 유지하고, 완료 시간 경과만으로 목적지에 순간 이동하지 않는다.
 - 단위 회귀에서 실패 경로가 경유·도착으로 바뀌지 않는 것을 확인했다. Frontend Vitest 31개, typecheck, ESLint, production build 통과. 기존 desk/meeting 이동 Playwright는 desktop/mobile 4개 통과했다.
 - 이는 안전 경로 부재에서의 동작만 고친 것이다. 전체 배경 artwork의 벽/가구 geometry와 임의 저장 배치, 여러 캐릭터 동시 경로 충돌은 여전히 모델링 및 검증이 필요하다.
+- 안전 경로 변경의 최신 원격 검증은 SHA `8a3b136b60161d9708f2f67216ff4850bbd67562` 기준이다. 기본 CI [52829317244](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317244) 전체 성공. Docker integration and security [52829317386](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317386) 전체 성공: Gitleaks/runtime·dev pip-audit, runtime·Collector Trivy, CycloneDX, Docker daemon integration negative/recovery tests가 성공했다. `full-soak-once`는 skip됐고 장시간 Full Soak은 수행하지 않았다.

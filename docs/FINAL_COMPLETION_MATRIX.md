@@ -214,3 +214,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 증거 / 제한 |
 |---|---|---|
 | 경로 탐색 실패 시 회의 방문·업무 복귀 | 부분 완료 | 명시적 no-route 결과에서 legacy 직선 fallback을 막고 캐릭터 현재 위치를 유지한다. 완료 시각이 지나도 목적지로 teleport하지 않는 단위 검증. Vitest 31, typecheck, ESLint, production build, 기존 desktop/mobile 이동 E2E 4 통과. 전체 art geometry, 사용자 임의 배치 및 동시 경로 충돌 검증은 미완료다. |
+
+### 안전 경로 변경 커밋의 Linux 및 보안 workflow
+
+| 커밋 | 기본 CI | Docker 통합·보안 | 상세 |
+|---|---|---|---|
+| `8a3b136b60161d9708f2f67216ff4850bbd67562` | [52829317244 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317244) | [52829317386 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317386) | Docker 부정/복구 통합, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX 성공. `full-soak-once` skip; 장기 soak 미실행. |
