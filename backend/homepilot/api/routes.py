@@ -1,5 +1,8 @@
 import asyncio
+import json
 import logging
+import os
+import stat
 import time
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -17,6 +20,8 @@ from homepilot.api.schemas import (
     AdminResponse,
     AggregateHistoryPoint,
     AggregateHistoryResponse,
+    BackupAutomationStatusResponse,
+    BackupRunSummary,
     CollectorState,
     CurrentMetricsResponse,
     HealthResponse,
@@ -52,6 +57,114 @@ from homepilot.db.models import (
 logger = logging.getLogger(__name__)
 public_router = APIRouter()
 api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_admin)])
+
+
+def _read_backup_automation_summary(path) -> BackupAutomationStatusResponse:
+    if path is None:
+        return BackupAutomationStatusResponse(
+            configured=False,
+            status="NOT_CONFIGURED",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+            age_seconds=None,
+            history=[],
+        )
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(descriptor, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 16_384:
+                raise ValueError("invalid automation status file")
+            payload = json.loads(stream.read(16_385))
+    except FileNotFoundError:
+        return BackupAutomationStatusResponse(
+            configured=True,
+            status="NO_RECORDED_RUN",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+            age_seconds=None,
+            history=[],
+        )
+    except (OSError, ValueError, json.JSONDecodeError):
+        return BackupAutomationStatusResponse(
+            configured=True,
+            status="STATUS_INVALID",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+            age_seconds=None,
+            history=[],
+        )
+
+    def parse_time(value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("invalid timestamp")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("timestamp must include a timezone")
+        return parsed.astimezone(UTC)
+
+    def parse_run(value):
+        if not isinstance(value, dict):
+            raise ValueError("invalid run")
+        run_status = value.get("status")
+        if run_status not in {"RUNNING", "SUCCEEDED", "FAILED", "SKIPPED_LOCKED"}:
+            raise ValueError("invalid status")
+        size = value.get("backup_size_bytes")
+        if size is not None and (not isinstance(size, int) or isinstance(size, bool) or size < 0):
+            raise ValueError("invalid size")
+        started = parse_time(value.get("started_at_utc"))
+        finished = parse_time(value.get("finished_at_utc"))
+        if run_status == "RUNNING" and (started is None or finished is not None):
+            raise ValueError("invalid running state")
+        if run_status == "SUCCEEDED" and (started is None or finished is None or size is None):
+            raise ValueError("invalid successful state")
+        return BackupRunSummary(
+            status=run_status,
+            started_at_utc=started,
+            finished_at_utc=finished,
+            backup_size_bytes=size,
+        )
+
+    try:
+        if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+            raise ValueError("unsupported schema")
+        latest = parse_run(payload)
+        raw_history = payload.get("history", [])
+        if not isinstance(raw_history, list) or len(raw_history) > 30:
+            raise ValueError("invalid history")
+        history = [parse_run(item) for item in raw_history]
+    except (TypeError, ValueError, OverflowError):
+        return BackupAutomationStatusResponse(
+            configured=True,
+            status="STATUS_INVALID",
+            started_at_utc=None,
+            finished_at_utc=None,
+            backup_size_bytes=None,
+            age_seconds=None,
+            history=[],
+        )
+    now = datetime.now(UTC)
+    reference = latest.finished_at_utc or latest.started_at_utc
+    age_seconds = max(0, int((now - reference).total_seconds())) if reference else None
+    status_value = latest.status
+    if status_value == "SUCCEEDED" and age_seconds is not None and age_seconds > 36 * 60 * 60:
+        status_value = "STALE"
+    if status_value == "RUNNING" and age_seconds is not None and age_seconds > 2 * 60 * 60:
+        status_value = "STALE"
+    return BackupAutomationStatusResponse(
+        configured=True,
+        status=status_value,
+        started_at_utc=latest.started_at_utc,
+        finished_at_utc=latest.finished_at_utc,
+        backup_size_bytes=latest.backup_size_bytes,
+        age_seconds=age_seconds,
+        history=history,
+    )
 
 
 def _local_time(request: Request, value: datetime | None) -> datetime | None:
@@ -265,6 +378,13 @@ def system_status(request: Request) -> SystemStatusResponse:
             "statistical_analysis": task_state(getattr(app.state, "analysis_task", None)),
             "ai_analysis": task_state(getattr(app.state, "ai_task", None)),
         },
+    )
+
+
+@api_router.get("/automation/backup", response_model=BackupAutomationStatusResponse)
+def backup_automation_status(request: Request) -> BackupAutomationStatusResponse:
+    return _read_backup_automation_summary(
+        request.app.state.settings.backup_automation_status_file
     )
 
 

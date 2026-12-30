@@ -8,6 +8,7 @@ services:
       HOMEPILOT_BIND_HOST: 0.0.0.0
       HOMEPILOT_CONTAINERIZED: "true"
       HOMEPILOT_DATABASE_URL: sqlite:////data/homepilot.db
+      HOMEPILOT_BACKUP_AUTOMATION_STATUS_FILE: /automation-status/summary.json
       HOMEPILOT_COLLECTION_MODE: ${HOMEPILOT_COLLECTION_MODE:-CONTAINER}
       HOMEPILOT_COLLECTION_INTERVAL_SECONDS: ${HOMEPILOT_COLLECTION_INTERVAL_SECONDS:-5}
       HOMEPILOT_HISTORY_INTERVAL_SECONDS: ${HOMEPILOT_HISTORY_INTERVAL_SECONDS:-60}
@@ -46,6 +47,7 @@ services:
       - "127.0.0.1:${HOMEPILOT_HOST_PORT:-8094}:8000"
     volumes:
       - data:/data
+      - /opt/HomePilot/automation-status:/automation-status:ro
     networks:
       - private
     restart: unless-stopped

@@ -18,6 +18,7 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 ProtectSystem=strict
 ReadWritePaths=/opt/HomePilot/backups
+ReadWritePaths=/opt/HomePilot/automation-status
 ReadWritePaths=-/run/docker.sock
 RestrictAddressFamilies=AF_UNIX
 LockPersonality=yes

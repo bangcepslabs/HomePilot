@@ -71,3 +71,6 @@ Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저�
 ## PWA 캐시 경계
 
 Service Worker는 same-origin 정적 `/assets/`와 `/icons/` 경로만 GET 캐시 후보로 받으며 HTML navigation과 `/api/` 응답은 처리하지 않습니다. 로그인 세션, CSRF, 운영 메트릭, 장애/복구 및 AI 결과를 캐시하지 않습니다. 실제 HTTPS proxy와 모바일 실기기 동작은 운영 검증에서 확인해야 합니다. [PWA 정책](PWA.md)에 경로 allowlist와 현재 구현 범위를 기록했습니다.
+# 백업 자동화 상태 projection
+
+운영 앱에는 `/opt/HomePilot/automation-status`만 read-only bind mount합니다. 예약 백업 unit은 이 경로에 atomic 공개 projection을 씁니다. 백업 파일과 `/opt/HomePilot/backups` 아래 private 상태·이력은 앱에 mount하지 않습니다. projection에는 상태, UTC 시각, 바이트 크기와 제한된 이력만 허용합니다. 백업 파일명, digest, 절대 경로, 오류 원문과 DB 내용은 제외합니다. API는 symlink, 일반 파일이 아닌 대상, 과도한 입력 크기, 미지원 schema와 잘못된 상태 값을 거부하고 관리자 세션 인증 뒤에서만 제공합니다. 이 기능은 상태 조회이며 원격 백업 제어 또는 timer 활성화 확인을 뜻하지 않습니다.

@@ -23,7 +23,11 @@ Executor의 replay store는 HomePilot DB와 별도 경로에 두어야 합니다
 
 `scheduled-backup.sh`는 실행 시작, 완료, 실패 및 동시 실행 잠금 거부를 `.last-scheduled-run.json`에 기록합니다. 이 파일은 전용 백업 디렉터리에 mode 0600으로 원자 교체되며, 상태·UTC 시각·백업 파일명만 저장합니다. 성공한 백업에는 파일 크기와 SHA-256을 기록합니다. 오류 원문, 환경변수, 절대 경로와 DB 내용은 기록하지 않습니다.
 
-`status.sh`는 앱 readiness 다음에 `automation-status.sh`를 호출합니다. 예약 작업이 실패했거나 다른 예약 작업과 겹쳐 거부되면 스크립트가 실패 종료하여 모니터링에서 이를 감지할 수 있습니다. 수동 `backup.sh` 실행은 예약 실행 상태로 기록하지 않습니다. 마지막 결과 파일과 별도로 마지막 30건의 종료 이벤트를 제한된 JSONL 이력으로 보존하며, `/opt/HomePilot/deploy/scripts/automation-status.sh --history`에서 확인합니다. 장기 보고서 스케줄 및 UI 연동은 아직 구현되지 않았습니다.
+`status.sh`는 앱 readiness 다음에 `automation-status.sh`를 호출합니다. 예약 작업이 실패했거나 다른 예약 작업과 겹쳐 거부되면 스크립트가 실패 종료하여 모니터링에서 이를 감지할 수 있습니다. 수동 `backup.sh` 실행은 예약 실행 상태로 기록하지 않습니다. 마지막 결과 파일과 별도로 마지막 30건의 종료 이벤트를 제한된 JSONL 이력으로 보존하며, `/opt/HomePilot/deploy/scripts/automation-status.sh --history`에서 확인합니다.
+
+앱 컨테이너에는 `/opt/HomePilot/automation-status` 디렉터리를 `/automation-status`로 read-only mount합니다. 예약 백업은 이 경로에 `summary.json`을 mode 0644로 원자 교체합니다. 공개 projection에는 상태, UTC 시작/완료 시각, 백업 크기와 최대 30건의 상태 이력만 포함합니다. 파일명, SHA-256, 절대 경로, 종료 상세와 DB 내용은 포함하지 않습니다. 앱은 관리자가 인증된 `GET /api/v1/automation/backup`에서만 이 projection을 읽고, 36시간보다 오래된 마지막 성공은 `STALE`로 표시합니다. 파일이 없거나 잘못되면 `NO_RECORDED_RUN` 또는 `STATUS_INVALID`로 표시하며 성공으로 간주하지 않습니다. 백업 DB 디렉터리는 앱 컨테이너에 mount하지 않습니다.
+
+예약 백업 상태 UI는 최신 실행과 공개 이력 최대 5건을 표시합니다. systemd timer 설치와 활성화, 외부 복사 및 격리 복원 자동화는 운영자 확인 전까지 자동 수행하지 않습니다.
 
 
 ## ?? ??? ??
@@ -31,3 +35,5 @@ Executor의 replay store는 HomePilot DB와 별도 경로에 두어야 합니다
 `deploy/systemd/homepilot-backup.timer`? ?? 03:30(KST? ??? ??? systemd ??? ??)? ???? ?? ? missed run? ?????. 30? ??? ??? ???. ???? `scheduled-backup.sh`? ??? SQLite online backup ? `integrity_check`? ??? ??? ?? ??? ?????. ?? ??? 30??? `HOMEPILOT_BACKUP_RETENTION_DAYS`? ?????.
 
 ?? ?? `backup-retention.sh`? ????? dry-run??, ?? ?? ?? `backups`?? `homepilot-YYYYMMDDTHHMMSSZ.db` ??? ?? ??? ???? ???. ??? ??, ?? ??, ?? ??? ??? ???? ????. systemd ?? ????? `--apply`? ?????. ?? ??? ?? ??/????? ??? ???? ???????? ??? ??? ? ???? ???.
+
+상태 projection의 `RUNNING`이 두 시간 넘게 끝나지 않으면 `STALE`로 표시합니다. 마지막 성공이 36시간을 넘긴 경우도 `STALE`입니다. 실패 및 잠금 거부는 이 상태들로 덮어쓰지 않습니다.

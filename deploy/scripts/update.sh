@@ -12,6 +12,7 @@ old_image="$(cat "$HP_STATE_DIR/current-image" 2>/dev/null || true)"
 backup="$HP_ROOT/backups/pre-update-$(date -u +%Y%m%dT%H%M%SZ).db"
 "$SCRIPT_DIR/backup.sh" "$backup" --yes
 install -d -m 0700 "$HP_STATE_DIR"
+install -d -m 0755 "$HP_ROOT/automation-status"
 chmod 0700 "$HP_STATE_DIR"
 config_tmp="$HP_STATE_DIR/previous.env.production.tmp.$$"
 awk -v image="$old_image" 'BEGIN {done=0} /^HOMEPILOT_IMAGE=/ {if (!done) print "HOMEPILOT_IMAGE=" image; done=1; next} {print} END {if (!done) print "HOMEPILOT_IMAGE=" image}' "$HP_ENV_FILE" > "$config_tmp"

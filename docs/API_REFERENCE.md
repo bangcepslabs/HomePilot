@@ -245,3 +245,7 @@ AI ?? ??? ?? ??? API? ????: `/api/v1/analysis/status`, `/anomalies`, `/trends`, 
 ## Phase 8-C 연동 상태
 
 Adapter endpoint 및 지원 범위는 [SERVICE_INTEGRATION_CONTRACTS.md](SERVICE_INTEGRATION_CONTRACTS.md)에 기록했습니다. 운영 Docker Collector와 Recovery Executor는 권한 경계가 검증되지 않아 비활성 상태입니다. Codex CLI와 외부 알림도 기본 비활성입니다.
+
+## 예약 백업 자동화 상태
+
+`GET /api/v1/automation/backup`은 관리자 세션이 필요한 읽기 전용 API입니다. 운영 Compose가 제공하는 `/automation-status/summary.json` 상태 projection만 읽으며, 설정되지 않음, 기록 없음, 실행 중, 성공, 실패, 잠금 거부, 오래된 성공(`STALE`) 및 잘못된 상태 파일을 구분합니다. 성공 상태는 scheduler가 백업 생성과 SQLite integrity check를 마쳤다는 의미입니다. 응답은 시작·완료 UTC 시각, 백업 바이트 크기, 상태와 제한된 실행 이력만 포함하고 백업 파일명·digest·절대 경로는 포함하지 않습니다. 백업 파일 자체에 대한 API 접근은 제공하지 않습니다.

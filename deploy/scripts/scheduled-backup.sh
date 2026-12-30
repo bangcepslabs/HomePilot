@@ -5,7 +5,9 @@ source "$SCRIPT_DIR/common.sh"
 hp_require_install
 umask 077
 install -d -m 0700 "$HP_ROOT/backups"
+install -d -m 0755 "$HP_ROOT/automation-status"
 status_file="$HP_ROOT/backups/.last-scheduled-run.json"
+public_status_file="$HP_ROOT/automation-status/summary.json"
 started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 backup_file=""
 run_status="RUNNING"
@@ -14,7 +16,7 @@ write_status() {
   local finished_at
   finished_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   [[ "$exit_code" -eq 0 || "$run_status" == "SKIPPED_LOCKED" ]] || run_status="FAILED"
-  python3 - "$status_file" "$run_status" "$started_at" "$finished_at" "$backup_file" "$exit_code" <<'PY'
+  python3 - "$status_file" "$run_status" "$started_at" "$finished_at" "$backup_file" "$exit_code" "$public_status_file" <<'PY'
 import hashlib
 import fcntl
 import json
@@ -24,7 +26,8 @@ import sys
 import tempfile
 
 destination = pathlib.Path(sys.argv[1])
-status, started, finished, backup_name, exit_code = sys.argv[2:]
+status, started, finished, backup_name, exit_code = sys.argv[2:7]
+public_destination = pathlib.Path(sys.argv[7])
 backup_path = destination.parent / backup_name if backup_name else None
 size = backup_path.stat().st_size if status == "SUCCEEDED" and backup_path and backup_path.is_file() else None
 digest = None
@@ -87,6 +90,42 @@ try:
 finally:
     if os.path.exists(temporary):
         os.unlink(temporary)
+
+history_path = destination.with_name(".scheduled-run-history.jsonl")
+public_history = []
+if history_path.is_file():
+    try:
+        for line in history_path.read_text(encoding="utf-8").splitlines()[-30:]:
+            record = json.loads(line)
+            public_history.append({
+                "status": record["status"],
+                "started_at_utc": record.get("started_at_utc"),
+                "finished_at_utc": record.get("finished_at_utc"),
+                "backup_size_bytes": record.get("backup_size_bytes"),
+            })
+    except (OSError, KeyError, TypeError, json.JSONDecodeError):
+        raise SystemExit("Unable to project scheduled backup history safely")
+public_destination.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+public_payload = {
+    "schema_version": 1,
+    "status": status,
+    "started_at_utc": started,
+    "finished_at_utc": None if status == "RUNNING" else finished,
+    "backup_size_bytes": size,
+    "history": public_history,
+}
+public_fd, public_temporary = tempfile.mkstemp(prefix=".summary.", dir=public_destination.parent)
+try:
+    os.fchmod(public_fd, 0o644)
+    with os.fdopen(public_fd, "w", encoding="utf-8") as output:
+        json.dump(public_payload, output, separators=(",", ":"), sort_keys=True)
+        output.write("\n")
+        output.flush()
+        os.fsync(output.fileno())
+    os.replace(public_temporary, public_destination)
+finally:
+    if os.path.exists(public_temporary):
+        os.unlink(public_temporary)
 PY
 }
 finish() {

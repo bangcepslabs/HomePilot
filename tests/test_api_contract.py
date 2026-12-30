@@ -56,6 +56,100 @@ def test_system_status_reports_background_loop_liveness_without_claiming_integra
     assert workers["recovery_worker"] == "NOT_CONFIGURED"
 
 
+def test_backup_automation_status_is_admin_only_and_never_returns_backup_identity(tmp_path) -> None:
+    status_file = tmp_path / "summary.json"
+    status_file.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "status": "SUCCEEDED",
+                "started_at_utc": "2026-12-28T00:00:00Z",
+                "finished_at_utc": "2026-12-28T00:01:00Z",
+                "backup_size_bytes": 4096,
+                "backup_name": "private-backup-name.db",
+                "backup_sha256": "a" * 64,
+                "history": [
+                    {
+                        "status": "FAILED",
+                        "started_at_utc": "2026-12-29T00:00:00Z",
+                        "finished_at_utc": "2026-12-29T00:01:00Z",
+                        "backup_size_bytes": None,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'backup-api.db'}",
+        backup_automation_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/automation/backup").status_code == 401
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/backup")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["configured"] is True
+    assert result["status"] == "STALE"
+    assert result["backup_size_bytes"] == 4096
+    assert result["history"][0]["status"] == "FAILED"
+    assert "backup_name" not in result
+    assert "backup_sha256" not in result
+    assert "private-backup-name.db" not in response.text
+
+
+def test_backup_automation_status_fails_closed_for_invalid_files(tmp_path) -> None:
+    status_file = tmp_path / "invalid-summary.json"
+    status_file.write_text('{"schema_version":1,"status":"SUCCEEDED"}', encoding="utf-8")
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'invalid-backup-api.db'}",
+        backup_automation_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/backup")
+    assert response.status_code == 200
+    assert response.json()["status"] == "STATUS_INVALID"
+    assert response.json()["history"] == []
+
+
+def test_backup_automation_status_marks_abandoned_running_job_stale(tmp_path) -> None:
+    status_file = tmp_path / "stuck-summary.json"
+    status_file.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "status": "RUNNING",
+                "started_at_utc": "2026-12-30T00:00:00Z",
+                "finished_at_utc": None,
+                "backup_size_bytes": None,
+                "history": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'stuck-backup-api.db'}",
+        backup_automation_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/backup")
+    assert response.status_code == 200
+    assert response.json()["status"] == "STALE"
+
+
 def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:
     settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'analysis-api.db'}")
     app = create_app(settings, initialize_schema=True)

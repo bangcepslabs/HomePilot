@@ -209,3 +209,10 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 기본 CI는 backend pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime 이미지 build/Trivy, frontend typecheck/ESLint/Vitest/production build/Playwright를 포함한다. Docker workflow는 Docker 통합 및 negative tests, Gitleaks, runtime/Collector Trivy, CycloneDX SBOM을 포함한다.
 - 90분 Full Soak은 push workflow에서 실행되지 않았다. 전체 제품 완성 및 성능 목표는 미완료로 유지한다.
 - 코드 변경 뒤 docs-only 상태 기록은 다음에 필요한 경우 성공한 동일 코드 SHA 검증을 참조하고 장시간 검증을 반복하지 않는다.
+## 2026-12-30 예약 백업 상태 UI 및 최소 projection
+
+- 기존 systemd 예약 백업 결과를 앱 UI에서 조회할 수 있도록 `GET /api/v1/automation/backup`을 추가했다. 기본은 `NOT_CONFIGURED`이며 운영 환경은 projection 파일이 없으면 `NO_RECORDED_RUN`, 손상/범위 밖 입력이면 `STATUS_INVALID`를 보여 준다. 36시간을 넘은 마지막 성공은 `STALE` 처리한다.
+- 예약 백업 스크립트는 기존 private 백업 상태·이력과 별도로 `/opt/HomePilot/automation-status/summary.json`을 atomic write한다. 이 projection에는 실행 상태, UTC 시각, 크기 및 최대 30건의 상태 이력만 있다. 파일명, SHA-256, 절대 경로, 오류 원문과 데이터베이스 내용은 제외한다.
+- production Compose는 상태 디렉터리만 read-only로 mount한다. systemd backup unit은 해당 경로에만 별도 쓰기 권한을 받는다. 백업 DB와 private 기록 디렉터리는 앱에 mount하지 않는다.
+- 검증: backend 전체 200 passed/1 Linux-only skip, Ruff/compileall, frontend typecheck/ESLint/Vitest 12/build, desktop/mobile Preferences E2E 2, 격리 scheduled backup lock/integrity test, bash syntax, production Compose config가 통과했다. ShellCheck는 로컬에서 사용할 수 없어 Linux workflow로 확인이 필요하다.
+- 미검증: 실제 Ubuntu 파일 권한·bind mount, systemd timer 실행 및 재부팅 지속성, 장기 운영/90분 Full Soak. 이 구현은 운영 timer를 설치하거나 활성화하지 않는다.- 상태 신선도 규칙: 마지막 성공이 36시간을 넘거나 `RUNNING` 기록이 2시간 이상 끝나지 않으면 `STALE`. API contract 테스트로 오래된 성공, 중단된 실행, 잘못된 파일, 인증 차단 및 비밀 필드 제거를 검증한다.

@@ -30,6 +30,8 @@ Ubuntu 26.04.1에서의 실제 Docker 지원, 자원 여유, 파일시스템, �
 
 예약 백업 결과는 `status.sh`의 마지막 항목 또는 `automation-status.sh`에서 확인합니다. 성공 시각, 백업 basename, 바이트 크기와 SHA-256만 표시하며 절대 경로나 DB 내용은 표시하지 않습니다. 실패 또는 잠금 충돌이면 상태 명령이 0이 아닌 종료 코드로 알려 주므로 자동화 모니터링에서 성공으로 오인하지 않습니다. 상태 파일은 `/opt/HomePilot/backups/.last-scheduled-run.json`에 mode 0600으로 원자 교체됩니다.
 
+인증된 HomePilot 환경설정 화면은 별도 상태 전용 파일을 통해 예약 백업 상태와 최근 실행 이력을 표시합니다. Compose는 `/opt/HomePilot/automation-status`만 read-only로 연결합니다. 백업 DB 및 private 기록 파일은 app 컨테이너에 연결하지 않습니다. 하루 이상 갱신이 끊긴 성공 기록은 `STALE` 상태로 표시합니다. 이 표시는 백업 timer가 실제 Ubuntu에서 활성화되었음을 뜻하지 않습니다.
+
 
 ## Phase 8-B 통합 상태 확인
 

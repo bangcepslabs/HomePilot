@@ -88,6 +88,13 @@ assert status["status"] == "SUCCEEDED"
 assert status["backup_name"] == backup.name
 assert status["backup_size_bytes"] == backup.stat().st_size
 assert len(status["backup_sha256"]) == 64
+public = json.loads((root.parent / "automation-status" / "summary.json").read_text())
+import stat
+assert stat.S_IMODE((root.parent / "automation-status" / "summary.json").stat().st_mode) == 0o644
+assert public["status"] == "SUCCEEDED"
+assert public["backup_size_bytes"] == backup.stat().st_size
+assert "backup_name" not in public and "backup_sha256" not in public
+assert public["history"][-1]["status"] == "SUCCEEDED"
 PY
 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" > "$tmp/status.txt"
 grep -q 'Scheduled backup: SUCCEEDED' "$tmp/status.txt"

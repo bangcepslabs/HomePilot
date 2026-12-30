@@ -42,6 +42,23 @@ class SystemStatusResponse(BaseModel):
     background_worker_status: dict[str, str]
 
 
+class BackupRunSummary(BaseModel):
+    status: str
+    started_at_utc: datetime | None
+    finished_at_utc: datetime | None
+    backup_size_bytes: int | None
+
+
+class BackupAutomationStatusResponse(BaseModel):
+    configured: bool
+    status: str
+    started_at_utc: datetime | None
+    finished_at_utc: datetime | None
+    backup_size_bytes: int | None
+    age_seconds: int | None
+    history: list[BackupRunSummary]
+
+
 class HostInfoResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
