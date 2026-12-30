@@ -13,8 +13,9 @@ if ! flock -n "$report_lock_fd"; then
 fi
 
 temporary="$(mktemp "$report_dir/.operations-report.XXXXXXXX")"
+report_temporary="$(mktemp "$report_dir/.report.XXXXXXXX")"
 latest_temporary="$report_dir/.latest.$$.tmp"
-trap 'rm -f -- "$temporary" "$latest_temporary"' EXIT
+trap 'rm -f -- "$temporary" "$report_temporary" "$latest_temporary"' EXIT
 if ! hp_compose exec -T app python -m homepilot.operations_report >"$temporary"; then
   echo "HomePilot operations report command failed." >&2
   exit 1
@@ -64,7 +65,8 @@ if [[ -e "$destination" ]]; then
   echo "A report already exists for this UTC timestamp; refusing to overwrite it." >&2
   exit 1
 fi
-install -m 0600 -- "$temporary" "$destination"
+install -m 0600 -- "$temporary" "$report_temporary"
+mv -T -- "$report_temporary" "$destination"
 install -m 0600 -- "$temporary" "$latest_temporary"
 mv -f -- "$latest_temporary" "$report_dir/latest.json"
 python3 - "$report_dir" <<'PY'

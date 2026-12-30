@@ -67,6 +67,7 @@ grep -q 'run was skipped' "$tmp/second.txt"
 [[ -f "$install_dir/reports/latest.json" ]]
 [[ -f "$install_dir/reports/homepilot-$recent_stamp.json" ]]
 [[ ! -e "$install_dir/reports/homepilot-$stale_stamp.json" ]]
+[[ -z "$(find "$install_dir/reports" -maxdepth 1 -type f \( -name '.report.*' -o -name '.operations-report.*' -o -name '.latest.*.tmp' \) -print -quit)" ]]
 python3 - "$install_dir/reports/latest.json" <<'PY'
 import json
 import pathlib
