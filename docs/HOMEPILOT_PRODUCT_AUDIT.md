@@ -5,7 +5,8 @@
 - 6개 외형의 원본 raster character atlas와 대기/작업/주의 포즈, 낮/밤 전환이 다른 원본 사무실 raster 배경을 추가했다. 30개 service마다 별도 artwork는 아니며 캐릭터 이동, 걷기 frame, 방 상호작용은 구현되지 않았다.
 - 5/10/30개 단기 측정과 로컬 스크린샷을 `AUTONOMOUS_PROGRESS.md`에 조건과 함께 기록했다. SwiftShader headless 결과이므로 실제 GPU 성능을 대표하지 않는다.
 - Demo Compose의 새 network 정의는 외부 egress를 차단하게 했지만 현재 실행 중인 기존 container/network에는 적용하지 않았다. 다음 기동 전 격리된 새 project로 확인할 필요가 있다.
-- Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor, AI OS sandbox, 서비스 간 dependency graph는 계속 미완료다.
+- Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor 및 AI OS sandbox는 계속 미완료다.
+- 서비스 의존 관계는 현재 영속 graph/API/UI와 TEST 복구 차단 경로까지 구현했다. 운영 복구 안전성 승인으로 확대 해석하지 않는다.
 
 이 표는 현재 코드와 검증 증거를 기준으로 사용자가 보게 되는 기능의 완성도를 구분한다. “구현”은 코드가 존재한다는 뜻이며 운영 환경 검증 완료를 의미하지 않는다.
 

@@ -116,3 +116,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - `full-soak-once`? push-triggered workflow?? skip??. ??? ??/?? ?? ?? ??? ?? ??? ???.
 - ?? local HEAD? `origin/feature/phase-8-deployment`? push ?? ????, ?? ??? clean??.
 - ??: Ubuntu ?? ??, ?? ???/credentials ??, Docker daemon ?? ??, Executor transport/OS AI sandbox, ?? ??? ?????? ??, ? GPU ? browser CPU/RAM/heap ??, ?? Git ?? Gitleaks, Trivy DB revision, 90? Full Soak.
+
+## 2026-12-30 서비스 의존 관계 개발
+
+- 영속 서비스 의존 그래프와 관리자 API를 구현했다. 자기 참조, 중복/미존재 ID 및 순환 그래프는 거부한다.
+- 서비스 상세 UI에서 선행 관계와 HEALTHY/UNKNOWN/STALE 등 관측 상태를 확인하고 저장할 수 있다.
+- 복구 정책은 기존 수동 dependency 확인을 계속 요구하며, 추가로 전이적 선행 서비스가 미관측·비활성·오래됨·비정상/불신 품질이면 자동 작업 생성을 차단한다.
+- 서비스 모니터링 및 복구 자동화 테스트 26개, 격리 SQLite 최신 migration 적용, Ruff, frontend typecheck/ESLint/Vitest 11개/production build가 성공했다. 코드 변경은 아직 원격 CI에서 확인하지 않았다.
+- 다음 구현 초점: TEST 전용 Recovery transport에 별도 allowlist와 영속 replay claim을 실제 요청 경로에 결합하고, OS 격리 부재 시 AI runner 실행을 닫힌 상태로 유지한다. Docker daemon 권한 경계와 운영 Executor는 여전히 보류다.

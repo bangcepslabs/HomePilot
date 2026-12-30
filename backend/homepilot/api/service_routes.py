@@ -16,6 +16,8 @@ from homepilot.api.service_schemas import (
     HealthHistoryItem,
     HealthState,
     ServiceCreate,
+    ServiceDependencyInput,
+    ServiceDependencyResponse,
     ServiceList,
     ServicePatch,
     ServiceResponse,
@@ -31,10 +33,12 @@ from homepilot.db.models import (
     RecoveryPolicy,
     RecoveryPolicyEvaluation,
     Service,
+    ServiceDependency,
     ServiceEvent,
     ServiceObservation,
     utc_now,
 )
+from homepilot.services.dependencies import dependency_blockers, dependency_graph
 from homepilot.services.healthcheck import HealthTargetError, validate_health_target
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_admin)])
@@ -236,6 +240,107 @@ def service_detail(service_id: str, session: Session = Depends(get_session)) -> 
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found")
     return _serialize(service, _latest(session, service.id))
+
+
+@router.get("/services/{service_id}/dependencies", response_model=ServiceDependencyResponse)
+def get_service_dependencies(
+    service_id: str, session: Session = Depends(get_session)
+) -> ServiceDependencyResponse:
+    if session.get(Service, service_id) is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    required_ids = list(
+        session.scalars(
+            select(ServiceDependency.dependency_id)
+            .where(ServiceDependency.service_id == service_id)
+            .order_by(ServiceDependency.dependency_id)
+        )
+    )
+    dependent_ids = list(
+        session.scalars(
+            select(ServiceDependency.service_id)
+            .where(ServiceDependency.dependency_id == service_id)
+            .order_by(ServiceDependency.service_id)
+        )
+    )
+    requires = (
+        [
+            _serialize(row, _latest(session, row.id))
+            for row in session.scalars(select(Service).where(Service.id.in_(required_ids)))
+        ]
+        if required_ids
+        else []
+    )
+    blockers = dependency_blockers(session, service_id)
+    return ServiceDependencyResponse(
+        service_id=service_id,
+        requires=[
+            {
+                "id": item.id,
+                "name": item.name,
+                "enabled": item.enabled,
+                "health_state": item.health_state,
+                "quality": item.quality,
+            }
+            for item in sorted(requires, key=lambda item: item.id)
+        ],
+        required_by=[
+            {"id": row.id, "name": row.name}
+            for row in session.scalars(select(Service).where(Service.id.in_(dependent_ids)))
+        ]
+        if dependent_ids
+        else [],
+        dependencies_ready=not blockers,
+        blockers=blockers,
+    )
+
+
+@router.put("/services/{service_id}/dependencies", response_model=ServiceDependencyResponse)
+def replace_service_dependencies(
+    service_id: str,
+    payload: ServiceDependencyInput,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> ServiceDependencyResponse:
+    _require_same_origin(request)
+    if session.get(Service, service_id) is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    if len(payload.requires) != len(set(payload.requires)):
+        raise HTTPException(status_code=422, detail="Duplicate dependency ids are not allowed")
+    if service_id in payload.requires:
+        raise HTTPException(status_code=422, detail="A service cannot depend on itself")
+    existing = set(session.scalars(select(Service.id).where(Service.id.in_(payload.requires))))
+    if existing != set(payload.requires):
+        raise HTTPException(status_code=422, detail="Unknown dependency service id")
+    graph = dependency_graph(session)
+    graph[service_id] = set(payload.requires)
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(node: str) -> bool:
+        if node in visiting:
+            return False
+        if node in visited:
+            return True
+        visiting.add(node)
+        if any(not visit(child) for child in graph.get(node, set())):
+            return False
+        visiting.remove(node)
+        visited.add(node)
+        return True
+
+    if not all(visit(node) for node in graph):
+        raise HTTPException(status_code=422, detail="Dependency graph cannot contain a cycle")
+    session.query(ServiceDependency).filter(ServiceDependency.service_id == service_id).delete(
+        synchronize_session=False
+    )
+    session.add_all(
+        ServiceDependency(service_id=service_id, dependency_id=dependency_id)
+        for dependency_id in sorted(payload.requires)
+    )
+    service = session.get(Service, service_id)
+    service.modified_at = utc_now()
+    session.commit()
+    return get_service_dependencies(service_id, session)
 
 
 @router.patch("/services/{service_id}", response_model=ServiceResponse)

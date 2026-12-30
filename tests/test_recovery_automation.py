@@ -25,6 +25,7 @@ from homepilot.db.models import (
     RecoveryPolicy,
     RecoveryPolicyEvaluation,
     Service,
+    ServiceDependency,
     ServiceObservation,
 )
 from homepilot.main import create_app
@@ -125,6 +126,33 @@ def make_store(tmp_path, *, automatic=True, executor=RecoveryExecutorMode.MOCK):
             )
         )
     return engine, factory, settings, now
+
+
+def test_automatic_recovery_blocks_when_declared_dependency_is_unobserved(tmp_path):
+    engine, factory, settings, _ = make_store(tmp_path)
+    with factory.begin() as session:
+        session.add(
+            Service(
+                id="phase6-prerequisite",
+                name="Fixture prerequisite",
+                service_type="APPLICATION",
+                adapter_type="HTTP",
+                target_url="http://127.0.0.1:19095/health",
+                enabled=True,
+                check_interval_seconds=5,
+            )
+        )
+        session.add(
+            ServiceDependency(
+                service_id="phase6-fixture", dependency_id="phase6-prerequisite"
+            )
+        )
+    assert evaluate_automatic_recovery(factory, settings) == 0
+    with factory() as session:
+        assert session.scalar(select(func.count()).select_from(ActionRequest)) == 0
+        evaluation = session.scalar(select(RecoveryPolicyEvaluation))
+        assert evaluation.last_reason == "service_dependency_not_ready"
+    engine.dispose()
 
 
 def add_observation(factory, *, started_at, observed_at, health="UNHEALTHY", source="HTTP"):

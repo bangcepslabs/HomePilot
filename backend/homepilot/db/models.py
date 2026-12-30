@@ -4,6 +4,7 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
@@ -418,6 +419,23 @@ class ServiceObservation(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     last_failure_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     service: Mapped[Service] = relationship(back_populates="observations")
+
+
+class ServiceDependency(Base):
+    """Directed dependency edge: service_id requires dependency_id."""
+
+    __tablename__ = "service_dependencies"
+    __table_args__ = (
+        Index("ix_service_dependencies_dependency", "dependency_id"),
+        CheckConstraint("service_id <> dependency_id", name="ck_service_dependency_not_self"),
+    )
+
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), primary_key=True
+    )
+    dependency_id: Mapped[str] = mapped_column(
+        ForeignKey("services.id", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class HealthCheckHistory(Base):

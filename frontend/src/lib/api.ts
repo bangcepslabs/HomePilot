@@ -11,6 +11,13 @@ export type Service = {
   check_interval_seconds: number; timeout_seconds: number; failure_threshold: number; recovery_threshold: number;
 };
 export type ServiceList = { items: Service[]; total: number; limit: number; offset: number };
+export type ServiceDependencyGraph = {
+  service_id: string;
+  requires: Array<{ id: string; name: string; enabled: boolean; health_state: Health; quality: string }>;
+  required_by: Array<{ id: string; name: string }>;
+  dependencies_ready: boolean;
+  blockers: Array<{ id: string; reason: string }>;
+};
 export type DockerContainer = {
   container_name: string | null; image: string | null; execution_state: string; health_state: Health;
   compose_project: string | null; compose_service: string | null; metrics_state: string;
@@ -162,6 +169,8 @@ export const api = {
   },
   services: (limit = 100, offset = 0) => request<ServiceList>(`/api/v1/services?limit=${limit}&offset=${offset}`),
   service: (id: string) => request<Service>(`/api/v1/services/${encodeURIComponent(id)}`),
+  serviceDependencies: (id: string) => request<ServiceDependencyGraph>(`/api/v1/services/${encodeURIComponent(id)}/dependencies`),
+  replaceServiceDependencies: (id: string, requires: string[]) => request<ServiceDependencyGraph>(`/api/v1/services/${encodeURIComponent(id)}/dependencies`, { method: "PUT", body: JSON.stringify({ requires }) }),
   serviceSummary: () => request<DashboardSummary["services"]>("/api/v1/services/summary"),
   serviceHistory: (id: string, limit = 100) => request<Array<{ checked_at: string; result: Health; http_status: number | null; response_ms: number | null; error_type: string | null }>>(`/api/v1/services/${encodeURIComponent(id)}/history?limit=${limit}`),
   events: (limit = 8, offset = 0, options?: { start?: string; end?: string; serviceId?: string }) => {

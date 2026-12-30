@@ -69,6 +69,28 @@ class ServicePatch(BaseModel):
     enabled: bool | None = None
 
 
+class ServiceDependencyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    requires: list[str] = Field(default_factory=list, max_length=50)
+
+
+class DependencyServiceItem(BaseModel):
+    id: str
+    name: str
+    enabled: bool
+    health_state: HealthState
+    quality: str
+
+
+class ServiceDependencyResponse(BaseModel):
+    service_id: str
+    requires: list[DependencyServiceItem]
+    required_by: list[dict[str, str]]
+    dependencies_ready: bool
+    blockers: list[dict[str, str]]
+
+
 class ServiceResponse(BaseModel):
     id: str
     name: str

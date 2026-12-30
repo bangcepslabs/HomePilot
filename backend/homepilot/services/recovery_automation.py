@@ -21,6 +21,7 @@ from homepilot.db.models import (
     ServiceObservation,
     utc_now,
 )
+from homepilot.services.dependencies import dependency_blockers
 from homepilot.services.recovery import service_target_snapshot
 
 PROTECTED_TARGET_WORDS = (
@@ -86,9 +87,7 @@ def _evaluate_policy(session_factory, settings: Settings, policy_id: str, now: d
             return False
         snapshot = service_target_snapshot(service)
         state = session.scalar(
-            select(RecoveryPolicyEvaluation).where(
-                RecoveryPolicyEvaluation.policy_id == policy.id
-            )
+            select(RecoveryPolicyEvaluation).where(RecoveryPolicyEvaluation.policy_id == policy.id)
         )
         if state is None:
             state = RecoveryPolicyEvaluation(
@@ -225,8 +224,7 @@ def _evaluate_policy(session_factory, settings: Settings, policy_id: str, now: d
                 requested_at=now,
                 result_code="AUTOMATIC_POLICY_ELIGIBLE",
                 result_summary=(
-                    "격리 TEST 자동 정책이 조건을 충족해 "
-                    "기존 action queue에 등록했습니다."
+                    "격리 TEST 자동 정책이 조건을 충족해 기존 action queue에 등록했습니다."
                 ),
                 idempotency_key=(
                     f"auto:{policy.id}:{incident.id}:{policy.version}:{attempt_number}"
@@ -414,11 +412,12 @@ def _blocked_reason(
         return "approval_required"
     if not policy.automatic_dependencies_verified:
         return "dependency_safety_unverified"
+    if dependency_blockers(session, service.id):
+        return "service_dependency_not_ready"
     if not service.enabled:
         return "service_disabled"
     normalized_target = (
-        f"{service.id} {service.name}"
-        .casefold()
+        f"{service.id} {service.name}".casefold()
         .replace("_", " ")
         .replace("-", " ")
         .replace(".", " ")

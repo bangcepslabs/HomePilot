@@ -9,7 +9,13 @@ import pytest
 from fastapi.testclient import TestClient
 from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
-from homepilot.db.models import Admin, HealthCheckHistory, Service, ServiceEvent, ServiceObservation
+from homepilot.db.models import (
+    Admin,
+    HealthCheckHistory,
+    Service,
+    ServiceEvent,
+    ServiceObservation,
+)
 from homepilot.main import create_app
 from homepilot.services import docker_collector
 from homepilot.services.adapters import (
@@ -189,6 +195,91 @@ def test_service_registry_auth_csrf_duplicate_and_deactivation(tmp_path) -> None
         changed = client.patch("/api/v1/services/sample", json={"enabled": False}, headers=headers)
         assert changed.status_code == 200 and changed.json()["enabled"] is False
         assert client.get("/api/v1/characters/states").json()[0]["state"] == "OFFLINE"
+
+
+def test_service_dependencies_require_admin_csrf_and_reject_cycles(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'dependencies.db'}",
+        collection_mode="MOCK",
+    )
+    app = create_app(settings, initialize_schema=True)
+    headers = {"origin": "http://testserver"}
+    with TestClient(app) as client:
+        with app.state.session_factory.begin() as session:
+            session.add(
+                Admin(username="admin", password_hash=hash_password("correct horse battery staple"))
+            )
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "admin", "password": "correct horse battery staple"},
+            headers=headers,
+        )
+        for service_id in ("web", "db", "cache"):
+            response = client.post(
+                "/api/v1/services",
+                json={
+                    "id": service_id,
+                    "name": service_id,
+                    "service_type": "CUSTOM",
+                    "adapter_type": "MOCK",
+                },
+                headers=headers,
+            )
+            assert response.status_code == 201
+        assert client.get("/api/v1/services/web/dependencies").status_code == 200
+        assert (
+            client.put("/api/v1/services/web/dependencies", json={"requires": ["db"]}).status_code
+            == 403
+        )
+        saved = client.put(
+            "/api/v1/services/web/dependencies", json={"requires": ["db"]}, headers=headers
+        )
+        assert saved.status_code == 200
+        assert [item["id"] for item in saved.json()["requires"]] == ["db"]
+        assert saved.json()["dependencies_ready"] is False
+        assert saved.json()["blockers"] == [{"id": "db", "reason": "unobserved"}]
+        assert (
+            client.put(
+                "/api/v1/services/db/dependencies", json={"requires": ["web"]}, headers=headers
+            ).status_code
+            == 422
+        )
+        assert (
+            client.put(
+                "/api/v1/services/web/dependencies", json={"requires": ["web"]}, headers=headers
+            ).status_code
+            == 422
+        )
+        assert (
+            client.put(
+                "/api/v1/services/web/dependencies", json={"requires": ["missing"]}, headers=headers
+            ).status_code
+            == 422
+        )
+        assert (
+            client.put(
+                "/api/v1/services/web/dependencies",
+                json={"requires": ["db", "db"]},
+                headers=headers,
+            ).status_code
+            == 422
+        )
+
+        now = datetime.now(UTC)
+        with app.state.session_factory.begin() as session:
+            session.add(
+                ServiceObservation(
+                    service_id="db",
+                    observed_at=now,
+                    health_state="HEALTHY",
+                    quality="OBSERVED",
+                    source="HTTP",
+                )
+            )
+        ready = client.get("/api/v1/services/web/dependencies").json()
+        assert ready["dependencies_ready"] is True
+        assert ready["blockers"] == []
 
 
 def test_observation_events_are_transition_based(tmp_path) -> None:
