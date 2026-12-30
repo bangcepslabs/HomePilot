@@ -2,7 +2,7 @@ import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
 from time import sleep, time
@@ -26,6 +26,13 @@ from homepilot.db.models import (
     ServiceObservation,
 )
 from homepilot.main import create_app
+from homepilot.services.executor_boundary import (
+    ExecutorAllowlist,
+    ExecutorRequestGuard,
+    SignedControllerApprovalVerifier,
+    SQLiteReplayStore,
+)
+from homepilot.services.executor_transport import GuardedExecutorHTTPHandler
 from homepilot.services.recovery import service_target_snapshot
 from homepilot.services.recovery_worker import evaluate_recovery_verifications
 from sqlalchemy import func, select
@@ -515,40 +522,26 @@ def test_verifying_state_and_deadline_survive_same_sqlite_restart(tmp_path):
         restarted_app.state.engine.dispose()
 
 
-class LiveFixtureHandler(BaseHTTPRequestHandler):
+class LiveFixtureHandler(GuardedExecutorHTTPHandler):
     healthy = False
     executor_calls = 0
     token = ""
     lock = Lock()
 
     def do_GET(self):
+        if self.path != "/health":
+            return super().do_GET()
         with self.lock:
             healthy = type(self).healthy
         self.send_response(200 if healthy else 503)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def do_POST(self):
-        if self.path != "/__homepilot_fixture__/v1/recovery":
-            self.send_response(404)
-            self.end_headers()
-            return
-        if self.headers.get("X-HomePilot-Fixture-Token") != type(self).token:
-            self.send_response(403)
-            self.end_headers()
-            return
+    def execute_envelope(self, _envelope):
         with self.lock:
             type(self).executor_calls += 1
             type(self).healthy = True
-        body = b'{"result":"executed"}'
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, _format, *_args):
-        pass
+        return "executed"
 
 
 def start_live_fixture():
@@ -634,6 +627,28 @@ def test_real_fastapi_worker_health_collector_and_incident_recovery(tmp_path):
         session.add_all([admin, service, rule])
         session.flush()
         session.add(policy)
+    with app.state.session_factory() as session:
+        service = session.get(Service, "phase6-fixture")
+        fingerprint = service_target_snapshot(service)
+    allowlist_path = tmp_path / "live-executor-allowlist.json"
+    allowlist_path.write_text(
+        json.dumps(
+            [
+                {
+                    "compose_project": settings.recovery_fixture_compose_project,
+                    "service_id": service.id,
+                    "fingerprint": fingerprint,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    server.executor_guard = ExecutorRequestGuard(
+        key=LiveFixtureHandler.token.encode(),
+        allowed_targets=ExecutorAllowlist.load(str(allowlist_path)).as_mapping(),
+        replay_store=SQLiteReplayStore(str(tmp_path / "live-executor-replay.sqlite3")),
+        approval_verifier=SignedControllerApprovalVerifier(),
+    )
     try:
         with TestClient(app) as client:
             assert client.post(

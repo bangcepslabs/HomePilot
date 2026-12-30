@@ -124,3 +124,14 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 복구 정책은 기존 수동 dependency 확인을 계속 요구하며, 추가로 전이적 선행 서비스가 미관측·비활성·오래됨·비정상/불신 품질이면 자동 작업 생성을 차단한다.
 - 서비스 모니터링 및 복구 자동화 테스트 26개, 격리 SQLite 최신 migration 적용, Ruff, frontend typecheck/ESLint/Vitest 11개/production build가 성공했다. 코드 변경은 아직 원격 CI에서 확인하지 않았다.
 - 다음 구현 초점: TEST 전용 Recovery transport에 별도 allowlist와 영속 replay claim을 실제 요청 경로에 결합하고, OS 격리 부재 시 AI runner 실행을 닫힌 상태로 유지한다. Docker daemon 권한 경계와 운영 Executor는 여전히 보류다.
+
+## 2026-12-30 TEST Recovery transport와 실행 직전 재검증
+
+- `LoopbackFixtureExecutor`가 실제 127.0.0.1 HTTP endpoint에 HMAC 서명 envelope를 보낸다. endpoint는 fixed path/POST, loopback peer, 4 KiB body 제한, 60초 envelope window, 독립 JSON allowlist, target fingerprint와 durable SQLite replay claim을 확인한다.
+- 요청 UUID는 ActionRequest ID에서 결정적으로 생성돼 동일 작업의 재전송을 replay store가 거부한다. replay DB는 HomePilot DB와 별도 파일이며 fixture allowlist도 별도 파일이다.
+- ActionRequest에 승인 시점 dependency graph fingerprint를 저장했다. Worker는 호출 직전에 서비스 target, dependency graph fingerprint, 전이적 선행 서비스의 최신 상태/품질을 재검증한다. 관계 변경은 `DEPENDENCY_CONTEXT_CHANGED`, 미관측·비활성·STALE·비정상 dependency는 `DEPENDENCY_NOT_READY`로 실행 전에 차단된다.
+- 실행 endpoint는 현재 TEST fixture callback만 받으며 production Compose에는 listener, allowlist, replay volume, Docker 제어 구현을 추가하지 않았다. HMAC key를 보유한 HomePilot controller가 승인 검증 후 요청을 서명하는 trust boundary를 문서화했다. 이는 운영 daemon 권한 경계 승인과 다르다.
+- 이전 SHA `8983f80f7bd61b668166935c01b57bc311ee9842`의 Basic CI, Docker/security, Linux workflow는 모두 성공(run `52662201053`, `52662201111`, `52662200979`). 이번 transport 수정은 별도 커밋/CI 대상이다.
+- 실제 TEST transport를 사용하는 Recovery Worker, 자동 복구, 재시작 후 불확실 결과, 실행 직전 dependency 차단 및 실제 FastAPI/SQLite 복구 E2E를 새 endpoint에 연결했다. wire-level 테스트에서 정상 POST 1회, replay 거부, 허용 외 method/path 거부를 확인했다.
+- 최종 로컬 회귀 검증: backend pytest 176개 통과, Ruff 전체 통과, backend compileall 통과. 테스트는 저장소 `.venv`에서 실행했다. 검증 증거 JSON의 테스트 실행 ID만 갱신되었다.
+- 다음 초점은 AI Runner OS sandbox와 Docker Gateway 경계의 기존 구현 검토다. OS 격리가 검증되지 않은 실제 AI 실행과 daemon 권한 경계가 필요한 Docker 제어는 계속 비활성으로 둔다.

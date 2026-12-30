@@ -88,7 +88,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "9a72c4d810ef"
+                == "4d821f6ac930"
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")
@@ -171,7 +171,7 @@ def test_phase_six_to_seven_migration_preserves_monitoring_rows_and_adds_ai_stor
                     Admin(
                         id="phase6-admin",
                         username="phase6-migration-admin",
-                            password_hash=hash_password(test_password),
+                        password_hash=hash_password(test_password),
                     ),
                     Host(id="phase6-host"),
                     Service(

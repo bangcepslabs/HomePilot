@@ -1,9 +1,13 @@
+import hashlib
+import json
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from homepilot.db.models import Service, ServiceDependency, ServiceObservation, utc_now
+
+EMPTY_DEPENDENCY_FINGERPRINT = hashlib.sha256(b"[]").hexdigest()
 
 
 def dependency_ids(session: Session, service_id: str) -> list[str]:
@@ -35,6 +39,18 @@ def dependency_closure(graph: dict[str, set[str]], service_id: str) -> list[str]
         found.add(current)
         pending.extend(graph.get(current, set()) - found)
     return sorted(found)
+
+
+def dependency_fingerprint(session: Session, service_id: str) -> str:
+    graph = dependency_graph(session)
+    reachable = set(dependency_closure(graph, service_id))
+    edges = sorted(
+        (source, target)
+        for source in reachable | {service_id}
+        for target in graph.get(source, set())
+    )
+    canonical = json.dumps(edges, separators=(",", ":"), ensure_ascii=True).encode()
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def dependency_blockers(session: Session, service_id: str) -> list[dict[str, str]]:

@@ -2,7 +2,7 @@ import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from threading import Event, Lock, Thread
 from time import sleep
 
@@ -21,10 +21,20 @@ from homepilot.db.models import (
     MaintenanceWindow,
     RecoveryPolicy,
     Service,
+    ServiceDependency,
     ServiceObservation,
 )
+from homepilot.services.dependencies import dependency_fingerprint
+from homepilot.services.executor_boundary import (
+    ExecutorAllowlist,
+    ExecutorRequestGuard,
+    SignedControllerApprovalVerifier,
+    SQLiteReplayStore,
+)
+from homepilot.services.executor_transport import GuardedExecutorHTTPHandler
 from homepilot.services.recovery import claim_action_approval, service_target_snapshot
 from homepilot.services.recovery_worker import (
+    LoopbackFixtureExecutor,
     expire_worker_leases,
     process_next_action,
     renew_lease,
@@ -32,9 +42,12 @@ from homepilot.services.recovery_worker import (
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+FIXTURE_SERVERS = {}
+
 
 def running_fixture(handler_type):
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler_type)
+    FIXTURE_SERVERS[server.server_port] = server
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, thread
@@ -56,6 +69,7 @@ def setup_action(tmp_path, port, *, timeout=2, service_id="phase6-fixture"):
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
     now = datetime.now(UTC)
+    target_fingerprint = None
     with factory.begin() as session:
         admin = Admin(username="worker-admin", password_hash=hash_password("worker-test-password"))
         session.add(admin)
@@ -143,6 +157,7 @@ def setup_action(tmp_path, port, *, timeout=2, service_id="phase6-fixture"):
         )
         session.add(action)
         session.flush()
+        target_fingerprint = action.target_snapshot
         session.add(
             ActionApproval(
                 action_request_id=action.id,
@@ -152,10 +167,32 @@ def setup_action(tmp_path, port, *, timeout=2, service_id="phase6-fixture"):
                 action_fingerprint=_fingerprint(action),
             )
         )
+    allowlist_path = tmp_path / "executor-allowlist.json"
+    allowlist_path.write_text(
+        json.dumps(
+            [
+                {
+                    "compose_project": settings.recovery_fixture_compose_project,
+                    "service_id": service_id,
+                    "fingerprint": target_fingerprint,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    server = FIXTURE_SERVERS.get(port)
+    if server is not None:
+        allowlist = ExecutorAllowlist.load(str(allowlist_path))
+        server.executor_guard = ExecutorRequestGuard(
+            key=FixtureHandler.expected_token.encode(),
+            allowed_targets=allowlist.as_mapping(),
+            replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.db")),
+            approval_verifier=SignedControllerApprovalVerifier(),
+        )
     return engine, factory, settings
 
 
-class FixtureHandler(BaseHTTPRequestHandler):
+class FixtureHandler(GuardedExecutorHTTPHandler):
     calls = 0
     delay_seconds = 0.0
     response_status = 200
@@ -163,29 +200,18 @@ class FixtureHandler(BaseHTTPRequestHandler):
     expected_token = ""
     guard = Lock()
 
-    def do_POST(self):
+    def execute_envelope(self, _envelope):
         with self.guard:
             type(self).calls += 1
-        if self.headers.get("X-HomePilot-Fixture-Token") != type(self).expected_token:
-            self.send_response(403)
-            self.end_headers()
-            return
         sleep(type(self).delay_seconds)
         observer = getattr(self.server, "owner_observer", None)
         if observer is not None:
             observer()
-        body = json.dumps({"result": type(self).result_value}).encode()
-        try:
-            self.send_response(type(self).response_status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
-    def log_message(self, _format, *_args):
-        pass
+        if type(self).response_status == 403:
+            return "denied"
+        if type(self).response_status >= 500:
+            return "failed"
+        return type(self).result_value
 
 
 def reset_fixture_handler(*, delay=0.0, status=200, result="executed"):
@@ -222,9 +248,89 @@ def test_loopback_fixture_executes_once_and_enters_verifying(tmp_path):
             assert observed_workers and observed_workers[0]
             assert action.worker_id is None
             assert action.lease_expires_at is None
+            replay = LoopbackFixtureExecutor(settings).execute(
+                action.action_type,
+                action.target_snapshot,
+                service_id=action.service_id,
+                request_id=action.id,
+                execution_mode="MANUAL",
+                approval_id=approval.id,
+                timeout_seconds=1,
+            )
+        assert replay[0] == "DENIED"
+        assert FixtureHandler.calls == 1
     finally:
         server.shutdown()
         thread.join(timeout=2)
+        engine.dispose()
+
+
+def test_worker_blocks_dependency_graph_changed_after_approval(tmp_path):
+    reset_fixture_handler()
+    engine, factory, settings = setup_action(tmp_path, 18094)
+    with factory.begin() as session:
+        session.add(
+            Service(
+                id="late-prerequisite",
+                name="Late prerequisite",
+                service_type="APPLICATION",
+                adapter_type="HTTP",
+                target_url="http://127.0.0.1/health",
+            )
+        )
+        session.add(
+            ServiceDependency(service_id="phase6-fixture", dependency_id="late-prerequisite")
+        )
+    try:
+        assert process_next_action(factory, settings) is True
+        assert FixtureHandler.calls == 0
+        with factory() as session:
+            action = session.get(ActionRequest, "worker-action")
+            assert action.status == "BLOCKED"
+            assert action.result_code == "DEPENDENCY_CONTEXT_CHANGED"
+    finally:
+        engine.dispose()
+
+
+def test_worker_rechecks_dependency_health_immediately_before_execution(tmp_path):
+    reset_fixture_handler()
+    engine, factory, settings = setup_action(tmp_path, 18094)
+    with factory.begin() as session:
+        session.add(
+            Service(
+                id="known-prerequisite",
+                name="Known prerequisite",
+                service_type="APPLICATION",
+                adapter_type="HTTP",
+                target_url="http://127.0.0.1/health",
+            )
+        )
+        session.flush()
+        session.add(
+            ServiceDependency(service_id="phase6-fixture", dependency_id="known-prerequisite")
+        )
+        session.flush()
+        action = session.get(ActionRequest, "worker-action")
+        action.dependency_fingerprint = dependency_fingerprint(session, action.service_id)
+        approval = session.scalar(select(ActionApproval))
+        approval.action_fingerprint = _fingerprint(action)
+        session.add(
+            ServiceObservation(
+                service_id="known-prerequisite",
+                observed_at=datetime.now(UTC),
+                health_state="UNHEALTHY",
+                quality="OBSERVED",
+                source="HTTP",
+            )
+        )
+    try:
+        assert process_next_action(factory, settings) is True
+        assert FixtureHandler.calls == 0
+        with factory() as session:
+            action = session.get(ActionRequest, "worker-action")
+            assert action.status == "BLOCKED"
+            assert action.result_code == "DEPENDENCY_NOT_READY"
+    finally:
         engine.dispose()
 
 
@@ -502,19 +608,12 @@ def test_lost_lease_fences_late_executor_result(tmp_path):
     release = Event()
 
     class PausedFixtureHandler(FixtureHandler):
-        def do_POST(self):
+        def execute_envelope(self, _envelope):
             with self.guard:
                 type(self).calls += 1
             entered.set()
             release.wait(timeout=3)
-            body = b'{"result":"executed"}'
-            self.send_response(200)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            try:
-                self.wfile.write(body)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            return "executed"
 
     reset_fixture_handler()
     server, thread = running_fixture(PausedFixtureHandler)

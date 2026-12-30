@@ -16,7 +16,7 @@
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
 | 11 | 규칙 기반 알림 | 구현, 격리 검증 | 외부 채널 계정 검증은 운영 보류 |
 | 12 | Telegram/ntfy 채널 | 비활성 및 Mock 범위 | 실제 계정 연동 별도 승인 |
-| 13 | 자동 복구 Worker | TEST 범위 구현, 저장된 선행 서비스 상태를 평가해 미준비 시 차단 | 운영 Executor와 권한 경계 미완료 |
+| 13 | 자동 복구 Worker | TEST loopback transport, HMAC/독립 allowlist/SQLite replay, 실행 직전 target·dependency 검증 | 운영 Executor와 daemon 권한 경계 미완료 |
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
@@ -40,6 +40,10 @@
 - 요청 검증은 자기 참조, 중복·미존재 ID, 50개 초과, 전체 그래프 순환을 거부한다. dependency readiness는 전이적 선행 서비스의 활성 상태, 관측 신선도, 관측 품질 및 HEALTHY 상태를 사용한다.
 - TEST 자동 복구 정책 평가에서 `automatic_dependencies_verified` 수동 확인을 유지하면서 실제 그래프의 미관측 dependency가 있으면 작업 생성을 차단하는 회귀 테스트가 통과했다.
 - 이 구현은 개발·격리 환경 기준이다. daemon 권한 경계, 운영 Executor transport/allowlist/replay, AI OS sandbox 및 실제 운영 안전성은 해결된 것으로 표시하지 않는다.
+- Recovery Worker는 수동 승인 reference와 ActionRequest UUID 기반 idempotency를 포함한 서명 envelope를 loopback HTTP로 전송한다. 별도 Executor endpoint는 크기·path·peer·method를 제한하고 독립 allowlist/fingerprint/expiry/HMAC를 재검증한 뒤 별도 SQLite replay DB에 상태를 기록한다.
+- 승인 이후 서비스 target 설정 또는 의존 graph가 바뀌면 실행 전 차단한다. 관계가 유지돼도 선행 서비스가 latest OBSERVED/HEALTHY가 아니거나 STALE/비활성이라면 fixture 호출 전에 차단한다.
+- Listener와 callback은 격리 TEST fixture에만 연결했다. 운영 Compose에 Executor를 넣거나 Docker/외부 서비스를 제어하지 않았다.
+- 신규 wire-level 검증은 정상 실행, 동일 envelope replay 거부, 미허용 HTTP method/path 거부를 실제 loopback HTTP 요청으로 확인한다. 이 변경 상태에서 backend pytest 176개, Ruff 전체, backend compileall이 통과했다.
 
 - 실제 FastAPI/SQLite recovery 통합 데모 및 Linux 배포 사전 검증은 run `52539910685`에서 성공했다. 이는 격리 runner 검증이며 운영 배포 성공을 뜻하지 않는다.
 - 과거 Gitleaks 전체 이력 탐지는 공개 이미지 GPG 메타데이터 및 과거 fixture/문서 문자열을 포함한다. 현재 checkout 결과와 이력 결과를 분리한다.

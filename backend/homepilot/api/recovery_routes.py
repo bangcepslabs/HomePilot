@@ -34,6 +34,7 @@ from homepilot.db.models import (
     Service,
     utc_now,
 )
+from homepilot.services.dependencies import dependency_fingerprint
 from homepilot.services.recovery import (
     assess_service_action,
     claim_action_approval,
@@ -119,7 +120,7 @@ def _decision_response(service, policy, decision, health, action, mode):
 def _fingerprint(row: ActionRequest) -> str:
     source = (
         f"{row.service_id}|{row.target_snapshot}|{row.action_type}|"
-        f"{row.policy_version}|{row.incident_id}"
+        f"{row.policy_version}|{row.incident_id}|{row.dependency_fingerprint}"
     )
     return sha256(source.encode()).hexdigest()
 
@@ -321,6 +322,7 @@ def dry_run(
     row = ActionRequest(
         service_id=service.id,
         target_snapshot=service_target_snapshot(service),
+        dependency_fingerprint=dependency_fingerprint(session, service.id),
         action_type=payload.action.value,
         execution_mode="DRY_RUN",
         status="SIMULATED",
@@ -390,6 +392,7 @@ def create_action(
     row = ActionRequest(
         service_id=service.id,
         target_snapshot=service_target_snapshot(service),
+        dependency_fingerprint=dependency_fingerprint(session, service.id),
         action_type=payload.action.value,
         execution_mode=payload.mode.value,
         status=status_value,
@@ -683,11 +686,7 @@ def reconcile_action(
         raise HTTPException(status_code=409, detail="Action does not have an unknown outcome")
     service = _service_or_404(session, row.service_id)
     health, observation = service_health_state(session, service)
-    if (
-        observation is None
-        or row.started_at is None
-        or observation.observed_at <= row.started_at
-    ):
+    if observation is None or row.started_at is None or observation.observed_at <= row.started_at:
         health = "UNKNOWN"
     row.verification_state = health
     row.result_summary = (
@@ -702,9 +701,7 @@ def reconcile_action(
         outcome="UNKNOWN_OUTCOME",
         action_request=row,
         reason_code=(
-            "no_post_action_observation"
-            if health == "UNKNOWN"
-            else f"observed_{health.casefold()}"
+            "no_post_action_observation" if health == "UNKNOWN" else f"observed_{health.casefold()}"
         ),
     )
     session.commit()

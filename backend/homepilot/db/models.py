@@ -716,6 +716,11 @@ class ActionRequest(Base):
         ForeignKey("services.id", ondelete="RESTRICT"), nullable=False
     )
     target_snapshot: Mapped[str] = mapped_column(String(64), nullable=False)
+    dependency_fingerprint: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    )
     action_type: Mapped[str] = mapped_column(String(24), nullable=False)
     execution_mode: Mapped[str] = mapped_column(String(24), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="REQUESTED")

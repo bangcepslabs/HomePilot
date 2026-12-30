@@ -1,4 +1,6 @@
 import asyncio
+import http.client
+import json
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -10,9 +12,15 @@ import pytest
 from homepilot.core.config import Settings
 from homepilot.services import integrations
 from homepilot.services.executor_boundary import (
+    ExecutorAction,
     ExecutorAllowlist,
+    ExecutorEnvelope,
+    ExecutorRequestGuard,
+    SignedControllerApprovalVerifier,
     SQLiteReplayStore,
+    sign,
 )
+from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH, serve_executor
 from homepilot.services.healthcheck import SafeJSONRequestError, SafeJSONResponse, get_json
 
 
@@ -222,6 +230,75 @@ def test_executor_allowlist_rejects_protected_targets_and_accepts_exact_target(t
     )
     with pytest.raises(ValueError, match="protected"):
         ExecutorAllowlist.load(str(path))
+
+
+def test_guarded_executor_transport_enforces_route_method_allowlist_and_replay(tmp_path):
+    key = b"isolated-test-key-material-long-enough"
+    fingerprint = "a" * 64
+    guard = ExecutorRequestGuard(
+        key=key,
+        allowed_targets={("fixture-lab", "web"): fingerprint},
+        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
+        approval_verifier=SignedControllerApprovalVerifier(),
+    )
+    calls = []
+    server = serve_executor(guard, lambda _envelope: calls.append("called") or "executed")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    envelope = ExecutorEnvelope(
+        request_id=uuid4(),
+        issued_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(seconds=30),
+        action=ExecutorAction.RESTART,
+        execution_mode="AUTOMATIC",
+        compose_project="fixture-lab",
+        service_id="web",
+        target_fingerprint=fingerprint,
+    )
+    body = json.dumps(
+        {"envelope": envelope.model_dump(mode="json"), "signature": sign(envelope, key)}
+    )
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+    try:
+        connection.request("POST", EXECUTOR_ACTION_PATH, body=body)
+        first = connection.getresponse()
+        assert first.status == 200
+        assert json.loads(first.read()) == {"result": "executed"}
+        connection.close()
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        connection.request("POST", EXECUTOR_ACTION_PATH, body=body)
+        repeated = connection.getresponse()
+        assert repeated.status == 403
+        assert json.loads(repeated.read()) == {
+            "result": "denied",
+            "reason": "policy_rejected",
+        }
+        connection.close()
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        connection.request("PUT", EXECUTOR_ACTION_PATH)
+        assert connection.getresponse().status == 405
+        connection.close()
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        connection.request("POST", "/v1/containers/web/restart", body=body)
+        assert connection.getresponse().status == 404
+        assert calls == ["called"]
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_executor_guard_cannot_be_configured_with_protected_target_even_directly(tmp_path):
+    with pytest.raises(ValueError, match="protected"):
+        ExecutorRequestGuard(
+            key=b"isolated-test-key-material-long-enough",
+            allowed_targets={("fixture-lab", "homepilot-api"): "a" * 64},
+            replay_store=SQLiteReplayStore(str(tmp_path / "replay.sqlite3")),
+        )
 
 
 def test_notification_secret_file_is_read_without_exposing_value(tmp_path):

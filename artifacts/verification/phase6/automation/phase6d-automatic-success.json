@@ -1,13 +1,13 @@
 {
   "scenario": "isolated_real_automatic_recovery_success",
-  "action_id": "413030ab-83fa-45d3-9d46-864a29131884",
-  "incident_id": "15d3e523-11f2-4447-ba51-2f77bf35a266",
+  "action_id": "8b9f74d6-2cb0-4e13-82c2-844fe14f0cc4",
+  "incident_id": "dbb949df-9771-480d-8710-7333b39cc5c1",
   "request_source": "AUTOMATIC_POLICY",
   "execution_mode": "AUTOMATIC",
   "action_status": "SUCCEEDED",
   "execution_result": "SUCCESS",
   "verification_state": "SUCCEEDED",
-  "evaluation_observation_id": "fe0fe4bb-7a9d-4253-8dae-05575f590f2b",
+  "evaluation_observation_id": "d5608a1e-8a47-4ee9-a052-9e4027d4f5f2",
   "incident_status": "RESOLVED",
   "executor_calls": 1,
   "duplicate_actions": 0

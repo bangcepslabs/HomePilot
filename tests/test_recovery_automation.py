@@ -2,7 +2,7 @@ import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock, Thread
 from time import sleep, time
@@ -29,6 +29,13 @@ from homepilot.db.models import (
     ServiceObservation,
 )
 from homepilot.main import create_app
+from homepilot.services.executor_boundary import (
+    ExecutorAllowlist,
+    ExecutorRequestGuard,
+    SignedControllerApprovalVerifier,
+    SQLiteReplayStore,
+)
+from homepilot.services.executor_transport import GuardedExecutorHTTPHandler
 from homepilot.services.recovery import active_incident, service_target_snapshot
 from homepilot.services.recovery_automation import _active_incident, evaluate_automatic_recovery
 from homepilot.services.recovery_worker import process_next_action
@@ -746,7 +753,7 @@ def test_circuit_reset_requires_admin_csrf_reauth_and_preserves_limits(tmp_path)
         engine.dispose()
 
 
-class AutomaticFixtureHandler(BaseHTTPRequestHandler):
+class AutomaticFixtureHandler(GuardedExecutorHTTPHandler):
     healthy = False
     restart_calls = 0
     recover_on_restart = True
@@ -755,36 +762,48 @@ class AutomaticFixtureHandler(BaseHTTPRequestHandler):
     lock = Lock()
 
     def do_GET(self):
+        if self.path != "/health":
+            return super().do_GET()
         with type(self).lock:
             healthy = type(self).healthy
         self.send_response(200 if healthy else 503)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def do_POST(self):
-        if self.path != "/__homepilot_fixture__/v1/recovery":
-            self.send_response(404)
-            self.end_headers()
-            return
-        if self.headers.get("X-HomePilot-Fixture-Token") != type(self).token:
-            self.send_response(403)
-            self.end_headers()
-            return
+    def execute_envelope(self, _envelope):
         with type(self).lock:
             type(self).restart_calls += 1
             if type(self).recover_on_restart:
                 type(self).healthy = True
         if type(self).delay_response_seconds:
             sleep(type(self).delay_response_seconds)
-        body = json.dumps({"result": "executed"}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        return "executed"
 
-    def log_message(self, _format, *_args):
-        pass
+
+def configure_automatic_executor(server, settings, session_factory, tmp_path):
+    with session_factory() as session:
+        service = session.get(Service, "phase6-fixture")
+        target_fingerprint = service_target_snapshot(service)
+    allowlist_path = tmp_path / "automatic-executor-allowlist.json"
+    allowlist_path.write_text(
+        json.dumps(
+            [
+                {
+                    "compose_project": settings.recovery_fixture_compose_project,
+                    "service_id": service.id,
+                    "fingerprint": target_fingerprint,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    allowlist = ExecutorAllowlist.load(str(allowlist_path))
+    server.executor_guard = ExecutorRequestGuard(
+        key=AutomaticFixtureHandler.token.encode(),
+        allowed_targets=allowlist.as_mapping(),
+        replay_store=SQLiteReplayStore(str(tmp_path / "automatic-executor-replay.db")),
+        approval_verifier=SignedControllerApprovalVerifier(),
+    )
 
 
 def wait_until(predicate, timeout=25):
@@ -867,6 +886,7 @@ def test_real_automatic_recovery_uses_incident_worker_and_new_health(tmp_path):
         session.add_all([service, rule])
         session.flush()
         session.add(policy)
+    configure_automatic_executor(server, settings, app.state.session_factory, tmp_path)
     try:
         with TestClient(app):
             assert wait_until(
@@ -975,6 +995,7 @@ def test_real_recovery_failures_apply_cooldown_then_open_breaker(tmp_path):
                 automatic_dependencies_verified=True,
             )
         )
+    configure_automatic_executor(server, settings, app.state.session_factory, tmp_path)
     try:
         with TestClient(app):
             assert wait_until(lambda: _live_action_status(app.state.session_factory) == "FAILED")
@@ -1107,6 +1128,7 @@ def test_real_unknown_executor_outcome_blocks_retry_across_restart(tmp_path):
                 automatic_dependencies_verified=True,
             )
         )
+    configure_automatic_executor(server, settings, app.state.session_factory, tmp_path)
     restarted_app = None
     try:
         with TestClient(app):

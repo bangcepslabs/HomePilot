@@ -7,7 +7,7 @@ import logging
 from datetime import timedelta
 from hashlib import sha256
 from threading import Event, Thread
-from uuid import uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from sqlalchemy import and_, func, or_, select, update
 
@@ -25,6 +25,9 @@ from homepilot.db.models import (
     ServiceObservation,
     utc_now,
 )
+from homepilot.services.dependencies import dependency_blockers, dependency_fingerprint
+from homepilot.services.executor_boundary import ExecutorAction, ExecutorEnvelope, sign
+from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH
 from homepilot.services.recovery import (
     assess_service_action,
     target_snapshot_matches,
@@ -43,22 +46,50 @@ class LoopbackFixtureExecutor:
         self._port = settings.recovery_fixture_port
         self._timeout = settings.recovery_fixture_timeout_seconds
         self._token = settings.recovery_fixture_token.get_secret_value()
+        self._compose_project = settings.recovery_fixture_compose_project
 
-    def execute(self, action: str, target_snapshot: str, *, timeout_seconds: float):
-        if target_snapshot != FIXTURE_SERVICE_ID or action != "RESTART":
+    def execute(
+        self,
+        action: str,
+        target_snapshot: str,
+        *,
+        service_id: str,
+        request_id: str,
+        execution_mode: str,
+        approval_id: str | None,
+        timeout_seconds: float,
+    ):
+        if service_id != FIXTURE_SERVICE_ID or action != "RESTART":
             return "DENIED", "fixture_target_or_action_not_allowed"
+        try:
+            normalized_approval_id = UUID(approval_id) if approval_id else None
+        except ValueError:
+            return "DENIED", "fixture_approval_reference_invalid"
+        envelope = ExecutorEnvelope(
+            request_id=uuid5(NAMESPACE_URL, f"homepilot-action:{request_id}"),
+            issued_at=utc_now(),
+            expires_at=utc_now() + timedelta(seconds=60),
+            action=ExecutorAction(action),
+            execution_mode="AUTOMATIC" if execution_mode == "AUTOMATIC" else "MANUAL",
+            compose_project=self._compose_project,
+            service_id=service_id,
+            target_fingerprint=target_snapshot,
+            approval_id=normalized_approval_id,
+        )
+        signed = sign(envelope, self._token.encode())
         connection = http.client.HTTPConnection(
             "127.0.0.1", self._port, timeout=min(self._timeout, timeout_seconds)
         )
         try:
             connection.request(
                 "POST",
-                FIXTURE_ACTION_PATH,
-                body=json.dumps({"action": action, "fixture_id": FIXTURE_SERVICE_ID}),
+                EXECUTOR_ACTION_PATH,
+                body=json.dumps(
+                    {"envelope": envelope.model_dump(mode="json"), "signature": signed}
+                ),
                 headers={
                     "Content-Type": "application/json",
                     "Connection": "close",
-                    "X-HomePilot-Fixture-Token": self._token,
                 },
             )
             response = connection.getresponse()
@@ -198,9 +229,7 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
         )
         service = session.get(Service, row.service_id)
         policy = session.get(RecoveryPolicy, row.policy_id) if row.policy_id else None
-        failure = _execution_block_reason(
-            session, row, approval, service, policy, settings, now
-        )
+        failure = _execution_block_reason(session, row, approval, service, policy, settings, now)
         if failure:
             row.status = "EXPIRED" if failure == "APPROVAL_INVALID" else "BLOCKED"
             row.completed_at = now
@@ -261,13 +290,15 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
         if settings.recovery_executor_mode is RecoveryExecutorMode.MOCK:
             from homepilot.services.recovery import MockExecutor
 
-            executor_status, result_code = MockExecutor().execute(
-                row.action_type, row.service_id
-            )
+            executor_status, result_code = MockExecutor().execute(row.action_type, row.service_id)
         else:
             executor_status, result_code = LoopbackFixtureExecutor(settings).execute(
                 row.action_type,
-                row.service_id,
+                row.target_snapshot,
+                service_id=row.service_id,
+                request_id=row.id,
+                execution_mode="AUTOMATIC" if row.execution_mode == "AUTOMATIC" else "MANUAL",
+                approval_id=approval.id if approval is not None else None,
                 timeout_seconds=min(
                     settings.recovery_fixture_timeout_seconds,
                     max(0.05, policy.execution_timeout_seconds),
@@ -297,9 +328,7 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
                 execution_result=_execution_result(executor_status),
                 result_code=result_code,
                 result_summary=_result_summary(executor_status),
-                verification_state="VERIFYING"
-                if executor_status == "VERIFYING"
-                else None,
+                verification_state="VERIFYING" if executor_status == "VERIFYING" else None,
                 verification_started_at=now if executor_status == "VERIFYING" else None,
                 verification_deadline_at=(
                     now + timedelta(seconds=policy.verification_timeout_seconds)
@@ -366,9 +395,7 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
     return True
 
 
-def evaluate_recovery_verifications(
-    session_factory, *, now=None, limit: int = 100
-) -> int:
+def evaluate_recovery_verifications(session_factory, *, now=None, limit: int = 100) -> int:
     """Consume fresh stored service observations without probing or executing actions."""
     now = now or utc_now()
     with session_factory() as session:
@@ -454,9 +481,9 @@ def _evaluate_one_verification(session_factory, action_id: str, now) -> bool:
                 )
             )
         observation = session.scalar(
-            observation_query.order_by(
-                ServiceObservation.observed_at, ServiceObservation.id
-            ).limit(1)
+            observation_query.order_by(ServiceObservation.observed_at, ServiceObservation.id).limit(
+                1
+            )
         )
         if observation is not None:
             return _evaluate_observation(session, action, service, observation, now)
@@ -500,8 +527,7 @@ def _evaluate_observation(session, action, service, observation, now) -> bool:
         observation.target_snapshot == action.target_snapshot
         and observation.quality == "OBSERVED"
         and observation.source not in {"MOCK", "UNAVAILABLE", "NONE"}
-        and observation.health_state
-        not in {"STALE", "UNKNOWN", "NOT_CONFIGURED", "UNAVAILABLE"}
+        and observation.health_state not in {"STALE", "UNKNOWN", "NOT_CONFIGURED", "UNAVAILABLE"}
         and age_seconds <= fresh_limit
     )
     if not valid:
@@ -529,12 +555,8 @@ def _evaluate_observation(session, action, service, observation, now) -> bool:
     elif action.action_type == "START":
         execution_supported = service.adapter_type == "DOCKER"
         successful = (
-            (
-                not execution_supported
-                or observation.execution_state in {"RUNNING", "STARTED"}
-            )
-            and observation.health_state == "HEALTHY"
-        )
+            not execution_supported or observation.execution_state in {"RUNNING", "STARTED"}
+        ) and observation.health_state == "HEALTHY"
         reason = "running_and_healthy_confirmed" if successful else "start_state_not_confirmed"
     elif action.action_type == "RESTART":
         execution_supported = service.adapter_type == "DOCKER"
@@ -548,9 +570,7 @@ def _evaluate_observation(session, action, service, observation, now) -> bool:
 
     if successful:
         next_count = old_count + 1
-    required_count = (
-        service.recovery_threshold if action.action_type in {"START", "RESTART"} else 1
-    )
+    required_count = service.recovery_threshold if action.action_type in {"START", "RESTART"} else 1
     if successful and next_count >= required_count:
         return _finish_verification(
             session,
@@ -697,6 +717,12 @@ def _queue_verification_notification(session, action, status: str, summary: str)
 
 def _execution_block_reason(session, row, approval, service, policy, settings, now) -> str | None:
     automatic = row.execution_mode == "AUTOMATIC"
+    if service is None or not target_snapshot_matches(service, row.target_snapshot):
+        return "EXECUTION_TARGET_CHANGED"
+    if row.dependency_fingerprint != dependency_fingerprint(session, row.service_id):
+        return "DEPENDENCY_CONTEXT_CHANGED"
+    if dependency_blockers(session, row.service_id):
+        return "DEPENDENCY_NOT_READY"
     if automatic:
         if (
             row.request_source != "AUTOMATIC_POLICY"
@@ -724,8 +750,6 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
             return "APPROVAL_INVALID"
         if approval.action_fingerprint != _fingerprint(row):
             return "APPROVAL_CONTEXT_CHANGED"
-    if service is None or not target_snapshot_matches(service, row.target_snapshot):
-        return "EXECUTION_TARGET_CHANGED"
     if policy is None or policy.version != row.policy_version:
         return "EXECUTION_POLICY_CHANGED"
     if settings.recovery_executor_mode is RecoveryExecutorMode.LOOPBACK_FIXTURE:
@@ -753,9 +777,7 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
             > max(60, service.check_interval_seconds * 3)
         ):
             return "AUTOMATIC_EVIDENCE_INVALID"
-        limit_reason = _automatic_execution_limit_reason(
-            session, row, policy, now
-        )
+        limit_reason = _automatic_execution_limit_reason(session, row, policy, now)
         if limit_reason:
             return limit_reason
     decision, health, incident = assess_service_action(
@@ -793,14 +815,17 @@ def _automatic_execution_limit_reason(session, row, policy, now) -> str | None:
         return "DAILY_LIMIT_REACHED"
     if attempts and now < attempts[0] + timedelta(seconds=policy.cooldown_seconds):
         return "COOLDOWN_ACTIVE"
-    incident_attempts = session.scalar(
-        select(func.count(ActionAttempt.id))
-        .join(ActionRequest, ActionRequest.id == ActionAttempt.action_request_id)
-        .where(
-            ActionAttempt.service_id == row.service_id,
-            ActionRequest.incident_id == row.incident_id,
+    incident_attempts = (
+        session.scalar(
+            select(func.count(ActionAttempt.id))
+            .join(ActionRequest, ActionRequest.id == ActionAttempt.action_request_id)
+            .where(
+                ActionAttempt.service_id == row.service_id,
+                ActionRequest.incident_id == row.incident_id,
+            )
         )
-    ) or 0
+        or 0
+    )
     if incident_attempts >= policy.maximum_attempts:
         return "INCIDENT_ATTEMPT_LIMIT_REACHED"
     return None
@@ -816,7 +841,7 @@ def _heartbeat_loop(session_factory, action_id, worker_id, lease_seconds, stop_e
 def _fingerprint(row: ActionRequest) -> str:
     value = (
         f"{row.service_id}|{row.target_snapshot}|{row.action_type}|"
-        f"{row.policy_version}|{row.incident_id}"
+        f"{row.policy_version}|{row.incident_id}|{row.dependency_fingerprint}"
     )
     return sha256(value.encode()).hexdigest()
 

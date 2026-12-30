@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     recovery_approval_ttl_minutes: int = Field(default=5, ge=1, le=30)
     recovery_recent_reauth_minutes: int = Field(default=5, ge=1, le=15)
     recovery_fixture_port: int = Field(default=18094, ge=1, le=65535)
+    recovery_fixture_compose_project: str = Field(
+        default="fixture-lab", pattern=r"^[A-Za-z0-9_.-]{1,63}$"
+    )
     recovery_fixture_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     recovery_worker_lease_seconds: int = Field(default=15, ge=3, le=120)
     recovery_fixture_token: SecretStr | None = None

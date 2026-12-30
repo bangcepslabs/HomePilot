@@ -103,9 +103,7 @@ class SQLiteReplayStore:
         with closing(self._connect()) as connection:
             existing_tables = {
                 row[0]
-                for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
+                for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }
             if existing_tables - {"replay_claims", "executor_lock"}:
                 raise ValueError("replay store must not share the HomePilot database")
@@ -215,7 +213,9 @@ class ExecutorAllowlist:
         seen: set[tuple[str, str]] = set()
         for item in value:
             if not isinstance(item, dict) or set(item) != {
-                "compose_project", "service_id", "fingerprint"
+                "compose_project",
+                "service_id",
+                "fingerprint",
             }:
                 raise ValueError("invalid executor allowlist entry")
             target = ExecutorTarget(**item)
@@ -268,6 +268,32 @@ class ExecutorRequestGuard:
     ) -> None:
         if len(key) < 32:
             raise ValueError("executor key must contain at least 32 bytes")
+        if max_concurrency < 1 or max_concurrency > 8:
+            raise ValueError("executor concurrency must be between 1 and 8")
+        if max_ttl <= timedelta(0) or max_ttl > timedelta(minutes=5):
+            raise ValueError("executor request lifetime must be at most five minutes")
+        protected = (
+            "homepilot",
+            "host-agent",
+            "collector",
+            "executor",
+            "reverse-proxy",
+            "database",
+            "-db",
+        )
+        for (project, service), fingerprint in allowed_targets.items():
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,63}", project) or not re.fullmatch(
+                r"[A-Za-z0-9_.-]{1,128}", service
+            ):
+                raise ValueError("executor allowlist target is invalid")
+            if any(
+                marker in value.casefold()
+                for marker in protected
+                for value in (project, service)
+            ):
+                raise ValueError("protected executor target is forbidden")
+            if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
+                raise ValueError("executor allowlist fingerprint is invalid")
         self._key = key
         self._allowed_targets = dict(allowed_targets)
         self._replay_store = replay_store
@@ -298,8 +324,12 @@ class ExecutorRequestGuard:
             raise ExecutorPolicyError("target is outside the executor allowlist")
         if not hmac.compare_digest(expected_fingerprint, envelope.target_fingerprint):
             raise ExecutorPolicyError("target fingerprint changed")
-        if envelope.action is not ExecutorAction.HEALTH_CHECK and envelope.approval_id is None:
-            raise ExecutorPolicyError("control request requires an approval reference")
+        if (
+            envelope.execution_mode == "MANUAL"
+            and envelope.action is not ExecutorAction.HEALTH_CHECK
+        ):
+            if envelope.approval_id is None:
+                raise ExecutorPolicyError("control request requires an approval reference")
         if envelope.action is not ExecutorAction.HEALTH_CHECK and (
             self._approval_verifier is None or not self._approval_verifier.approves(envelope)
         ):
@@ -319,3 +349,20 @@ class ExecutorRequestGuard:
             durable_release()
             return
         self._semaphore.release()
+
+    def mark_running(self, request_id: UUID) -> bool:
+        marker = getattr(self._replay_store, "mark_running", None)
+        return bool(marker and marker(str(request_id)))
+
+    def mark_outcome(self, request_id: UUID, outcome: str) -> bool:
+        marker = getattr(self._replay_store, "mark_outcome", None)
+        return bool(marker and marker(str(request_id), outcome))
+
+
+class SignedControllerApprovalVerifier:
+    """The HMAC-authenticated controller is the approval authority for this transport."""
+
+    def approves(self, envelope: ExecutorEnvelope) -> bool:
+        if envelope.execution_mode == "MANUAL":
+            return envelope.approval_id is not None
+        return envelope.action is ExecutorAction.RESTART

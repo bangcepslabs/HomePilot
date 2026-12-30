@@ -21,7 +21,7 @@ from homepilot.db.models import (
     ServiceObservation,
     utc_now,
 )
-from homepilot.services.dependencies import dependency_blockers
+from homepilot.services.dependencies import dependency_blockers, dependency_fingerprint
 from homepilot.services.recovery import service_target_snapshot
 
 PROTECTED_TARGET_WORDS = (
@@ -212,6 +212,7 @@ def _evaluate_policy(session_factory, settings: Settings, policy_id: str, now: d
                 id=request_id,
                 service_id=service.id,
                 target_snapshot=snapshot,
+                dependency_fingerprint=dependency_fingerprint(session, service.id),
                 action_type="RESTART",
                 execution_mode="AUTOMATIC",
                 status="QUEUED",
