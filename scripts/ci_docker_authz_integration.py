@@ -239,8 +239,8 @@ def run_integration() -> dict:
             cert_dir.mkdir(exist_ok=True)
             # DIND generates one temporary client identity and its local test CA.
             for source, target in (
-                ("/certs/server/ca.pem", root / "ca.pem"),
-                ("/certs/server/key.pem", root / "ca-key.pem"),
+                ("/certs/ca/cert.pem", root / "ca.pem"),
+                ("/certs/ca/key.pem", root / "ca-key.pem"),
             ):
                 deadline = time.monotonic() + 45
                 while time.monotonic() < deadline:
