@@ -193,10 +193,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const meetingRouteFor = (index: number) => {
         const home = desks[index];
         const seat = officeMeetingSeats[index % officeMeetingSeats.length];
-        if (!home || !seat) return undefined;
+        if (!home || !seat) return [];
         const exit = { x: home.x, y: home.y + 72 };
         const route = planOfficeRoute(exit, seat, desks, decorationsRef.current ? officeDecorationObstacles(layout.height) : [], layout.height);
-        return route ? [home, ...route] : undefined;
+        return route ? [home, ...route] : [];
       };
       const activeServiceIds = new Set(list.map((item) => item.service.id));
       for (const serviceId of stateJourneys.keys()) if (!activeServiceIds.has(serviceId)) stateJourneys.delete(serviceId);
@@ -221,7 +221,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const returnToDesk = confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8;
           const entry = { x: home.x, y: home.y + 72 };
           const plannedReturn = returnToDesk ? planOfficeRoute(from, entry, desks, decorationsRef.current ? officeDecorationObstacles(layout.height) : [], layout.height) : undefined;
-          const returnRoute = plannedReturn ? [...plannedReturn, home] : undefined;
+          const returnRoute = plannedReturn ? [...plannedReturn, home] : returnToDesk ? [] : undefined;
           stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined });
         }
         const c = new Graphics();
@@ -325,7 +325,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               if (item.shadow) { item.shadow.x = frame.x; item.shadow.y = frame.y; item.shadow.scale.set(frame.walking ? 1 - stride * 0.08 : 1); }
               journey.current = { x: frame.x, y: frame.y };
               if (frame.walking) { walking += 1; stateReturnWalkers += 1; if (item.walkingTexture) uniqueWalking += 1; }
-              if (!frame.walking) journey.returnToDesk = false;
+              if (!frame.walking && Math.hypot(frame.x - item.baseX, frame.y - item.baseY) <= 1) journey.returnToDesk = false;
               if (item.label) { item.label.x = frame.x; item.label.y = frame.y + 4; }
               if (item.status) { item.status.x = frame.x; item.status.y = frame.y + 17; }
               continue;

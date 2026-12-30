@@ -209,6 +209,26 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("keeps a character in place when a planned meeting route is unavailable", () => {
+    const home = { x: 510, y: 405 };
+    for (const elapsed of [0, 1_500, 4_000, 7_000]) {
+      expect(ambientOfficeFrame(elapsed, 0, home, 5, true, [])).toMatchObject({
+        x: home.x,
+        y: home.y + 45,
+        walking: false,
+        inMeetingRoom: false,
+      });
+    }
+  });
+  it("keeps a returning character in place when no safe route is available", () => {
+    const from = { x: 470, y: 70 };
+    for (const elapsed of [0, 500, 1_300, 5_000]) {
+      expect(stateReturnFrame(elapsed, from, { x: 146, y: 405 }, 1_300, [])).toMatchObject({
+        ...from,
+        walking: false,
+      });
+    }
+  });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");
     expect(serviceRole(service({ id: "homepilot-main" }))).toBe("관제실 관리자");

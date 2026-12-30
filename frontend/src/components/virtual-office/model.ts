@@ -116,7 +116,10 @@ export function ambientOfficeFrame(
     : home.x;
   const smooth = (value: number) => value * value * (3 - 2 * value);
   const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
-  const route = plannedRoute && plannedRoute.length >= 2 ? plannedRoute : [
+  if (plannedRoute !== undefined && plannedRoute.length < 2) {
+    return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
+  }
+  const route = plannedRoute ?? [
     { x: home.x, y: home.y + 45 },
     { x: approachX, y: home.y + 45 },
     { x: approachX, y: aisleY },
@@ -160,13 +163,16 @@ export function stateReturnFrame(
 ): IdleWalkFrame {
   const duration = Math.max(1, durationMs);
   const progress = Math.max(0, Math.min(1, elapsedMs / duration));
+  if (plannedRoute !== undefined && plannedRoute.length < 2) {
+    return { ...from, facing: from.x <= workstation.x ? 1 : -1, walking: false };
+  }
   if (progress >= 1) return { ...workstation, facing: from.x <= workstation.x ? 1 : -1, walking: false };
 
   const approachX = workstation.x < 120 ? 140 : workstation.x > 900 ? 880 : workstation.x;
   const aisleY = 300;
-  const route = plannedRoute && plannedRoute.length >= 2 ? plannedRoute : from.y < 190
+  const route = plannedRoute ?? (from.y < 190
     ? [from, { x: 530, y: 190 }, { x: 530, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]
-    : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation];
+    : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]);
   const segmentLengths = route.slice(1).map((point, index) => {
     const previous = route[index]!;
     return Math.hypot(point.x - previous.x, point.y - previous.y);

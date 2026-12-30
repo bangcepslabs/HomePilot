@@ -551,3 +551,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 증거: `artifacts/verification/autonomous/live-office/phase8-office-state-flow.json`, 데스크톱 `phase8-live-office-working.png`, 모바일 `phase8-live-office-success-mobile.png`. 화면에는 생성된 테스트 서비스 이름과 상태만 보이며 인증정보는 없다. Worker 예상치 못한 오류 및 Executor 호출은 0건이다.
 - 이는 `LOOPBACK_TEST_FIXTURE` 기반 API→UI 연동 증거다. 운영 서비스 관측, 실제 서비스 업무 의미, 캐릭터 이동 애니메이션, 전 화면 모바일 호환 및 Full Soak을 입증하지 않는다. 전체 Goal은 미완료 상태다.
 - 후속 workflow 완료 확인: SHA `3fe1b31bd1b15432a2af282035f1149a94b8b0f1`에서 기본 CI [52827575874](https://github.com/bangcepslabs/HomePilot/actions/runs/52827575874), Deployment Linux Checks [52827575964](https://github.com/bangcepslabs/HomePilot/actions/runs/52827575964), Docker integration and security [52827576046](https://github.com/bangcepslabs/HomePilot/actions/runs/52827576046)가 모두 성공했다. 기본 CI backend/frontend/browser integration, Linux deployment-scripts/isolated-lifecycle/demo-network-egress, Docker integration/image-security/security-audit가 통과했다. `full-soak-once`는 수동 장시간 실행 조건에 따라 skip됐으며 이번에 Full Soak은 실행하지 않았다.
+
+### 2026-12-31 경로 부재 시 가상 사무실 모션 fail-closed
+
+- 경로 계산 결과가 없는 경우 IDLE 회의 방문과 WORKING/SUCCESS 책상 복귀에서 legacy 직선 fallback을 사용하지 않도록 변경했다. 안전 경로가 없는 장면에서는 캐릭터가 현재 위치를 유지하고, 완료 시간 경과만으로 목적지에 순간 이동하지 않는다.
+- 단위 회귀에서 실패 경로가 경유·도착으로 바뀌지 않는 것을 확인했다. Frontend Vitest 31개, typecheck, ESLint, production build 통과. 기존 desk/meeting 이동 Playwright는 desktop/mobile 4개 통과했다.
+- 이는 안전 경로 부재에서의 동작만 고친 것이다. 전체 배경 artwork의 벽/가구 geometry와 임의 저장 배치, 여러 캐릭터 동시 경로 충돌은 여전히 모델링 및 검증이 필요하다.
