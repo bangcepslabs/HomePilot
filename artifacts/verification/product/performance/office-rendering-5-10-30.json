@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "source": "DEMO/MOCK office fixture; no backend/API traffic",
+  "browser": "Playwright Chromium headless",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "deviceScaleFactor": 1,
+  "rendererRequested": "ANGLE SwiftShader WebGL",
+  "warmupSeconds": 2,
+  "sampleIntervalSeconds": 1,
+  "sampleCountPerScenario": 8,
+  "results": [
+    {
+      "services": 5,
+      "scenario": "small",
+      "averageTickerFps": 30,
+      "averageFrameMeanMs": 33.94,
+      "sampledFrameP95Ms": 34.03,
+      "maxSampledFrameP95Ms": 36.1,
+      "maxSampledFrameMs": 50.1,
+      "jsHeapStartBytes": 11900000,
+      "jsHeapEndBytes": 11900000,
+      "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiRequests": 0,
+      "pageErrors": 0,
+      "samples": [
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 36.1,
+          "frameMaxMs": 50.1,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50.1,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50.1,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 11900000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        }
+      ]
+    },
+    {
+      "services": 10,
+      "scenario": "ten",
+      "averageTickerFps": 30,
+      "averageFrameMeanMs": 33.94,
+      "sampledFrameP95Ms": 34.15,
+      "maxSampledFrameP95Ms": 33.5,
+      "maxSampledFrameMs": 50.1,
+      "jsHeapStartBytes": 14300000,
+      "jsHeapEndBytes": 14300000,
+      "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiRequests": 0,
+      "pageErrors": 0,
+      "samples": [
+        {
+          "fps": 30,
+          "frameMeanMs": 34.15,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50.1,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 14300000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        }
+      ]
+    },
+    {
+      "services": 30,
+      "scenario": "thirty",
+      "averageTickerFps": 30,
+      "averageFrameMeanMs": 34.09,
+      "sampledFrameP95Ms": 34.65,
+      "maxSampledFrameP95Ms": 50,
+      "maxSampledFrameMs": 83.3,
+      "jsHeapStartBytes": 13400000,
+      "jsHeapEndBytes": 13400000,
+      "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiRequests": 0,
+      "pageErrors": 0,
+      "samples": [
+        {
+          "fps": 30,
+          "frameMeanMs": 34.65,
+          "frameP95Ms": 50,
+          "frameMaxMs": 83.3,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.3,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 83.3,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50,
+          "heapUsedBytes": 13400000,
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+        }
+      ]
+    }
+  ],
+  "sourceCommit": "2edb9a55522eba9ef08f7188bd39225a923eacb9",
+  "scopeNote": "8 one-second samples per scenario after 2-second warmup; aggregate ticker/FPS is capped at 30 by the scene ticker; heap values are browser performance.memory estimates, not process RAM; no physical GPU measurement."
+}

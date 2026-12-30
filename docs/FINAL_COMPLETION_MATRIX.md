@@ -171,3 +171,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 기존 24개 고유 캐릭터 atlas에 대응하는 idle, WORKING, 걷기 A/B 투명 atlas를 추가하고, 원본 6종에도 기존 외형 순서에 맞춘 2프레임 걷기 atlas를 연결했다. 걷기 pose는 실제 장면의 IDLE 회의실 이동에만 쓰고 정지 시 idle로 돌아간다. 서비스 상태 의미는 변경하지 않았다. Vitest 23개, typecheck, ESLint, production build, 5/10/30 서비스 desktop/mobile 배치 E2E, 실제 API 상태 fixture E2E, 이동 및 optional walking-atlas fallback E2E가 통과했다. 캡처는 `artifacts/verification/product/office-30/`, `artifacts/verification/product/character-work-poses/`, `artifacts/verification/autonomous/office-movement/`에 저장했다.
 
 다섯 캐릭터 atlas는 RGBA 픽셀 일치 확인을 거쳐 lossless WebP로 변환했다. 변환 전 합계 10,262,788 bytes에서 5,737,320 bytes로 44.1% 줄었다. production build, desktop/mobile Chromium 5/10/30 service office E2E, API 상태 fixture E2E 및 optional walking atlas 실패 fallback E2E가 통과했다. 자산은 별도 파일이라 초기 JS 번들 외부에 있지만 scene 초기화 시 요청한다. lazy loading과 실제 GPU/실기기 성능은 측정하지 않았다. 이는 30종 고유 idle·작업·걷기 pose 및 2-frame walk 연결의 진전이며 팔/손 반복 애니메이션, 전체 가구·벽 충돌, 방 간 경로, 상태 기반 업무 목적지와 성능 목표 완료를 뜻하지 않는다.
+
+### 2026-12-31 short office rendering sample
+
+| Item | Status | Evidence / limitation |
+|---|---|---|
+| Synthesized office ticker sample, 5/10/30 services | Partial evidence | `artifacts/verification/product/performance/office-rendering-5-10-30.json`; production preview, Chromium headless, SwiftShader, 2s warmup + 8s per size, all recorded 30 FPS with zero page errors/API requests. The ticker ceiling is 30 FPS; not physical GPU or API-backed evidence. |
+| Browser process CPU/RAM, physical GPU, long-run stability | Not verified | Chromium heap estimate alone is not process RAM; no process CPU/RAM capture or physical GPU run was performed. |

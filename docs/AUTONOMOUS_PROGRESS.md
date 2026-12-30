@@ -476,3 +476,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 서비스 자리 간 세로 충돌 기준을 실제 procedural desk/chair cluster의 101px footprint에 7px 여유를 더한 108px로 조정했다. 저장 배치, 자동 서비스 배치, 드래그/키보드 편집은 기존 공통 availability 검사를 사용하므로 같은 조건을 적용한다. 수평 기준 128px도 실제 116px desk 폭과 여유를 포함한다.
 - 검증: frontend typecheck, ESLint, Vitest 24개, production build, desktop/mobile 편집 저장·복원 및 30서비스 혼잡 배치 E2E 4개 통과. 단위 테스트에서 100px 세로 간격 거부와 108px 간격 허용, 기본 10서비스 layout 유효성을 확인했다.
 - 이 검사는 서비스 workstation cluster끼리만 대상으로 한다. 배경 artwork의 모든 소파/벽/회의실 객체, 경로 탐색과 캐릭터 간 동적 충돌은 아직 모델링하지 않았다.
+
+### 2026-12-31 office preview short rendering sample
+
+- On production preview build from source commit `2edb9a55522eba9ef08f7188bd39225a923eacb9`, ran Chromium headless at 1440x1000 / DPR 1 using ANGLE SwiftShader. This was the local synthesized demo (`small`/5, `ten`/10, `thirty`/30 services), with 2-second warmup and eight one-second samples per scenario; API request count and page errors were both zero.
+- Recorded ticker average was 30 FPS for each scenario. Average recorded frame-mean was 33.94 ms (5), 33.94 ms (10), and 34.09 ms (30); maximum recorded frame was 50.1 ms, 50.1 ms, and 83.3 ms respectively. These are renderer instrumentation samples, not a physical-GPU benchmark. The ticker is capped at 30 FPS, so 30 is the cap, not evidence of headroom.
+- `performance.memory` estimate remained 11.9 MB (5), 14.3 MB (10), and 13.4 MB (30) across the sample window. This Chromium estimate is not browser process RAM and does not establish long-term heap stability. Browser CPU, physical GPU, API-backed service rendering and resource-release behavior remain unmeasured.
+- Machine-readable evidence: `artifacts/verification/product/performance/office-rendering-5-10-30.json`. This is a short comparison artifact and does not complete the final performance/soak criteria.
