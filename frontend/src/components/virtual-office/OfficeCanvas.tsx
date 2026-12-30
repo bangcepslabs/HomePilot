@@ -6,7 +6,7 @@ const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficePositions, type OfficePosition } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -65,12 +65,12 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
     let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; index: number }> = [];
-    let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
+    let dragX = 0; let dragY = 0; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     const scale = () => app && mount.getBoundingClientRect().width ? app.canvas.width / mount.getBoundingClientRect().width : 1;
     const localPoint = (event: PointerEvent) => { const rect = mount.getBoundingClientRect(); const factor = scale(); return { x: (event.clientX - rect.left) * factor, y: (event.clientY - rect.top) * factor }; };
     const point = (event: PointerEvent) => { const local = localPoint(event); return { x: (local.x - scene.x) / scene.scale.x, y: (local.y - scene.y) / scene.scale.y }; };
     const down = (event: PointerEvent) => { const local = localPoint(event); const p = point(event); pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY }; didDrag = false; movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null; if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY }; mount.setPointerCapture(event.pointerId); };
-    const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; if (movingCharacter) { const p = point(event); const height = officeSceneHeight(servicesRef.current.length, columnsRef.current); const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 }; const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) }; const candidate = { x: placement.x, y: placement.y + 45 }; const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY })); if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; } return; } const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY; };
+    const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; if (movingCharacter) { const p = point(event); const height = currentSceneHeight; const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 }; const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) }; const candidate = { x: placement.x, y: placement.y + 45 }; const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY })); if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; } return; } const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY; };
     const up = (event: PointerEvent) => { if (pointerStart && movingCharacter) { if (didDrag) positionChangeRef.current?.(movingCharacter.id, { x: movingCharacter.baseX, y: movingCharacter.baseY - 45 }); else selectRef.current?.(movingCharacter.id); } else if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); } pointerStart = null; movingCharacter = null; didDrag = false; };
     const keydown = (event: KeyboardEvent) => {
       if (!editingRef.current) return;
@@ -84,7 +84,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
               : null;
       if (!delta) return;
       event.preventDefault();
-      const height = officeSceneHeight(servicesRef.current.length, columnsRef.current);
+      const height = currentSceneHeight;
       const placement = {
         x: Math.max(64, Math.min(956, target.baseX + delta.x)),
         y: Math.max(360, Math.min(height - 48, target.baseY - 45 + delta.y)),
@@ -99,7 +99,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     mount.addEventListener("keydown", keydown);
     const draw = () => {
       if (!app) return;
-      const list = servicesRef.current; const height = officeSceneHeight(list.length, columnsRef.current); app.renderer.resize(1020, height);
+      const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current); const height = layout.height; currentSceneHeight = height; app.renderer.resize(1020, height); mount.style.aspectRatio = `1020 / ${height}`; mount.dataset.sceneHeight = String(height);
       const dark = themeRef.current === "dark";
       mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
       mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";
@@ -110,7 +110,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
-      const slots = resolveOfficePositions(list.map((item) => item.service.id), positionsRef.current, columnsRef.current);
+      const slots = layout.positions;
       const automaticAppearances = automaticCharacterAppearances(list.map((item) => item.service.id));
       const appearanceIds = list.map((item) => {
         const palette = preferencesRef.current[item.service.id]?.palette;

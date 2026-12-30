@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficePositions, serviceRole } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -60,6 +60,22 @@ describe("virtual office status mapping", () => {
     expect(new Set(positions.map(({ x, y }) => `${x}:${y}`)).size).toBe(3);
     expect(positions.every((position, index) => isOfficePositionAvailable(position, positions.slice(0, index)))).toBe(true);
     expect(positions[2]).toBeDefined();
+  });
+  it("extends the floor for dense saved layouts instead of overlapping new services", () => {
+    const ids = Array.from({ length: 30 }, (_, index) => `service-${index}`);
+    const saved = Object.fromEntries(ids.slice(0, 16).map((id, index) => [id, {
+      x: [140, 420, 700, 910][index % 4]!,
+      y: [412, 620, 828, 1036][Math.floor(index / 4)]!,
+    }]));
+
+    const layout = resolveOfficeLayout(ids, saved);
+    const savedLayout = Object.fromEntries(ids.map((id, index) => [id, layout.positions[index]!]));
+    const restoredLayout = resolveOfficeLayout(ids, savedLayout);
+
+    expect(layout.height).toBeGreaterThan(officeSceneHeight(ids.length));
+    expect(layout.positions.every((position, index) => isOfficePositionAvailable(position, layout.positions.slice(0, index)))).toBe(true);
+    expect(restoredLayout.positions).toEqual(layout.positions);
+    expect(restoredLayout.height).toBeGreaterThanOrEqual(Math.max(...restoredLayout.positions.map((position) => position.y + 48)));
   });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");

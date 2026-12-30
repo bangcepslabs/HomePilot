@@ -108,7 +108,22 @@ export function resolveOfficePositions(
   saved: Record<string, OfficePosition>,
   columns = 5,
 ): OfficePosition[] {
-  const height = officeSceneHeight(ids.length, columns);
+  return resolveOfficeLayout(ids, saved, columns).positions;
+}
+
+export function resolveOfficeLayout(
+  ids: string[],
+  saved: Record<string, OfficePosition>,
+  columns = 5,
+): { positions: OfficePosition[]; height: number } {
+  const baseHeight = officeSceneHeight(ids.length, columns);
+  const savedHeight = ids.reduce((maxHeight, id) => {
+    const position = saved[id];
+    if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)
+      || position.x < OFFICE_MIN_X || position.x > OFFICE_MAX_X || position.y < OFFICE_MIN_Y) return maxHeight;
+    return Math.max(maxHeight, position.y + 48);
+  }, baseHeight);
+  let height = savedHeight;
   const defaults = officeLayout(ids.length, columns);
   const placed = new Map<number, OfficePosition>();
   const occupied: OfficePosition[] = [];
@@ -132,7 +147,18 @@ export function resolveOfficePositions(
     const rows = Math.ceil(ids.length / 5) + 2;
     for (let row = 0; row < rows && !placed.has(index); row++) {
       for (let col = 0; col < 7 && !placed.has(index); col++) {
-        const candidate = { x: 70 + col * 140, y: OFFICE_MIN_Y + row * 104 };
+        const candidate = { x: 70 + col * 140, y: OFFICE_MIN_Y + row * 126 };
+        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+          placed.set(index, candidate);
+          occupied.push(candidate);
+        }
+      }
+    }
+    for (let row = rows; !placed.has(index); row++) {
+      const y = OFFICE_MIN_Y + row * 126;
+      height = Math.max(height, y + 160);
+      for (let col = 0; col < 7 && !placed.has(index); col++) {
+        const candidate = { x: 70 + col * 140, y };
         if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
           placed.set(index, candidate);
           occupied.push(candidate);
@@ -140,7 +166,10 @@ export function resolveOfficePositions(
       }
     }
   });
-  return ids.map((_id, index) => placed.get(index) ?? defaults[index] ?? { x: 510, y: OFFICE_MIN_Y });
+  return {
+    positions: ids.map((_id, index) => placed.get(index) ?? defaults[index] ?? { x: 510, y: OFFICE_MIN_Y }),
+    height,
+  };
 }
 
 export function automaticCharacterAppearances(ids: string[]): Map<string, number> {

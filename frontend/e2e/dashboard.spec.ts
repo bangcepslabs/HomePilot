@@ -207,6 +207,32 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
 });
 
+test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
+  const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
+  const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));
+  const now = new Date().toISOString();
+  const services = Array.from({ length: 30 }, (_, index) => ({ id: ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`), name: `Service ${index + 1}`, service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture-host", adapter_type: "HTTP", enabled: true, execution_state: "RUNNING", health_state: "HEALTHY", task_state: "IDLE", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }));
+  await page.addInitScript((saved) => localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({ state: { positions: saved }, version: 1 })), positions);
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "layout-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: now, uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: now, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: services.map((service) => ({ service_id: service.id, state: "IDLE", reason: "fixture state", observed_at: now, task_completed_at: null })) }));
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
+  await page.goto("/office");
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions ?? {}).length)).toBe(16);
+  const canvas = page.getByTestId("office-canvas");
+  await expect(page.locator(".office-service-list li")).toHaveCount(30);
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect.poll(async () => Number(await canvas.getAttribute("data-scene-height"))).toBeGreaterThan(1138);
+  mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/crowded-layout-${test.info().project.name}.png`, fullPage: true });
+});
+
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "character-fixture" } }));
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));

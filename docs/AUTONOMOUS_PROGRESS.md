@@ -336,3 +336,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 배치 편집 캔버스를 키보드 focus 대상으로 만들고 방향키로 선택된 서비스 자리를 14px, Shift+방향키로 56px 이동하도록 연결했다. 드래그와 같은 바닥 범위·겹침 검사를 적용하고, 이동 후 저장 흐름은 기존 브라우저 설정을 사용한다. 편집 캔버스에 보이는 focus ring을 추가했다.
 - 선택 서비스 및 편집을 화면의 기존 접근성 서비스 목록과 결합했다. OFFLINE 자리도 기존 편집 hit target으로 키보드 이동할 수 있고, 그 상태를 캐릭터 작업 상태로 바꾸지 않는다.
 - typecheck, ESLint, Vitest 17개, production build와 desktop/mobile E2E에서 드래그·저장·reload·방향키 이동을 통과했다. 전체 dashboard E2E는 이 수정에서 반복하지 않았다.
+
+### 2026-12-30 저장 배치 포화 시 사무실 확장
+
+- 저장된 캐릭터 위치가 새 서비스의 기본 좌석과 겹치고 기존 바닥의 대체 좌석까지 소진되면, 대체 위치 탐색이 장면 높이를 확장하도록 수정했다. 서비스 순서대로 기본 위치를 중복 반환하는 경로를 제거해 새 서비스가 기존 사용자 배치를 덮거나 겹치지 않게 했다.
+- Pixi canvas renderer, DOM aspect ratio, 드래그/키보드 경계가 계산된 동적 장면 높이를 사용한다. 실제 `/office` 경로에서 30개 fixture 서비스를 불러오고 브라우저의 16개 저장 위치를 복원하는 데스크톱·모바일 E2E를 추가했다. 합성 `/demo/office`는 저장 배치를 받지 않으므로 이 스트레스 검증에는 사용하지 않았다.
+- 검증: crowd-layout Playwright 2개(데스크톱/모바일), typecheck, ESLint, 전체 Vitest 18개, production build 통과. model 단위 테스트는 모든 배정 위치가 서로 겹치지 않고 포화 시 바닥 높이가 늘어나는 것을 확인한다. 캡처는 `artifacts/verification/autonomous/office-placement/crowded-layout-{desktop,mobile}.png`에 있다.
+- E2E 실행 중 기존 추적 제품 캡처 2개가 덮였으나 Git HEAD 파일로 되돌려 보존했다. 신규 crowd-layout 캡처는 별도 autonomous evidence 경로에 생성했다.
+- 이 결과는 배치 충돌 처리만 다룬다. 가구 polygon 충돌, 방 간 경로 이동, 역할별 작업 애니메이션 및 실제 GPU 자원 측정은 남아 있으며 전체 Goal은 미완료다.
