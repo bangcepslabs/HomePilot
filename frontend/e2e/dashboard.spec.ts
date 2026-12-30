@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 async function signedIn(page: import("@playwright/test").Page, notificationFixture: { items: unknown[]; total: number; unread_count: number; limit: number; offset: number } = { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 }) {
   await page.route("**/api/v1/auth/me", async (route) => {
@@ -207,6 +207,55 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
   await page.getByLabel("시나리오").selectOption("thirty");
   await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
+});
+
+test("virtual office records comparable 5, 10 and 30 service renderer samples", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/demo/office");
+  const scenario = page.getByLabel("시나리오");
+  const mount = page.getByTestId("office-canvas");
+  await expect(mount).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  const renderer = await mount.locator("canvas").evaluate((canvas) => {
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    if (!gl) return "unavailable";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+  });
+  const scenarios = [];
+  for (const [value, services, height] of [["small", 5, "510"], ["ten", 10, "634"], ["thirty", 30, "1138"]] as const) {
+    await scenario.selectOption(value);
+    await expect(mount).toHaveAttribute("data-scene-height", height, { timeout: 10000 });
+    await page.waitForTimeout(2000);
+    const samples = [];
+    for (let sample = 0; sample < 8; sample += 1) {
+      await page.waitForTimeout(1000);
+      samples.push(await mount.evaluate((element) => ({
+        fps: Number(element.getAttribute("data-fps")),
+        frameMeanMs: Number(element.getAttribute("data-frame-mean-ms")),
+        frameP95Ms: Number(element.getAttribute("data-frame-p95-ms")),
+        frameMaxMs: Number(element.getAttribute("data-frame-max-ms")),
+      })));
+    }
+    mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
+    await page.screenshot({ path: `../artifacts/verification/product/office-performance/${services}-services-desktop.png`, fullPage: true });
+    scenarios.push({ services, samples });
+  }
+  const evidence = {
+    sourceBaseCommit: "65d499ee45965b2b98a27cbbbfddc5b2c8b36a6a",
+    comparisonArtifact: "artifacts/verification/product/performance/office-rendering-5-10-30.json",
+    method: "browser ticker samples after 2-second warmup; eight 1-second observations per scene; viewport 1440x1000; DPR 1",
+    renderer,
+    browser: await page.evaluate(() => navigator.userAgent),
+    devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),
+    maxFpsConfigured: 30,
+    scenarios,
+  };
+  mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
+  writeFileSync(`../artifacts/verification/product/office-performance/rendering-${testInfo.project.name}.json`, `${JSON.stringify(evidence, null, 2)}\n`);
+  expect(scenarios).toHaveLength(3);
+  expect(scenarios.every((scenario) => scenario.samples.every((sample) => Number.isFinite(sample.fps) && sample.fps > 0))).toBe(true);
 });
 
 test("idle demo characters visit separate meeting seats without changing their API state", async ({ page }) => {

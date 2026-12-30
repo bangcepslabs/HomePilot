@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
+| 20 | 가상 사무실 Pixi 렌더링 | 5/10/30 표본 계측 추가. 서비스별 책상 가구 Graphics/cache를 공용 Graphics로 묶었고 상태별 모니터 표시를 분리했다. SwiftShader frame time은 기존 수준과 유사하며 30FPS ticker 상한이므로 최적화 성능 향상은 입증되지 않음 | CPU/RAM/heap, 장기 측정, 물리 GPU 및 동등한 연속 실행 비교 |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현, browser E2E에서 static icon cache와 API 미캐시를 desktop/mobile emulation으로 확인 | 실제 iOS/Android 설치 UX, offline 복구와 네트워크 전환 실기기 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |

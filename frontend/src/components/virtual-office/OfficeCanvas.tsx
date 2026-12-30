@@ -188,6 +188,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
+      // Batch unchanged desk furniture into one Graphics object. A cache texture
+      // for every service would create avoidable draw and texture resources.
+      const deskFurniture = new Graphics();
+      const deskScreens = new Graphics();
+      scene.addChild(deskFurniture, deskScreens);
       const slots = layout.positions;
       const desks = slots.map((slot) => ({ x: slot.x, y: slot.y + 45 }));
       const meetingRouteFor = (index: number) => {
@@ -224,12 +229,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const returnRoute = plannedReturn ? [...plannedReturn, home] : returnToDesk ? [] : undefined;
           stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined });
         }
-        const c = new Graphics();
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
-        c.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); c.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); c.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); c.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);
-        c.roundRect(pos.x - 30, pos.y - 8, 60, 34, 4).fill(0x35404c); c.rect(pos.x - 25, pos.y - 3, 50, 24).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); c.rect(pos.x - 21, pos.y + 1, 42, 16).fill(themeRef.current === "dark" ? 0x162832 : 0x203f4b); c.rect(pos.x - 17, pos.y + 5, 25, 2).fill(0x79d0d3); c.rect(pos.x - 17, pos.y + 10, 35, 2).fill(0xe9d78b);
-        c.roundRect(pos.x - 19, pos.y + 29, 38, 6, 2).fill(0xd8c9ab); c.rect(pos.x - 8, pos.y + 31, 17, 2).fill(0x667583);
-        c.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); c.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); c.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b); c.cacheAsTexture(true); scene.addChild(c);
+        deskFurniture.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); deskFurniture.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); deskFurniture.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); deskFurniture.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);
+        deskFurniture.roundRect(pos.x - 30, pos.y - 8, 60, 34, 4).fill(0x35404c); deskScreens.rect(pos.x - 25, pos.y - 3, 50, 24).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); deskScreens.rect(pos.x - 21, pos.y + 1, 42, 16).fill(themeRef.current === "dark" ? 0x162832 : 0x203f4b); deskScreens.rect(pos.x - 17, pos.y + 5, 25, 2).fill(0x79d0d3); deskScreens.rect(pos.x - 17, pos.y + 10, 35, 2).fill(0xe9d78b);
+        deskFurniture.roundRect(pos.x - 19, pos.y + 29, 38, 6, 2).fill(0xd8c9ab); deskFurniture.rect(pos.x - 8, pos.y + 31, 17, 2).fill(0x667583);
+        deskFurniture.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); deskFurniture.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); deskFurniture.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b);
         const preference = preferencesRef.current[id];
         let canvasCharacter: (typeof characters)[number] | undefined;
         if (item.state !== "OFFLINE" && characterFrames.length) {
