@@ -286,13 +286,16 @@ test("Preferences distinguish configured components from verified security bound
     version: "0.3.0", environment: "fixture", started_at_utc: "2026-12-29T00:00:00Z", uptime_seconds: 30,
     collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
     executor_status: "DISABLED_AUTHORIZATION_REQUIRED", ai_provider_status: "DISABLED", external_notifications_status: "DISABLED",
+    background_worker_status: { service_monitor: "RUNNING", alert_engine: "RUNNING", recovery_worker: "NOT_CONFIGURED", statistical_analysis: "RUNNING", ai_analysis: "RUNNING" },
   } }));
   await page.goto("/preferences");
   await expect(page.getByRole("heading", { name: "Integration boundaries" })).toBeVisible();
-  const statusList = page.locator(".system-list").last();
+  const statusList = page.locator(".system-list").filter({ hasText: "Host Agent" });
   await expect(statusList).toContainText("STALE");
   await expect(statusList).toContainText("CONFIGURED_UNVERIFIED");
   await expect(statusList).toContainText("DISABLED_AUTHORIZATION_REQUIRED");
+  await expect(page.getByRole("heading", { name: "Worker loop state" })).toBeVisible();
+  await expect(page.locator(".system-list").last()).toContainText("Service monitorRUNNING");
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
