@@ -448,10 +448,13 @@ test("Preferences distinguish configured components from verified security bound
     configured: true, status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z",
     backup_size_bytes: 4096, age_seconds: 60, history: [{ status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z", backup_size_bytes: 4096 }],
   } }));
-  await page.route("**/api/v1/automation/workers/history?hours=24", (route) => route.fulfill({ json: {
-    from_utc: "2026-12-29T00:00:00Z", to_utc: "2026-12-30T00:00:00Z", sample_interval_seconds: 300, truncated: false,
+  await page.route("**/api/v1/automation/workers/history?hours=**", (route) => {
+    const week = new URL(route.request().url()).searchParams.get("hours") === "168";
+    return route.fulfill({ json: {
+    from_utc: week ? "2026-12-23T00:00:00Z" : "2026-12-29T00:00:00Z", to_utc: "2026-12-30T00:00:00Z", sample_interval_seconds: 300, truncated: false,
     items: [{ worker_name: "service_monitor", status: "RUNNING", sampled_at_utc: "2026-12-30T00:00:00Z", heartbeat_at_utc: "2026-12-30T00:00:00Z" }],
-  } }));
+  } });
+  });
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: {
     version: "0.3.0", environment: "fixture", started_at_utc: "2026-12-29T00:00:00Z", uptime_seconds: 30,
     collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
@@ -477,6 +480,10 @@ test("Preferences distinguish configured components from verified security bound
   await expect(workerTimeline.locator(".worker-history-segment")).toHaveCount(48);
   await expect(workerTimeline.locator(".status-running")).toHaveCount(1);
   await expect(workerTimeline.locator(".status-missing")).toHaveCount(47);
+  const range = page.getByRole("combobox", { name: "Worker 이력 조회 범위" });
+  await range.selectOption("168");
+  await expect(page.getByRole("heading", { name: "최근 7일 Worker 상태 이력" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Service monitor 최근 7일 상태/ })).toHaveCount(1);
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

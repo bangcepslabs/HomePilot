@@ -513,3 +513,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 백업, 운영 보고서, 주간 격리 복원검증 systemd timer의 `OnCalendar`에 UTC를 명시했다. 호스트의 `/etc/localtime` 설정에 따라 예약 시간이 달라지는 모호성을 없앤다.
 - Linux Deployment Checks에 `systemd-analyze calendar`를 사용하는 계약 검사를 추가했다. 세 timer 각각에 대응 service, `Persistent=true`, randomized delay, UTC calendar, 저장소 내 실행 스크립트가 존재하는지 검증한다. 정적 계약 검증일 뿐 Ubuntu timer 설치·활성화·재부팅 후 실행을 뜻하지 않는다.
 - Windows 개발 환경에는 `systemd-analyze`와 ShellCheck가 없어 로컬 통과로 표시하지 않는다. Linux workflow 결과를 확인한 뒤 완료 매트릭스 상태를 갱신한다.
+
+### 2026-12-31 Worker heartbeat 7일 추세 조회 연결
+
+- 기존 관리자 전용 Worker history API의 1~168시간 범위를 재사용해 Preferences 화면에 24시간/7일 선택을 추가했다. 기본값은 기존 24시간이며, 7일은 48개 구간의 마지막 표본으로 표시한다. 빈 구간은 계속 미수집으로 표시해 정상 상태로 추정하지 않는다.
+- 프론트엔드 API 요청, 기간에 맞는 제목 및 구간 설명, 모바일 레이아웃을 연결했다. API 회귀 테스트는 168시간 범위와 인증 요구 및 169시간 거부를 확인한다. fixture E2E는 범위 전환과 48개 timeline 표시를 확인한다.
+- 검증: frontend typecheck, ESLint, Vitest 27개, production build, Preferences desktop/mobile Playwright 2개, worker history backend API pytest 1개 통과. PowerShell의 npm shim 차단은 실행 정책 변경 없이 npm.cmd를 사용해 해결했다.
+- 제한: 30일 전체 heartbeat 추세, 실운영 표본량과 API 최대 응답, Ubuntu 운영 timer는 검증하지 않았다. 10,000행 응답 상한 및 API의 truncated 표시는 유지된다.

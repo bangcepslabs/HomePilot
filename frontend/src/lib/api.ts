@@ -166,7 +166,7 @@ export const api = {
   reauth: (password: string) => request<{ reauthenticated: boolean }>("/api/v1/auth/reauth", { method: "POST", body: JSON.stringify({ password }) }),
   system: () => request<SystemStatus>("/api/v1/system/status"),
   backupAutomation: () => request<BackupAutomationStatus>("/api/v1/automation/backup"),
-  workerHealthHistory: () => request<WorkerHealthHistory>("/api/v1/automation/workers/history?hours=24"),
+  workerHealthHistory: (hours: 24 | 168 = 24) => request<WorkerHealthHistory>(`/api/v1/automation/workers/history?hours=${hours}`),
   host: () => request<HostInfo>("/api/v1/host/info"),
   metrics: () => request<Metrics>("/api/v1/host/metrics/current"),
   history: (limit = 60) => request<{ points: Array<{ measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples?: number }> }>(`/api/v1/host/metrics/history?limit=${limit}`),

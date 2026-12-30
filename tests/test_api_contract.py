@@ -110,12 +110,19 @@ def test_worker_health_history_is_admin_only_bounded_and_excludes_internal_detai
             retention_days=30,
         )
         response = client.get("/api/v1/automation/workers/history?hours=24")
+        week_response = client.get("/api/v1/automation/workers/history?hours=168")
         invalid_range = client.get("/api/v1/automation/workers/history?hours=169")
 
     assert response.status_code == 200
     payload = response.json()
     assert payload["sample_interval_seconds"] == 60
     assert payload["truncated"] is False
+    week_payload = week_response.json()
+    assert week_response.status_code == 200
+    week_start = datetime.fromisoformat(week_payload["from_utc"].replace("Z", "+00:00"))
+    week_end = datetime.fromisoformat(week_payload["to_utc"].replace("Z", "+00:00"))
+    assert week_end - week_start == timedelta(hours=168)
+    assert len(week_payload["items"]) >= 1
     matching_samples = [
         item
         for item in payload["items"]
