@@ -5,6 +5,7 @@ export type OfficeService = { service: Service; character: CharacterState | unde
 
 export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
 export type OfficePosition = { x: number; y: number };
+export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean };
 
 export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
   return Math.abs(baseScale) * facing;
@@ -43,6 +44,62 @@ export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
 
   const step = walking ? Math.abs(Math.sin(progress * Math.PI * 6)) : 0;
   return { x, y: walking ? -step * 2.2 : 0, facing: direction, walking };
+}
+
+/**
+ * Decorative, deterministic route from an idle character's desk to the meeting room.
+ * It changes only the rendered position; callers must keep the observed service state intact.
+ */
+export function ambientOfficeFrame(
+  elapsedMs: number,
+  index: number,
+  home: OfficePosition,
+  serviceCount: number,
+): AmbientOfficeFrame {
+  const groupSize = 5;
+  const group = Math.floor(Math.max(0, index) / groupSize);
+  const slot = Math.max(0, index) % groupSize;
+  const routeMs = 4_000;
+  const visitMs = 10_000;
+  const travelMs = 4_000;
+  const groupGapMs = 24_000;
+  const groups = Math.max(1, Math.ceil(Math.max(1, serviceCount) / groupSize));
+  const cycleMs = groups * groupGapMs;
+  const offset = (group * groupGapMs) % cycleMs;
+  const time = ((elapsedMs - offset) % cycleMs + cycleMs) % cycleMs;
+  const target: OfficePosition = { x: 390 + slot * 60, y: 270 };
+  const aisleY = 320;
+  const smooth = (value: number) => value * value * (3 - 2 * value);
+  const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
+  const route = [
+    { x: home.x, y: home.y + 45 },
+    { x: home.x, y: aisleY },
+    { x: target.x, y: aisleY },
+    target,
+  ];
+  const frameAt = (progress: number): AmbientOfficeFrame => {
+    const segments = route.length - 1;
+    const scaled = Math.max(0, Math.min(segments, progress * segments));
+    const segment = Math.min(segments - 1, Math.floor(scaled));
+    const part = scaled >= segments ? 1 : scaled - segment;
+    const from = route[segment]!;
+    const to = route[segment + 1]!;
+    return {
+      x: interpolate(from.x, to.x, part),
+      y: interpolate(from.y, to.y, part),
+      facing: to.x < from.x ? -1 : 1,
+      walking: true,
+      inMeetingRoom: false,
+    };
+  };
+
+  if (time < routeMs) return frameAt(time / routeMs);
+  if (time < routeMs + visitMs) return { ...target, facing: 1, walking: false, inMeetingRoom: true };
+  if (time < routeMs + visitMs + travelMs) {
+    const reverse = frameAt(1 - (time - routeMs - visitMs) / travelMs);
+    return { ...reverse, facing: reverse.facing === 1 ? -1 : 1 };
+  }
+  return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
 }
 
 const knownRoles: Record<string, string> = {

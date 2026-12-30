@@ -209,6 +209,18 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
 });
 
+test("idle demo characters visit separate meeting seats without changing their API state", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/office");
+  await page.getByLabel("시나리오").selectOption("small");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect.poll(async () => canvas.getAttribute("data-meeting-visitors"), { timeout: 15000 }).toBe("5");
+  await expect(page.getByText("IDLE 캐릭터의 회의 공간 왕복은 장식 애니메이션입니다. 서비스 상태와 작업 결과는 바뀌지 않습니다.")).toBeVisible();
+  mkdirSync("../artifacts/verification/autonomous/office-movement", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
+});
+
 test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
   const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
   const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));

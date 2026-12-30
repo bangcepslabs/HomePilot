@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -31,6 +31,19 @@ describe("virtual office status mapping", () => {
     expect(idleWalkFrame(12_000, 0)).toMatchObject({ x: -28, walking: true });
     expect(idleWalkFrame(5_000, 0)).toEqual(idleWalkFrame(19_000, 0));
     expect(Math.abs(idleWalkFrame(5_000, 1).x - step.x)).toBeGreaterThan(0);
+  });
+  it("routes idle characters through the clear aisle to distinct meeting seats and back", () => {
+    const home = { x: 146, y: 360 };
+    expect(ambientOfficeFrame(0, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: true, inMeetingRoom: false });
+    const halfway = ambientOfficeFrame(2_000, 0, home, 5);
+    expect(halfway.walking).toBe(true);
+    expect(halfway.y).toBeLessThan(405);
+    expect(ambientOfficeFrame(5_000, 0, home, 5)).toMatchObject({ x: 390, y: 270, walking: false, inMeetingRoom: true });
+    expect(new Set(Array.from({ length: 5 }, (_, index) => ambientOfficeFrame(5_000, index, home, 5).x)).size).toBe(5);
+    expect(ambientOfficeFrame(15_000, 0, home, 5).walking).toBe(true);
+    expect(ambientOfficeFrame(19_000, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: false, inMeetingRoom: false });
+    expect(ambientOfficeFrame(0, 1, { x: 328, y: 360 }, 5).x).toBe(328);
+    expect(ambientOfficeFrame(24_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
   });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
