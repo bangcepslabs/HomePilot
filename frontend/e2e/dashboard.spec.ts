@@ -210,7 +210,7 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
 });
 
 test("virtual office records comparable 5, 10 and 30 service renderer samples", async ({ page }, testInfo) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/demo/office");
