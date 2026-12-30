@@ -118,17 +118,20 @@ def authorize_request(
     admin_subject: str = ADMIN_SUBJECT,
 ) -> tuple[bool, str]:
     """Authorize one Docker daemon HTTP request; unknown shapes deny by default."""
-    try:
-        user = request["User"]
-        auth_method = request["UserAuthNMethod"]
-        method = request["RequestMethod"]
-        uri = request["RequestURI"]
-        body = request.get("RequestBody")
-        headers = request.get("RequestHeader", {})
-    except (KeyError, TypeError):
-        return False, "authorization_request_invalid"
-    if not all(isinstance(item, str) for item in (user, auth_method, method, uri)):
-        return False, "authorization_request_invalid"
+    if not isinstance(request, dict):
+        return False, "authorization_request_invalid_type:object"
+    required = ("User", "UserAuthNMethod", "RequestMethod", "RequestURI")
+    for field in required:
+        if field not in request:
+            return False, f"authorization_request_missing:{field}"
+        if not isinstance(request[field], str):
+            return False, f"authorization_request_invalid_type:{field}"
+    user = request["User"]
+    auth_method = request["UserAuthNMethod"]
+    method = request["RequestMethod"]
+    uri = request["RequestURI"]
+    body = request.get("RequestBody")
+    headers = request.get("RequestHeader", {})
     # Docker's Unix-socket callers have no authenticated subject. Never treat
     # them as the Collector or administrator.
     if auth_method != "TLS":

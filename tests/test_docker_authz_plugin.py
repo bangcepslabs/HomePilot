@@ -85,8 +85,14 @@ def test_unix_or_unknown_identity_is_denied_and_admin_is_explicit_tls_identity()
 
 
 def test_malformed_plugin_request_is_denied():
-    assert not authorize_request({})[0]
-    assert not authorize_request({"User": [], "UserAuthNMethod": "TLS"})[0]
+    assert authorize_request({}) == (False, "authorization_request_missing:User")
+    malformed = request()
+    malformed["RequestURI"] = []
+    assert authorize_request(malformed) == (
+        False,
+        "authorization_request_invalid_type:RequestURI",
+    )
+    assert authorize_request(None) == (False, "authorization_request_invalid_type:object")
 
 
 @pytest.mark.skipif(
