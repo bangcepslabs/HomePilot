@@ -315,3 +315,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 변경 검증: frontend typecheck, ESLint, Vitest 16개, production build, Worker 이력 Preferences Playwright 데스크톱/모바일 2개 통과. Playwright는 fixture API 응답을 사용했다. full backend나 전체 Playwright suite는 이 frontend 변경에서 반복하지 않았다.
 - 구현 커밋 `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`는 origin에 push됐고 로컬/원격 SHA가 일치한다. 기본 CI `52747183104`, Docker 통합·보안 `52747183182`, Linux Deployment Checks `52747183180`가 모두 전체 성공했다. push-triggered Full Soak job은 실행되지 않았다.
 - 전체 Goal은 미완료다. daemon-level Docker 권한 경계, 운영 Executor transport, production container AI Runner, 사무실 방 이동/충돌/역할 상호작용, Ubuntu 운영 검증 및 90분 Full Soak이 남아 있다.
+
+### 2026-12-30 가상 사무실 배치 편집 및 저장
+
+- 캐릭터를 드래그해 책상 위치를 옮기고 저장하거나 취소하는 배치 편집을 추가했다. 위치는 서비스의 안정적인 ID를 키로 브라우저 설정에 저장되며 새로고침 후 복원된다. 편집 모드에서는 IDLE 보행을 멈춰 입력과 장식 애니메이션이 경합하지 않는다.
+- 이동 위치는 바닥 안쪽으로 제한하고 다른 책상/캐릭터와의 여유 간격을 검사한다. 새 서비스는 저장된 배치를 우선 보존하고 비어 있는 기본/대체 위치를 찾는다. OFFLINE 서비스는 평상시 빈 자리 표현을 유지하면서 편집 모드에서만 투명 hit target으로 옮길 수 있다.
+- 이 설정은 해당 브라우저의 로컬 UI 설정이다. API 상태 모델과 운영 서비스에는 쓰지 않는다. 극단적으로 빽빽한 사용자 지정 위치에서 대체 좌석을 모두 소진하는 스트레스 검증은 하지 않았다.
+- 검증: frontend typecheck, ESLint, Vitest 17개, production build 통과. 가상 사무실 데스크톱/모바일 Playwright 6개 통과(드래그·저장·새로고침, 5/10/30 서비스 장면 및 상태 fixture). 전체 frontend Playwright suite 및 backend 검증은 반복하지 않았다.
+- 테스트가 기존 제품 스크린샷 4개를 같은 경로에 재기록했으나, 테스트 시작 전 clean Git baseline 파일로 복원해 기존 증거를 보존했다. 신규 제품 캡처로 주장하지 않는다.
+- 남은 항목은 방 간 경로 이동, 역할별 작업 애니메이션, 복잡한 가구 충돌 회피, 장기 자원 및 실제 GPU 측정이다. 전체 Goal은 미완료다.

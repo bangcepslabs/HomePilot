@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficePositions, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -52,6 +52,14 @@ describe("virtual office status mapping", () => {
     expect(officeSceneHeight(5)).toBe(510);
     expect(officeSceneHeight(10)).toBe(634);
     expect(officeSceneHeight(30)).toBe(1138);
+  });
+  it("preserves valid saved desks and assigns non-overlapping spaces to added services", () => {
+    const saved = { alpha: { x: 510, y: 360 }, beta: { x: 510, y: 360 } };
+    const positions = resolveOfficePositions(["alpha", "beta", "gamma"], saved);
+    expect(positions[0]).toEqual(saved.alpha);
+    expect(new Set(positions.map(({ x, y }) => `${x}:${y}`)).size).toBe(3);
+    expect(positions.every((position, index) => isOfficePositionAvailable(position, positions.slice(0, index)))).toBe(true);
+    expect(positions[2]).toBeDefined();
   });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");

@@ -4,6 +4,7 @@ export type OfficeState = CharacterState["state"];
 export type OfficeService = { service: Service; character: CharacterState | undefined; state: OfficeState };
 
 export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
+export type OfficePosition = { x: number; y: number };
 
 export function characterFacingScale(baseScale: number, facing: -1 | 1): number {
   return Math.abs(baseScale) * facing;
@@ -75,6 +76,71 @@ export function officeLayout(count: number, columns = 5) {
     x: firstColumnX + (index % safeColumns) * 182,
     y: 360 + Math.floor(index / safeColumns) * 126,
   }));
+}
+
+const OFFICE_MIN_X = 64;
+const OFFICE_MAX_X = 956;
+const OFFICE_MIN_Y = 360;
+const OFFICE_HORIZONTAL_CLEARANCE = 128;
+const OFFICE_VERTICAL_CLEARANCE = 92;
+
+export function isOfficePosition(value: unknown, height: number): value is OfficePosition {
+  if (!value || typeof value !== "object") return false;
+  const position = value as Partial<OfficePosition>;
+  return Number.isFinite(position.x) && Number.isFinite(position.y)
+    && position.x! >= OFFICE_MIN_X && position.x! <= OFFICE_MAX_X
+    && position.y! >= OFFICE_MIN_Y && position.y! <= height - 48;
+}
+
+export function isOfficePositionAvailable(
+  position: OfficePosition,
+  occupied: OfficePosition[],
+): boolean {
+  return occupied.every((other) =>
+    Math.abs(position.x - other.x) >= OFFICE_HORIZONTAL_CLEARANCE
+    || Math.abs(position.y - other.y) >= OFFICE_VERTICAL_CLEARANCE,
+  );
+}
+
+/** Keep saved furniture placements stable while giving new services a free desk. */
+export function resolveOfficePositions(
+  ids: string[],
+  saved: Record<string, OfficePosition>,
+  columns = 5,
+): OfficePosition[] {
+  const height = officeSceneHeight(ids.length, columns);
+  const defaults = officeLayout(ids.length, columns);
+  const placed = new Map<number, OfficePosition>();
+  const occupied: OfficePosition[] = [];
+
+  ids.forEach((id, index) => {
+    const candidate = saved[id];
+    if (candidate && isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+      placed.set(index, candidate);
+      occupied.push(candidate);
+    }
+  });
+
+  ids.forEach((_id, index) => {
+    if (placed.has(index)) return;
+    const preferred = defaults[index];
+    if (preferred && isOfficePositionAvailable(preferred, occupied)) {
+      placed.set(index, preferred);
+      occupied.push(preferred);
+      return;
+    }
+    const rows = Math.ceil(ids.length / 5) + 2;
+    for (let row = 0; row < rows && !placed.has(index); row++) {
+      for (let col = 0; col < 7 && !placed.has(index); col++) {
+        const candidate = { x: 70 + col * 140, y: OFFICE_MIN_Y + row * 104 };
+        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied)) {
+          placed.set(index, candidate);
+          occupied.push(candidate);
+        }
+      }
+    }
+  });
+  return ids.map((_id, index) => placed.get(index) ?? defaults[index] ?? { x: 510, y: OFFICE_MIN_Y });
 }
 
 export function automaticCharacterAppearances(ids: string[]): Map<string, number> {

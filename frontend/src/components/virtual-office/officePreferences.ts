@@ -5,9 +5,11 @@ export const officeRoles = ["operator", "engineer", "analyst", "archivist", "coo
 export type OfficeRole = (typeof officeRoles)[number];
 export type OfficeLook = "FOLLOW_APP" | "DAY" | "NIGHT";
 export type CharacterPreference = { name: string; role: OfficeRole; palette: number; bubble: boolean; animation: boolean };
+export type OfficePosition = { x: number; y: number };
 type OfficePreferences = {
   characters: Record<string, CharacterPreference>;
   order: string[];
+  positions: Record<string, OfficePosition>;
   look: OfficeLook;
   decorations: boolean;
   columns: 3 | 4 | 5;
@@ -15,6 +17,7 @@ type OfficePreferences = {
   getCharacter: (id: string, fallback: string) => CharacterPreference;
   saveCharacter: (id: string, preference: CharacterPreference) => void;
   setOrder: (ids: string[]) => void;
+  savePositions: (positions: Record<string, OfficePosition>) => void;
   setLook: (look: OfficeLook) => void;
   setDecorations: (decorations: boolean) => void;
   setColumns: (columns: number) => void;
@@ -24,24 +27,31 @@ type OfficePreferences = {
 
 const validRole = (value: unknown): value is OfficeRole => typeof value === "string" && officeRoles.includes(value as OfficeRole);
 export const safeDisplayName = (value: string, fallback: string) => value.replace(/[<>]/g, "").trim().slice(0, 32) || fallback.slice(0, 32);
-const defaults = { characters: {} as Record<string, CharacterPreference>, order: [] as string[], look: "FOLLOW_APP" as OfficeLook, decorations: true, columns: 5 as 3 | 4 | 5, zoom: 1 };
+const defaults = { characters: {} as Record<string, CharacterPreference>, order: [] as string[], positions: {} as Record<string, OfficePosition>, look: "FOLLOW_APP" as OfficeLook, decorations: true, columns: 5 as 3 | 4 | 5, zoom: 1 };
 
 export const useOfficePreferences = create<OfficePreferences>()(persist((set, get) => ({
   ...defaults,
   getCharacter: (id, fallback) => get().characters[id] ?? { name: fallback.slice(0, 32), role: "operator", palette: -1, bubble: true, animation: true },
   saveCharacter: (id, value) => set((state) => ({ characters: { ...state.characters, [id]: { name: safeDisplayName(value.name, id), role: validRole(value.role) ? value.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(value.palette))), bubble: Boolean(value.bubble), animation: Boolean(value.animation) } } })),
   setOrder: (ids) => set({ order: [...new Set(ids)].slice(0, 100) }),
+  savePositions: (positions) => set({ positions: Object.fromEntries(Object.entries(positions).filter(([id, value]) => id.length > 0 && id.length <= 128 && Number.isFinite(value.x) && Number.isFinite(value.y)).slice(0, 100)) }),
   setLook: (look) => set({ look: look === "DAY" || look === "NIGHT" ? look : "FOLLOW_APP" }),
   setDecorations: (decorations) => set({ decorations: Boolean(decorations) }),
   setColumns: (columns) => set({ columns: columns === 3 || columns === 4 ? columns : 5 }),
   setZoom: (zoom) => set({ zoom: Math.max(0.65, Math.min(1.6, Number.isFinite(zoom) ? zoom : 1)) }),
   reset: () => set(defaults),
-}), { name: "homepilot.office.preferences.v1", storage: createJSONStorage(() => localStorage), version: 1, partialize: (state) => ({ characters: state.characters, order: state.order, look: state.look, decorations: state.decorations, columns: state.columns, zoom: state.zoom }) as OfficePreferences, merge: (persisted, current) => {
+}), { name: "homepilot.office.preferences.v1", storage: createJSONStorage(() => localStorage), version: 1, partialize: (state) => ({ characters: state.characters, order: state.order, positions: state.positions, look: state.look, decorations: state.decorations, columns: state.columns, zoom: state.zoom }) as OfficePreferences, merge: (persisted, current) => {
   const value = persisted as Partial<OfficePreferences> | undefined;
   const characters: Record<string, CharacterPreference> = {};
   for (const [id, item] of Object.entries(value?.characters ?? {})) {
     if (!id || id.length > 128 || !item || typeof item !== "object") continue;
     characters[id] = { name: safeDisplayName(String(item.name ?? ""), id), role: validRole(item.role) ? item.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(Number(item.palette) || 0))), bubble: item.bubble !== false, animation: item.animation !== false };
   }
-  return { ...current, characters, order: Array.isArray(value?.order) ? [...new Set(value.order.filter((id): id is string => typeof id === "string" && id.length <= 128))].slice(0, 100) : [], look: value?.look === "DAY" || value?.look === "NIGHT" ? value.look : "FOLLOW_APP", decorations: value?.decorations !== false, columns: value?.columns === 3 || value?.columns === 4 ? value.columns : 5, zoom: Math.max(0.65, Math.min(1.6, Number(value?.zoom) || 1)) };
+  const positions: Record<string, OfficePosition> = {};
+  for (const [id, item] of Object.entries(value?.positions ?? {})) {
+    if (!id || id.length > 128 || !item || typeof item !== "object") continue;
+    const x = Number(item.x); const y = Number(item.y);
+    if (Number.isFinite(x) && Number.isFinite(y) && x >= 64 && x <= 956 && y >= 360 && y <= 100_000) positions[id] = { x, y };
+  }
+  return { ...current, characters, order: Array.isArray(value?.order) ? [...new Set(value.order.filter((id): id is string => typeof id === "string" && id.length <= 128))].slice(0, 100) : [], positions, look: value?.look === "DAY" || value?.look === "NIGHT" ? value.look : "FOLLOW_APP", decorations: value?.decorations !== false, columns: value?.columns === 3 || value?.columns === 4 ? value.columns : 5, zoom: Math.max(0.65, Math.min(1.6, Number(value?.zoom) || 1)) };
 } }));

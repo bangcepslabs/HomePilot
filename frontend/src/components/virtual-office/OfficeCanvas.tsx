@@ -6,10 +6,10 @@ const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, officeLayout, officeSceneHeight } from "./model";
+import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficePositions, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
-type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
+type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onReady: (ready: boolean) => void };
 const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db, STALE: 0xd0a5e3 };
 function makeCharacterFrames(atlas: Texture): Texture[][] {
   const cellWidth = atlas.width / 6;
@@ -56,21 +56,22 @@ function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: n
   }
 }
 
-export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, characterPreferences = {}, decorations = true, columns = 5, onReady }: Props) {
+export default function OfficeCanvas({ services, theme, zoom, reducedMotion, selectedId, onSelect, characterPreferences = {}, decorations = true, columns = 5, positions = {}, layoutEditing = false, onPositionChange, onReady }: Props) {
   const mountRef = useRef<HTMLDivElement>(null); const appRef = useRef<Application | null>(null); const redrawRef = useRef<() => void>(() => undefined);
-  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const readyRef = useRef(onReady); const preferencesRef = useRef(characterPreferences); const decorationsRef = useRef(decorations); const columnsRef = useRef(columns);
-  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; readyRef.current = onReady; preferencesRef.current = characterPreferences; decorationsRef.current = decorations; columnsRef.current = columns; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onReady, characterPreferences, decorations, columns]);
-  useEffect(() => { if (reducedMotion) { appRef.current?.stop(); appRef.current?.render(); } else if (document.visibilityState === "visible") appRef.current?.start(); }, [reducedMotion]);
+  const servicesRef = useRef(services); const themeRef = useRef(theme); const motionRef = useRef(reducedMotion); const editingRef = useRef(layoutEditing); const zoomRef = useRef(zoom); const selectedRef = useRef(selectedId); const selectRef = useRef(onSelect); const positionChangeRef = useRef(onPositionChange); const readyRef = useRef(onReady); const preferencesRef = useRef(characterPreferences); const positionsRef = useRef(positions); const decorationsRef = useRef(decorations); const columnsRef = useRef(columns);
+  useEffect(() => { servicesRef.current = services; themeRef.current = theme; motionRef.current = reducedMotion; editingRef.current = layoutEditing; zoomRef.current = zoom; selectedRef.current = selectedId; selectRef.current = onSelect; positionChangeRef.current = onPositionChange; readyRef.current = onReady; preferencesRef.current = characterPreferences; positionsRef.current = positions; decorationsRef.current = decorations; columnsRef.current = columns; redrawRef.current(); }, [services, theme, zoom, reducedMotion, selectedId, onSelect, onPositionChange, onReady, characterPreferences, positions, decorations, columns, layoutEditing]);
+  useEffect(() => { if (reducedMotion || layoutEditing) { appRef.current?.stop(); appRef.current?.render(); } else if (document.visibilityState === "visible") appRef.current?.start(); }, [reducedMotion, layoutEditing]);
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
     let characterFrames: Texture[][] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; index: number }> = [];
-    let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let signature = "";
-    const scale = () => app && mount.clientWidth ? app.canvas.width / mount.clientWidth : 1;
-    const point = (event: PointerEvent) => ({ x: (event.clientX * scale() - scene.x) / scene.scale.x, y: (event.clientY * scale() - scene.y) / scene.scale.y });
-    const down = (event: PointerEvent) => { pointerStart = { x: event.clientX, y: event.clientY, px: event.clientX * scale() - dragX, py: event.clientY * scale() - dragY }; didDrag = false; mount.setPointerCapture(event.pointerId); };
-    const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; dragX = event.clientX * scale() - pointerStart.px; dragY = event.clientY * scale() - pointerStart.py; scene.x = dragX; scene.y = dragY; };
-    const up = (event: PointerEvent) => { if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); } pointerStart = null; };
+    let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
+    const scale = () => app && mount.getBoundingClientRect().width ? app.canvas.width / mount.getBoundingClientRect().width : 1;
+    const localPoint = (event: PointerEvent) => { const rect = mount.getBoundingClientRect(); const factor = scale(); return { x: (event.clientX - rect.left) * factor, y: (event.clientY - rect.top) * factor }; };
+    const point = (event: PointerEvent) => { const local = localPoint(event); return { x: (local.x - scene.x) / scene.scale.x, y: (local.y - scene.y) / scene.scale.y }; };
+    const down = (event: PointerEvent) => { const local = localPoint(event); const p = point(event); pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY }; didDrag = false; movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null; if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY }; mount.setPointerCapture(event.pointerId); };
+    const move = (event: PointerEvent) => { if (!pointerStart) return; if (Math.abs(event.clientX - pointerStart.x) + Math.abs(event.clientY - pointerStart.y) > 7) didDrag = true; if (!didDrag) return; if (movingCharacter) { const p = point(event); const height = officeSceneHeight(servicesRef.current.length, columnsRef.current); const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 }; const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) }; const candidate = { x: placement.x, y: placement.y + 45 }; const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY })); if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied)) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; } return; } const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY; };
+    const up = (event: PointerEvent) => { if (pointerStart && movingCharacter) { if (didDrag) positionChangeRef.current?.(movingCharacter.id, { x: movingCharacter.baseX, y: movingCharacter.baseY - 45 }); else selectRef.current?.(movingCharacter.id); } else if (pointerStart && !didDrag) { const p = point(event); const hit = [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 30 && Math.abs(p.y - item.sprite.y + 24) < 35); if (hit) selectRef.current?.(hit.id); } pointerStart = null; movingCharacter = null; didDrag = false; };
     mount.addEventListener("pointerdown", down); mount.addEventListener("pointermove", move); mount.addEventListener("pointerup", up); mount.addEventListener("pointercancel", up);
     const draw = () => {
       if (!app) return;
@@ -79,13 +80,13 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
       mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";
       mount.style.backgroundColor = dark ? "#29333f" : "#c8bfae";
-      const nextSignature = `${themeRef.current}|${decorationsRef.current}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
+      const nextSignature = `${themeRef.current}|${decorationsRef.current}|${editingRef.current}|${JSON.stringify(positionsRef.current)}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
       if (nextSignature === signature) { scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render(); return; }
       signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: false, textureSource: false })); characters = [];
       const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
-      const slots = officeLayout(list.length, columnsRef.current);
+      const slots = resolveOfficePositions(list.map((item) => item.service.id), positionsRef.current, columnsRef.current);
       const automaticAppearances = automaticCharacterAppearances(list.map((item) => item.service.id));
       const appearanceIds = list.map((item) => {
         const palette = preferencesRef.current[item.service.id]?.palette;
@@ -112,6 +113,9 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
           if (texture) {
             const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, index });
           }
+        } else if (item.state === "OFFLINE" && editingRef.current) {
+          const dragTarget = new Sprite(Texture.WHITE); dragTarget.alpha = 0; dragTarget.anchor.set(0.5, 1); dragTarget.width = 60; dragTarget.height = 60; dragTarget.x = pos.x; dragTarget.y = pos.y + 45;
+          characters.push({ sprite: dragTarget, id, state: item.state, baseY: dragTarget.y, baseX: dragTarget.x, baseScaleX: dragTarget.scale.x, index });
         }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
         const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
@@ -137,7 +141,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
           const sorted = [...frameTimes].sort((a, b) => a - b); const mean = sorted.reduce((total, frame) => total + frame, 0) / sorted.length;
           mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
         }
-        if (motionRef.current) return;
+        if (motionRef.current || editingRef.current) return;
         let walking = 0;
         for (const item of characters) {
           if (preferencesRef.current[item.id]?.animation === false) {
@@ -156,8 +160,8 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
         }
         mount.dataset.walkingCount = String(walking);
       });
-      observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current) app.start(); else app.stop(); }); observer.observe(mount);
-      const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
+      observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
+      const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
     return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
