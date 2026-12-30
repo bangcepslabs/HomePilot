@@ -68,6 +68,26 @@ describe("virtual office status mapping", () => {
     expect(frame.y).toBeGreaterThan(280);
     expect(frame.walking).toBe(true);
   });
+  it("keeps state-return samples outside the fixed plant obstacles for all 30 default desks", () => {
+    const desks = officeLayout(30).map(({ x, y }) => ({ x, y: y + 45 }));
+    const obstacles = officeDecorationObstacles(officeSceneHeight(30));
+    const meetingSeats = [
+      { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
+      { x: 500, y: 165 }, { x: 560, y: 165 },
+    ];
+
+    for (const home of desks) {
+      for (const from of meetingSeats) {
+        for (let elapsed = 0; elapsed <= 1_300; elapsed += 50) {
+          const frame = stateReturnFrame(elapsed, from, home);
+          expect(
+            isOfficePositionAvailable(frame, [], obstacles),
+            JSON.stringify({ elapsed, from, home, frame }),
+          ).toBe(true);
+        }
+      }
+    }
+  });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
     expect(officeState(service(), character("WORKING"))).toBe("WORKING");

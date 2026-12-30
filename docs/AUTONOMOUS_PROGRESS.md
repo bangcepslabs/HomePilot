@@ -504,3 +504,6 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 복귀 경로의 각 구간에 동일한 시간을 배분하던 모델을 구간 길이 비례로 바꿨다. 짧은 출입구 구간과 긴 중앙 통로가 같은 시간을 차지하지 않도록 했다. 상태 해석과 복구 의미는 바꾸지 않았다.
 - 기존 waypoint 개수 기반 모델에서 실패하는 회귀 검사를 추가한 뒤 수정 후 통과했다. 전체 Vitest 26개, TypeScript typecheck, ESLint, production build, 데스크톱·모바일 fixture Playwright 2개가 통과했다. 브라우저 캡처: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`.
 - 증거는 합성 `/demo/office` 흐름이다. 실제 FastAPI 상태 변경, 전체 가구·벽 충돌 회피, 방 이동 또는 물리 GPU 성능을 입증하지 않는다.
+
+- 추가 단위 검증에서 기본 30개 책상 각각과 회의 좌석 5곳의 복귀 경로를 50ms 간격으로 표본화했다(총 2,100 frame). 현재 모델에 선언된 고정 화분 장애물과 겹치는 표본은 없었다. 이는 임의 가구·벽 geometry의 충돌 회피 증거는 아니다.
+- 이 보완 후 전체 Vitest 27개와 ESLint가 통과했다. 앞서 같은 코드 변경에서 typecheck, production build 및 데스크톱·모바일 복귀 E2E 2개도 통과했으며, 이번 단위 테스트 추가는 화면 코드나 API 계약을 변경하지 않았다.
