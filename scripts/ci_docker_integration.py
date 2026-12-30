@@ -20,6 +20,7 @@ from homepilot.core.auth import hash_password
 from homepilot.core.config import Settings
 from homepilot.db.models import Admin
 from homepilot.main import create_app
+from homepilot.services import docker_collector
 from homepilot.services.docker_collector import get_projection
 
 
@@ -43,13 +44,33 @@ def wait_for(predicate, timeout: float = 30):
     raise TimeoutError("Docker integration condition timed out")
 
 
-def collector_process(token: str, port: int) -> subprocess.Popen:
+def gateway_process(token: str, port: int) -> subprocess.Popen:
+    env = os.environ.copy()
+    env.update(
+        DOCKER_GATEWAY_TOKEN=token,
+        DOCKER_GATEWAY_BIND_HOST="127.0.0.1",
+        DOCKER_GATEWAY_BIND_PORT=str(port),
+        DOCKER_SOCKET_PATH="/var/run/docker.sock",
+    )
+    return subprocess.Popen(
+        [sys.executable, "-m", "homepilot.services.docker_gateway"],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def collector_process(
+    token: str, gateway_token: str, gateway_port: int, port: int
+) -> subprocess.Popen:
     env = os.environ.copy()
     env.update(
         DOCKER_COLLECTOR_TOKEN=token,
         DOCKER_COLLECTOR_BIND_HOST="127.0.0.1",
         DOCKER_COLLECTOR_BIND_PORT=str(port),
-        DOCKER_SOCKET_PATH="/var/run/docker.sock",
+        DOCKER_GATEWAY_HOST="127.0.0.1",
+        DOCKER_GATEWAY_PORT=str(gateway_port),
+        DOCKER_GATEWAY_TOKEN=gateway_token,
     )
     return subprocess.Popen(
         [sys.executable, "-m", "homepilot.services.docker_collector"],
@@ -79,6 +100,15 @@ def collector_ready(port: int) -> bool:
         with urlopen(request, timeout=1) as response:
             return response.status == 200
     except (URLError, TimeoutError, OSError):
+        return False
+
+
+def gateway_ready(port: int) -> bool:
+    try:
+        request = Request(f"http://127.0.0.1:{port}/ready")
+        with urlopen(request, timeout=1) as response:
+            return response.status == 200 and json.load(response).get("status") == "ready"
+    except (URLError, TimeoutError, OSError, ValueError):
         return False
 
 
@@ -153,10 +183,13 @@ def main() -> None:
     name = f"homepilot-ci-target-{suffix}"
     project = f"homepilot-ci-{suffix}"
     token = secrets.token_urlsafe(32)
+    gateway_token = secrets.token_urlsafe(32)
     password = secrets.token_urlsafe(24)
     target_names = [name]
     port = 19000 + int(suffix[:3], 16) % 1000
+    gateway_port = 21000 + int(suffix[3:6], 16) % 1000
     process = None
+    gateway = None
     app = None
     evidence = {
         "schema": 1,
@@ -165,6 +198,15 @@ def main() -> None:
         "checks": {},
     }
     try:
+        docker_collector.GATEWAY_HOST = "127.0.0.1"
+        docker_collector.GATEWAY_PORT = gateway_port
+        docker_collector.GATEWAY_TOKEN = gateway_token
+        gateway = gateway_process(gateway_token, gateway_port)
+        gateway_started_at = time.perf_counter()
+        wait_for(lambda: gateway.poll() is None and gateway_ready(gateway_port))
+        evidence["checks"]["docker_gateway_ready_ms"] = round(
+            (time.perf_counter() - gateway_started_at) * 1000, 3
+        )
         docker(
             "run",
             "--detach",
@@ -248,7 +290,7 @@ def main() -> None:
             )
             app = create_app(settings, initialize_schema=True)
             ready_started = time.perf_counter()
-            process = collector_process(token, port)
+            process = collector_process(token, gateway_token, gateway_port, port)
             wait_for(lambda: process.poll() is None and collector_ready(port))
             evidence["checks"]["collector_ready_ms"] = round(
                 (time.perf_counter() - ready_started) * 1000, 3
@@ -426,7 +468,7 @@ def main() -> None:
                 process.wait(timeout=5)
                 unavailable = client.get("/api/v1/docker/containers").json()
                 assert unavailable["source"] == "UNAVAILABLE"
-                process = collector_process(token, port)
+                process = collector_process(token, gateway_token, gateway_port, port)
                 wait_for(
                     lambda: (
                         process.poll() is None
@@ -435,6 +477,24 @@ def main() -> None:
                     )
                 )
                 evidence["checks"]["collector_failure_recovery"] = True
+
+                gateway.terminate()
+                gateway.wait(timeout=5)
+                gateway = None
+                wait_for(
+                    lambda: client.get("/api/v1/docker/containers").json().get("quality")
+                    == "STALE",
+                    timeout=30,
+                )
+                evidence["checks"]["gateway_interruption_stale"] = True
+                gateway = gateway_process(gateway_token, gateway_port)
+                wait_for(lambda: gateway.poll() is None and gateway_ready(gateway_port))
+                wait_for(
+                    lambda: client.get("/api/v1/docker/containers").json().get("quality")
+                    == "OBSERVED",
+                    timeout=30,
+                )
+                evidence["checks"]["gateway_recovery"] = True
 
                 docker("rm", "--force", name)
                 wait_for(lambda: projection_by_name(name) is None)
@@ -467,6 +527,9 @@ def main() -> None:
         if process is not None and process.poll() is None:
             process.terminate()
             process.wait(timeout=5)
+        if gateway is not None and gateway.poll() is None:
+            gateway.terminate()
+            gateway.wait(timeout=5)
         if app is not None:
             app.state.engine.dispose()
         for target_name in target_names:

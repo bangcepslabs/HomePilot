@@ -135,6 +135,14 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 실제 TEST transport를 사용하는 Recovery Worker, 자동 복구, 재시작 후 불확실 결과, 실행 직전 dependency 차단 및 실제 FastAPI/SQLite 복구 E2E를 새 endpoint에 연결했다. wire-level 테스트에서 정상 POST 1회, replay 거부, 허용 외 method/path 거부를 확인했다.
 - 최종 로컬 회귀 검증: backend pytest 176개 통과, Ruff 전체 통과, backend compileall 통과. 테스트는 저장소 `.venv`에서 실행했다. 검증 증거 JSON의 테스트 실행 ID만 갱신되었다.
 - 다음 초점은 AI Runner OS sandbox와 Docker Gateway 경계의 기존 구현 검토다. OS 격리가 검증되지 않은 실제 AI 실행과 daemon 권한 경계가 필요한 Docker 제어는 계속 비활성으로 둔다.
+
+## 2026-12-30 Docker Gateway 권한 경계 분리
+
+- Docker Collector의 직접 Socket 접근을 별도 Gateway 프로세스로 분리했다. API와 Collector에는 Socket mount가 없으며 Gateway는 opt-in Compose profile에서만 시작한다.
+- Gateway는 고정 bearer token, GET 전용, 정확한 Docker API path/query allowlist, encoding 및 path traversal 차단, request body와 protocol upgrade 거부, 8개 동시 요청 제한, 5초 daemon timeout, 8 MiB 응답 한도를 적용한다. Docker inspect/stats 응답은 allowlist DTO로 다시 만들어 민감한 원본 응답이 Collector에 전달되지 않게 했다. Gateway host port는 publish하지 않는다.
+- Gateway와 Collector 테스트 26개, 전체 backend pytest 194개, Ruff, compileall, Compose profile 설정 검증을 통과했다. Windows Docker daemon을 통한 통합 실행은 하지 않고, isolated Linux workflow가 실제 daemon 경로를 검증하도록 갱신했다.
+- 이 구조는 Collector와 Socket 보유 프로세스를 나누는 경계다. Gateway 침해 시 daemon-wide 권한이 남으므로 운영 profile은 계속 비활성이다. daemon Authorization Plugin 등 daemon-level enforcement는 미완료다.
+- 최신 Linux 및 Docker 통합 workflow 결과는 새 커밋 push 뒤 확인한다.
 - `a634d44`의 CI 및 Docker integration/security workflow는 성공했다. Linux deployment workflow는 browser integration에서 allowlist fingerprint가 `host_id=None`을 사용해 실제 Service 기본값 `local`과 다르면서 실패했다. Demo fingerprint 계산을 모델 기본값과 일치시켰다.
 - 수정한 local 실제 FastAPI/SQLite + Playwright Demo는 manual, automatic, circuit 세 시나리오 모두 통과했다. 각각 Worker action 상태 및 executor call 수를 확인했고 예기치 않은 Worker 오류는 0건이다. 정제 JSON과 desktop/mobile 캡처는 `artifacts/verification/phase8/local-recovery-a634d44/`에 보존했다.
 - 다음 검증: 수정된 Demo를 포함하는 Linux workflow를 최신 commit에서 확인한다. `a634d44` Linux 실패는 수정 전 결과이며 성공으로 바꾸어 서술하지 않는다.

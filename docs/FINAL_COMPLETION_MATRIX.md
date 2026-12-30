@@ -10,13 +10,13 @@
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | 구현 일부 검증 | enabled 서비스 실제 API 기반 화면 증거 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
-| 7 | Docker 관제 | 기본 비활성 | daemon 권한 제한과 운영 승인 필요 |
+| 7 | Docker 관제 | API/Collector 미소켓, opt-in Gateway 요청 allowlist와 민감 응답 DTO projection 구현 | Gateway 침해 시 daemon-wide 권한, daemon Authorization Plugin, Ubuntu 운영 검증 미완료 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
 | 9 | 서비스 adapter | 구조 및 일부 격리 검증 | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
 | 11 | 규칙 기반 알림 | 구현, 격리 검증 | 외부 채널 계정 검증은 운영 보류 |
 | 12 | Telegram/ntfy 채널 | 비활성 및 Mock 범위 | 실제 계정 연동 별도 승인 |
-| 13 | 자동 복구 Worker | TEST loopback transport, HMAC/독립 allowlist/SQLite replay, 실행 직전 target·dependency 검증 | 운영 Executor와 daemon 권한 경계 미완료 |
+| 13 | 자동 복구 Worker | TEST loopback transport, durable replay/allowlist/fingerprint 재검증 및 격리 실행 경로 | 운영 Executor transport와 daemon 권한 경계 미완료 |
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |

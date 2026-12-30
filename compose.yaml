@@ -73,16 +73,18 @@ services:
       start_period: 45s
       retries: 3
 
-  docker-collector:
+  docker-gateway:
     image: homepilot:phase3
     build:
       context: .
       target: runtime
     profiles: [docker-collector]
-    command: ["python", "-m", "homepilot.services.docker_collector"]
+    command: ["python", "-m", "homepilot.services.docker_gateway"]
     environment:
       DOCKER_SOCKET_PATH: /run/docker.sock
-      DOCKER_COLLECTOR_TOKEN: ${HOMEPILOT_DOCKER_COLLECTOR_TOKEN:-}
+      DOCKER_GATEWAY_TOKEN: ${HOMEPILOT_DOCKER_GATEWAY_TOKEN:-}
+      DOCKER_GATEWAY_BIND_HOST: 0.0.0.0
+      DOCKER_GATEWAY_BIND_PORT: 8766
     volumes:
       - type: bind
         source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
@@ -98,6 +100,51 @@ services:
     user: "10001:10001"
     group_add:
       - ${DOCKER_SOCKET_GID:-0}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.25
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/ready', timeout=2).read()"
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
+  docker-collector:
+    image: homepilot:phase3
+    build:
+      context: .
+      target: runtime
+    profiles: [docker-collector]
+    command: ["python", "-m", "homepilot.services.docker_collector"]
+    environment:
+      DOCKER_GATEWAY_HOST: docker-gateway
+      DOCKER_GATEWAY_PORT: 8766
+      DOCKER_GATEWAY_TOKEN: ${HOMEPILOT_DOCKER_GATEWAY_TOKEN:-}
+      DOCKER_COLLECTOR_TOKEN: ${HOMEPILOT_DOCKER_COLLECTOR_TOKEN:-}
+    depends_on:
+      docker-gateway:
+        condition: service_healthy
+    networks:
+      - observer
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    user: "10001:10001"
     cap_drop:
       - ALL
     security_opt:

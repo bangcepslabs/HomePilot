@@ -73,7 +73,7 @@ jobs:
       - name: Install locked test dependencies
         run: python -m pip install -r requirements-dev.lock
       - name: Host Agent and Docker boundary unit tests
-        run: python -m pytest -q tests/test_phase8_security.py tests/test_phase8_adapters_and_replay.py tests/test_docker_collector.py tests/test_ai_analysis.py tests/test_alerting.py
+        run: python -m pytest -q tests/test_phase8_security.py tests/test_phase8_adapters_and_replay.py tests/test_docker_collector.py tests/test_docker_gateway.py tests/test_ai_analysis.py tests/test_alerting.py
         env:
           PYTHONPATH: backend
       - name: Compile Host Agent
@@ -95,6 +95,7 @@ jobs:
           docker compose --profile test config --quiet
           docker compose --profile docker-collector config --quiet
           docker compose --profile test --profile docker-collector config --quiet
+          docker compose --profile docker-collector config --format json | python -c 'import json,sys; data=json.load(sys.stdin); gateway=data["services"]["docker-gateway"]; collector=data["services"]["docker-collector"]; assert not gateway.get("ports"); assert any("docker.sock" in str(v) for v in gateway.get("volumes", [])); assert not any("docker.sock" in str(v) for v in collector.get("volumes", [])); assert gateway["networks"] == collector["networks"]'
       - name: Compose production configuration
         run: |
           cp deploy/.env.production.example "$RUNNER_TEMP/homepilot.env"

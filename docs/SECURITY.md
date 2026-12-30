@@ -1,8 +1,8 @@
 # Docker 및 Collector 보안 상태
 
-HomePilot API는 Docker socket을 마운트하지 않는다. Docker Collector는 별도 `docker-collector` Compose profile로 opt-in이며 기본 실행에서 비활성이다. collector endpoint에는 최소 32자 bearer token, exact-path allowlist, 고정된 Docker GET 요청, 응답 projection, 제한된 동시 요청 및 timeout을 적용한다.
+HomePilot API와 일반 Collector에는 Docker Socket을 마운트하지 않는다. opt-in `docker-collector` profile에서는 별도 `docker-gateway`만 Socket을 보유한다. Gateway는 별도 bearer token을 검증한 뒤 고정된 Docker Engine GET 경로 3종만 처리하고, 응답을 Collector 전용 allowlist DTO로 다시 만든다. 임의 labels, environment, mounts, health log text, network 이름 및 원본 inspect JSON은 Gateway 밖으로 전달하지 않는다.
 
-이 보호는 daemon 권한을 제한하지 않는다. Collector가 Docker socket을 가진 동안 프로세스 침해는 daemon 권한으로 이어질 수 있다. 운영 활성화는 금지한다. socket proxy도 proxy 침해 때 같은 socket 권한 위험이 있다. daemon Authorization Plugin은 경로/메서드 강제를 daemon에 둘 수 있지만 설치와 Docker 재시작이 필요하므로 승인 없이 Ubuntu 서버에서 적용하지 않는다.
+Gateway는 프로세스 수준 요청 allowlist이며 daemon 권한 경계가 아니다. Collector 침해만으로 Socket에 직접 접근하지 못하도록 분리했지만 Gateway 침해 시 daemon-wide 권한이 남는다. 운영 활성화는 금지한다. Docker read-only bind mount도 daemon 권한을 제한하지 않는다. daemon Authorization Plugin 등 daemon 측 enforcement는 Ubuntu 운영 검증 전까지 미완료다.
 
 실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Collector/authorization plugin의 권한 경계와 Ubuntu 실서버 호환은 미검증이며 Phase 3 진입 조건을 충족하지 않는다.
 
@@ -60,7 +60,7 @@ AI Provider? ?? Rule?? Codex CLI? ?? ?????. Phase 7 ??? Mock/Rule? ???? ?? AI, ?
 
 Host Agent는 전용 bearer token 파일과 Agent/host ID, bounded DTO, 64 KiB body limit, 요청 속도/시각 제한 및 sequence 중복 방지를 적용합니다. 관리자 session cookie를 Agent 인증에 사용하지 않습니다. Agent 프로세스가 침해되면 공격자는 해당 호스트 관측값의 진실성을 훼손할 수 있지만 API route는 임의 명령이나 Docker 요청을 받지 않습니다.
 
-Docker read-only socket mount는 daemon 제어 권한을 제한하지 않습니다. 기존 Collector projection allowlist와 금지 경로 검사는 응답 최소화용이지만 실제 daemon 권한 분리를 대신하지 않습니다. Docker Authorization Plugin 또는 권한 제한 proxy의 실제 daemon 통합은 아직 하지 않았습니다. Recovery Executor는 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. 최신 branch CI의 Linux browser integration은 수정 전 allowlist fingerprint 기본값 불일치로 실패했고, 로컬에서 해당 기본값을 고친 뒤 manual/automatic/circuit 실제 API E2E를 통과했습니다. 수정 커밋의 Linux CI는 아직 확인 대상입니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
+Docker Gateway는 별도 프로세스에서 Docker Socket을 보유하고 고정 GET 경로만 중계합니다. 일반 Collector는 Socket을 마운트하지 않습니다. 이 allowlist는 daemon 권한을 줄이지 않으며 Gateway 침해 시 daemon-wide 권한이 남으므로 운영 profile을 비활성으로 유지합니다. daemon Authorization Plugin 등 실제 daemon enforcement는 아직 미완료입니다. Recovery Executor는 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
 
 Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.
 

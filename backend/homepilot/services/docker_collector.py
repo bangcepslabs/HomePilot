@@ -1,8 +1,8 @@
 """Narrow Docker Engine projection service.
 
-This service is run only by the opt-in docker-collector Compose profile. It is the
-only HomePilot process that can access the Docker socket; it never returns inspect
-payloads or labels other than two Compose identity labels.
+This service is run only by the opt-in docker-collector Compose profile. It talks
+to the authenticated Docker Gateway and has no Docker socket mount. It never
+returns inspect payloads or labels other than two Compose identity labels.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import hmac
 import json
 import os
 import re
-import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -22,7 +21,6 @@ from urllib.parse import quote
 
 from homepilot.services.adapters import parse_docker_container, parse_docker_stats
 
-SOCKET_PATH = os.environ.get("DOCKER_SOCKET_PATH", "/var/run/docker.sock")
 API_PREFIX = "/v1.41"
 MAX_CONTAINERS = 200
 PROJECTION_WORKERS = 4
@@ -32,20 +30,22 @@ ID_PATTERN = re.compile(r"^[a-fA-F0-9]{12,64}$")
 COMPOSE_PROJECT = "com.docker.compose.project"
 COMPOSE_SERVICE = "com.docker.compose.service"
 COLLECTOR_TOKEN = os.environ.get("DOCKER_COLLECTOR_TOKEN", "")
+GATEWAY_HOST = os.environ.get("DOCKER_GATEWAY_HOST", "127.0.0.1")
+GATEWAY_PORT = int(os.environ.get("DOCKER_GATEWAY_PORT", "8766"))
+GATEWAY_TOKEN = os.environ.get("DOCKER_GATEWAY_TOKEN", "")
 COLLECTOR_BIND_HOST = os.environ.get("DOCKER_COLLECTOR_BIND_HOST", "0.0.0.0")
 COLLECTOR_BIND_PORT = int(os.environ.get("DOCKER_COLLECTOR_BIND_PORT", "8765"))
 
 
-class DockerSocketConnection(HTTPConnection):
-    def connect(self) -> None:
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(5)
-        self.sock.connect(SOCKET_PATH)
-
-
 def docker_get(path: str):
-    connection = DockerSocketConnection("localhost", timeout=5)
-    connection.request("GET", API_PREFIX + path, headers={"Accept": "application/json"})
+    if len(GATEWAY_TOKEN) < 32:
+        raise RuntimeError("docker_gateway_unavailable")
+    connection = HTTPConnection(GATEWAY_HOST, GATEWAY_PORT, timeout=5)
+    connection.request(
+        "GET",
+        API_PREFIX + path,
+        headers={"Accept": "application/json", "Authorization": f"Bearer {GATEWAY_TOKEN}"},
+    )
     response = connection.getresponse()
     body = response.read(8 * 1024 * 1024 + 1)
     status = response.status
