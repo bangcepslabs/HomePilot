@@ -3,8 +3,8 @@ import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, Text
 const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", import.meta.url).href;
 const uniqueCharacterAtlasUrl = new URL("../../assets/office-characters-v2.png", import.meta.url).href;
 const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-working-v1.png", import.meta.url).href;
-const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
-const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
+const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
+const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
 import { automaticCharacterAppearances, characterFacingScale, idleWalkFrame, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
@@ -43,16 +43,21 @@ function drawPlant(g: Graphics, x: number, y: number, scale = 1) {
 
 function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number, decorations: boolean) {
   const dark = theme === "dark";
-  g.rect(0, 342, width, Math.max(0, height - 342)).fill(dark ? 0x29333f : 0xc8bfae);
-  // Pixel tiled floor below the raster-painted shared rooms.
-  for (let y = 342; y < height; y += 32) for (let x = 0; x < width; x += 40) {
-    const shift = (Math.floor(y / 32) % 2) * 20;
-    g.rect(x + shift, y, 38, 30).fill(((x / 40 + y / 32) % 2 === 0) ? (dark ? 0x303c48 : 0xb9ad9d) : (dark ? 0x35424e : 0xc2b5a4));
-    g.rect(x + shift, y + 29, 38, 2).fill(dark ? 0x28333e : 0xa49789);
+  const floorStart = 190;
+  const plank = dark ? [0x3b344d, 0x433852] : [0xb97749, 0xc28050];
+  const seam = dark ? 0x302a40 : 0x955b3a;
+  g.rect(0, floorStart, width, Math.max(0, height - floorStart)).fill(dark ? 0x342e43 : 0xb37147);
+  for (let y = floorStart; y < height; y += 18) {
+    g.rect(0, y, width, 16).fill(plank[Math.floor((y - floorStart) / 18) % plank.length]);
+    const offset = Math.floor((y - floorStart) / 18) % 2 === 0 ? 0 : 64;
+    for (let x = offset; x < width; x += 128) g.rect(x, y, 2, 16).fill(seam);
+    g.rect(0, y + 16, width, 2).fill(seam);
   }
-  for (let y = 342; y < height; y += 126) {
-    g.rect(20, y - 12, width - 40, 3).fill(dark ? 0x43505c : 0x9b8d7e);
-    if (decorations) for (let x = 28; x < width; x += 182) drawPlant(g, x + 86, y + 5, 0.32);
+  if (decorations) {
+    for (let y = floorStart + 32; y < height; y += 180) {
+      drawPlant(g, 68, y, 0.42);
+      drawPlant(g, width - 68, y + 72, 0.42);
+    }
   }
 }
 

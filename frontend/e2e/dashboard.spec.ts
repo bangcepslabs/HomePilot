@@ -228,11 +228,18 @@ test("virtual office expands a crowded saved layout without overlapping services
   await page.goto("/office");
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions ?? {}).length)).toBe(16);
   const canvas = page.getByTestId("office-canvas");
+  const scene = page.locator(".office-canvas");
   await expect(page.locator(".office-service-list li")).toHaveCount(30);
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
   await expect.poll(async () => Number(await canvas.getAttribute("data-scene-height"))).toBeGreaterThan(1138);
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/crowded-layout-${test.info().project.name}.png`, fullPage: true });
+  await page.getByLabel("조명").selectOption("DAY");
+  await expect(scene).toHaveCSS("background-image", /office-backdrop-pixel-day-v1/);
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/pixel-office-day-${test.info().project.name}.png`, fullPage: true });
+  await page.getByLabel("조명").selectOption("NIGHT");
+  await expect(scene).toHaveCSS("background-image", /office-backdrop-pixel-night-v1/);
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/pixel-office-night-${test.info().project.name}.png`, fullPage: true });
 });
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {

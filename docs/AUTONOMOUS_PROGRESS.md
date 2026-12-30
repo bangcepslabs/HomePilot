@@ -366,4 +366,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### AI sandbox 호스트 환경변수 격리 probe
 
 - Linux bubblewrap 통합 probe가 host filesystem, network, capabilities, nested user namespace를 확인하던 범위에 arbitrary host environment variable 제거 검증을 추가했다. probe는 합성 sentinel만 사용하며 AI provider/CLI를 실행하지 않는다.
-- Windows 로컬에서는 bwrap OS 통합 검증이 skip된다. 수정된 probe의 실제 Linux 실행은 다음 Deployment Linux Checks에서 확인해야 한다.
+- Windows 로컬에서는 bwrap OS 통합 검증이 skip됐다. 최신 SHA `35d6d0dbef5c92cbdefb43393a17097e229a207b` CI `52761915629` 전체 성공으로 Linux pytest 포함 회귀를 확인했고 Deployment Linux Checks `52761915576` 및 Docker/security `52761915602`도 성공했다. AI 외부 호출과 운영 provider 활성화는 하지 않았다.
+
+### 가상 사무실 픽셀 아트 배경 정합성
+
+- 기존 캐릭터 atlas의 픽셀 아트와 기존 painterly day/night 배경의 스타일 불일치를 확인해, 같은 카메라/방 배치를 유지하는 새 주간·야간 background asset을 추가했다. 기존 이미지는 삭제하지 않았다. 주간/야간 assets 합계는 3,269,197 bytes이며 기존 쌍 3,945,485 bytes 대비 676,288 bytes 감소했다.
+- Pixi의 확장 바닥은 배경의 나무 plank 패턴으로 이어지도록 바꾸고 edge plants만 배치했다. 서비스 가구와 상태는 여전히 별도 overlay이며, 디자인 장면은 데이터베이스/운영 상태를 뜻하지 않는다.
+- 실제 browser fixture의 30개 서비스 화면을 desktop/mobile에서 확인하고 낮/밤 PNG를 저장했다: `artifacts/verification/autonomous/office-placement/pixel-office-day-desktop.png`, `pixel-office-night-desktop.png`, `pixel-office-day-mobile.png`, `pixel-office-night-mobile.png`. 이 증거는 fixture 기반 시각 확인이다.
+- Frontend typecheck, ESLint, Vitest 18개, production build 및 crowded-layout desktop/mobile E2E 2개가 통과했다. 새 배경 변경 SHA의 CI/security workflow는 push 후 확인해야 한다.

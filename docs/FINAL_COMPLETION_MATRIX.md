@@ -5,7 +5,7 @@
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
 | 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스의 충돌 없는 자동 배정, 수동 선택 저장/복원. 신규 24종에도 WORKING 전용 포즈를 연결했다. reduced-motion·UNKNOWN/STALE 표시와 마지막 행 clip 보정 포함. 부분 완료 | 자연스러운 걷기·방 이동·상호작용, 작업 아닌 역할 포즈, 캐릭터 간 충돌, 장기 자원/실제 GPU 측정 |
-| 2 | 사무실 구역·배치·장면 | 상단 제어·회의·서버실 장면과 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동 구현. 포화된 저장 배치에서는 바닥 높이를 늘려 신규 서비스 겹침을 피함. 부분 완료 | 독립 방 navigation, lounge/interaction, 가구 polygon 충돌 회피, 역할 기반 이동 |
+| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원 및 마우스/키보드 이동 구현. 포화된 저장 배치에서 바닥을 확장하고 desk/character 겹침을 방지. 부분 완료 | 독립 방 navigation, lounge/interaction, 가구 polygon 충돌 회피, 역할 기반 이동 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
@@ -80,6 +80,11 @@
 - API projection은 관측 상태/품질과 blocker 개수만 노출한다. credential, adapter 원본 및 target URL은 포함하지 않는다. 최대 500 node cap, truncation 표시, cycle 진단과 30초 UI 갱신을 적용했다.
 - 관계 API 테스트, frontend typecheck/ESLint/Vitest 18개, production build, fixture desktop/mobile E2E 2개가 통과했다. backend 전체 pytest는 실행 중이고, 새 변경 SHA에 대한 원격 CI/보안 결과는 아직 없다.
 - 제품의 서비스 관계/복구 안전성은 구현 범위가 늘었으나 Ubuntu 운영 의존성 관측과 운영 Executor 권한 경계는 미검증이므로 전체 제품/운영 완료로 격상하지 않는다.
+
+### 2026-12-30 가상 사무실 픽셀 아트 배경
+
+- 새 주간/야간 배경을 기존 30 character atlas의 pixel-art 렌더링과 맞췄다. source asset 2개를 유지하면서 새 versioned image를 추가했고 30-service browser fixture의 desktop/mobile day/night 화면을 직접 검사했다.
+- 배경 자체는 실제 관측 상태가 아니며 fixture screenshot도 production API evidence가 아니다. 방 간 이동, collision navigation, 역할별 상호작용 및 실제 GPU/장기 성능은 여전히 남아 있다.
 - CI 후속: worker status UI 추가로 Preferences Playwright가 목록 위치에 결합된 기존 선택자 회귀를 보였다. semantic content 기반 selector로 수정했고 desktop/mobile 2개 대상 E2E는 통과. 최신 후속 커밋 CI에서 전체 재확인 예정.- 최신 검증 결과: SHA `9cfeca97606bdda8ecec8130aec3acafc490bbfc`의 기본 CI run `52719229182` 및 Docker 통합·보안 run `52719229218` 전체 성공. Linux 배포 사전검증 run `52718622736`은 직전 기능 코드 SHA에서 성공. Full Soak은 push에서 skip 됐고 미실행이다.
 
 ### 2026-12-30 Phase 9 예약 백업 상태 조회
