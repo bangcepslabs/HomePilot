@@ -631,3 +631,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 기존 route planner를 재사용하고 검증 범위만 보완했다. 별도 고정 패턴의 저장 좌표를 사용해 5/10/30개 서비스의 각 책상과 회의 좌석 사이 계획 경로가 다른 책상 footprint 및 고정 화분을 피하는지 outbound/return 프레임을 50ms 간격으로 확인했다.
 - `frontend/src/components/virtual-office/model.test.ts` 단일 파일 검증은 26개 통과했다. 이 결과는 해당 결정적 배치 표본에 한정되며 임의 사용자 배치 전체, 배경 가구·벽 polygon, 동시 이동 충돌, 실제 API/GPU 또는 장시간 성능을 입증하지 않는다.
+
+### 2026-12-31 가상 사무실 고정 가구 경로 충돌 반영
+
+- 배경 pixel 좌표를 확인해 control desk/cabinet, conference table, server racks, glass partitions 및 회의실 출입구 벽을 canvas 좌표 AABB로 모델링했다. 같은 장애물 집합을 자동/저장/편집 배치 검증과 IDLE 회의 경로·상태 복귀 계획에 적용한다. 경로 검사는 걷기 pose의 최대 2px 발걸음 흔들림에 여유 4px를 더 둔다.
+- 변경 전 테스트가 회의 테이블을 통과하는 기존 경로를 재현했다. planner가 obstacle의 각 half-width/height를 무시하던 불일치를 고치고, 30개 기본 배치 및 결정적 비정형 저장 배치 5/10/30개에서 outbound/return 경로를 50ms 간격으로 표본 검사했다.
+- Vitest 34개, typecheck, ESLint, production build 통과. 실제 캔버스 회의 이동 desktop/mobile Playwright 2개 통과. 캡처: `artifacts/verification/autonomous/office-movement/walking-pose-desktop.png`, `walking-pose-mobile.png`.
+- 미완료: 이미지 전체 정확 polygon, 모든 가능한 사용자 배치, lounge/다른 방 이동, 여러 캐릭터 동시 경로 교차, 실제 API 기반 고정 가구 행동과 GPU/장기 성능.

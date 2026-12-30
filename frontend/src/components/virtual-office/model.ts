@@ -6,6 +6,7 @@ export type OfficeService = { service: Service; character: CharacterState | unde
 
 export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
 export type OfficePosition = { x: number; y: number };
+export type OfficeObstacle = OfficePosition & { halfWidth?: number; halfHeight?: number };
 export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean };
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
 export const officeMeetingSeats: OfficePosition[] = [
@@ -213,7 +214,7 @@ export function planOfficeRoute(
   from: OfficePosition,
   target: OfficePosition,
   desks: OfficePosition[],
-  fixedObstacles: OfficePosition[] = [],
+  fixedObstacles: OfficeObstacle[] = [],
   height = 1_400,
 ): OfficePosition[] | undefined {
   const occupied = desks.filter((desk) => Math.hypot(desk.x - target.x, desk.y - target.y) > 1);
@@ -223,6 +224,7 @@ export function planOfficeRoute(
   const minY = 40;
   const maxY = Math.max(500, height - 32);
   const key = (x: number, y: number) => `${x},${y}`;
+  const motionMargin = 4;
   const start = { x: Math.round((from.x - minX) / step), y: Math.round((from.y - minY) / step) };
   const end = { x: Math.round((target.x - minX) / step), y: Math.round((target.y - minY) / step) };
   const point = (node: { x: number; y: number }): OfficePosition => ({ x: minX + node.x * step, y: minY + node.y * step });
@@ -231,8 +233,11 @@ export function planOfficeRoute(
     return position.x >= minX && position.x <= maxX && position.y >= minY && position.y <= maxY
       // The collision envelope follows the rendered desk/chair footprint rather than
       // the wider spacing used when placing workstation centers.
-      && occupied.every((desk) => Math.abs(position.x - desk.x) >= 72 || position.y < desk.y - 32 || position.y > desk.y + 56)
-      && fixedObstacles.every((obstacle) => Math.abs(position.x - obstacle.x) >= 60 || Math.abs(position.y - obstacle.y) >= 66);
+      && occupied.every((desk) => Math.abs(position.x - desk.x) >= 72 + motionMargin || position.y < desk.y - 32 - motionMargin || position.y > desk.y + 56 + motionMargin)
+      && fixedObstacles.every((obstacle) =>
+        Math.abs(position.x - obstacle.x) >= (obstacle.halfWidth ?? 60) + motionMargin
+        || Math.abs(position.y - obstacle.y) >= (obstacle.halfHeight ?? 66) + motionMargin,
+      );
   };
   const nearestValid = (origin: { x: number; y: number }) => {
     const candidates: Array<{ x: number; y: number; distance: number }> = [];
@@ -334,14 +339,16 @@ export function isOfficePosition(value: unknown, height: number): value is Offic
 export function isOfficePositionAvailable(
   position: OfficePosition,
   occupied: OfficePosition[],
-  fixedObstacles: OfficePosition[] = [],
+  fixedObstacles: OfficeObstacle[] = [],
 ): boolean {
   const clear = (other: OfficePosition) =>
     Math.abs(position.x - other.x) >= OFFICE_HORIZONTAL_CLEARANCE
     || Math.abs(position.y - other.y) >= OFFICE_VERTICAL_CLEARANCE;
-  return occupied.every(clear) && fixedObstacles.every((other) =>
-    Math.abs(position.x - other.x) >= 52 || Math.abs(position.y - other.y) >= 58,
-  );
+  return occupied.every(clear) && fixedObstacles.every((other) => {
+    const halfWidth = other.halfWidth ?? 52;
+    const halfHeight = other.halfHeight ?? 58;
+    return Math.abs(position.x - other.x) >= halfWidth || Math.abs(position.y - other.y) >= halfHeight;
+  });
 }
 
 /** Centers of the two decorative plant rows drawn into the fixed office floor. */
@@ -351,6 +358,31 @@ export function officeDecorationObstacles(height: number): OfficePosition[] {
     obstacles.push({ x: 68, y }, { x: 952, y: y + 72 });
   }
   return obstacles;
+}
+
+/** Collision bounds are measured in the 1020px canvas coordinates of the pixel backdrop. */
+export function officeRoomFurnitureObstacles(): OfficeObstacle[] {
+  return [
+    // Control-room desk and cabinet footprints.
+    { x: 205, y: 110, halfWidth: 132, halfHeight: 76 },
+    // The conference table; the two rows of meeting seats stay clear above and below it.
+    { x: 548, y: 109, halfWidth: 112, halfHeight: 29 },
+    // Server racks and their side cabinet.
+    { x: 846, y: 82, halfWidth: 104, halfHeight: 72 },
+    // Glass partitions between rooms.
+    { x: 352, y: 95, halfWidth: 20, halfHeight: 95 },
+    { x: 716, y: 95, halfWidth: 20, halfHeight: 95 },
+    // The meeting room south wall leaves the centered doorway open.
+    { x: 414, y: 185, halfWidth: 62, halfHeight: 17 },
+    { x: 652, y: 185, halfWidth: 64, halfHeight: 17 },
+  ];
+}
+
+export function officeCollisionObstacles(height: number, decorations = true): OfficeObstacle[] {
+  return [
+    ...officeRoomFurnitureObstacles(),
+    ...(decorations ? officeDecorationObstacles(height) : []),
+  ];
 }
 
 /** Keep saved furniture placements stable while giving new services a free desk. */
@@ -377,7 +409,7 @@ export function resolveOfficeLayout(
     return Math.max(maxHeight, position.y + 48);
   }, baseHeight);
   let height = savedHeight;
-  let obstacles = decorations ? officeDecorationObstacles(height) : [];
+  let obstacles = officeCollisionObstacles(height, decorations);
   const defaults = officeLayout(ids.length, columns);
   const placed = new Map<number, OfficePosition>();
   const occupied: OfficePosition[] = [];
@@ -416,7 +448,7 @@ export function resolveOfficeLayout(
     for (let row = rows; !placed.has(index); row++) {
       const y = OFFICE_MIN_Y + row * 126;
       height = Math.max(height, y + 160);
-      if (decorations) obstacles = officeDecorationObstacles(height);
+      obstacles = officeCollisionObstacles(height, decorations);
       for (let col = 0; col < 7 && !placed.has(index); col++) {
         const candidate = { x: 70 + col * 140, y };
         if (isOfficePosition(candidate, height) && available(candidate)) {
