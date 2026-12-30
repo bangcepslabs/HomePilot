@@ -20,7 +20,7 @@
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
-| 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단을 검증했고, 이번 변경은 실행 자식 프로세스에 kernel CPU/address-space/file-size/open-file/core limit을 상속하도록 연결 | 최신 변경 SHA의 Linux probe에서 제한값 실제 적용 확인 필요. 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
+| 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
@@ -41,7 +41,7 @@
 ### 2026-12-31 AI Runner 자식 프로세스 자원 상한
 
 - bubblewrap 내부에서 `/usr`의 `prlimit`으로 AI CLI와 모든 자식 프로세스에 address space 2 GiB, CPU 180 seconds, file size 32 MiB, open files 64, core dump 0을 설정한다. 이는 기존 120초 wall timeout/output cap에 추가되는 kernel resource limit이며, bubblewrap 또는 `prlimit`이 없으면 provider는 fail-closed 상태다.
-- 격리 Linux probe는 해당 프로세스가 `getrlimit`으로 확인한 실제 값을 정확히 비교한다. 현재 Windows에서는 Linux probe를 실행할 수 없고, 같은 SHA의 Linux deployment workflow 결과를 확인하기 전까지 검증 상태는 pending이다.
+- 격리 Linux probe는 해당 프로세스가 `getrlimit`으로 확인한 실제 값을 정확히 비교한다. Windows에서는 Linux probe를 실행할 수 없지만 SHA `7b819cd2fe423fac5a0dd3c76c253974293da38c`의 Linux deployment run `52832199624`에서 이 probe와 전체 workflow가 성공했다.
 - 실제 Codex CLI/provider와 credential을 실행하거나 전달하지 않는다. Production Compose에서 provider는 계속 비활성이다.
 
 ### 2026-12-30 Worker loop freshness

@@ -561,5 +561,6 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 2026-12-31 AI Runner 자식 프로세스 자원 상한 연결
 
 - 기존 bubblewrap OS 격리 안쪽에 `prlimit` 실행을 추가했다. AI CLI와 하위 프로세스는 address space 2 GiB, CPU 180초, 파일 크기 32 MiB, open file 64개, core dump 0을 상속한다. 기존 wall-clock timeout 및 출력 제한은 그대로 유지한다. `bwrap` 또는 `prlimit`이 없으면 provider를 unavailable로 닫는다.
-- Linux 전용 probe는 실행된 자식 프로세스의 실제 `getrlimit` 값을 비교하도록 확장했고 Deployment Checks가 bubblewrap·ShellCheck·util-linux를 설치하도록 했다. Windows 로컬에서는 sandbox/provider 25개, Ruff, compileall 통과; bubblewrap probe 1개는 의도된 Linux-only skip이다. Linux run 결과가 나오기 전까지 자원 제한 실증은 pending이다.
-- 외부 AI 호출, token 전달, 운영 Compose 활성화는 없다. 변경 SHA에 대한 기본 CI, Docker/security 및 Linux workflow는 push 후 확인한다.
+- Linux 전용 probe는 실행된 자식 프로세스의 실제 `getrlimit` 값을 비교하도록 확장했고 Deployment Checks가 bubblewrap·ShellCheck·util-linux를 설치하도록 했다. Windows 로컬은 전체 pytest 223 passed/1 Linux-only skipped, Ruff 및 compileall 통과다. Linux deployment job은 같은 SHA에서 sandbox probe, ShellCheck, Bash syntax, isolated lifecycle, demo egress를 통과했다.
+- 코드 SHA `7b819cd2fe423fac5a0dd3c76c253974293da38c`에서 기본 CI [52832199734](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199734), Linux Deployment Checks [52832199624](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199624), Docker integration and security [52832199733](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199733)가 모두 전체 성공했다. Docker job의 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM 및 격리 Docker 통합도 성공했다. Push-triggered Full Soak은 skip됐다.
+- 외부 AI 호출, token 전달 및 운영 Compose 활성화는 없다. Probe는 자식 프로세스의 실제 resource limits를 검사했으며 provider 호출 자체를 검증하지 않는다.

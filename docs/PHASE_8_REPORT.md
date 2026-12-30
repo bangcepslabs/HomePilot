@@ -187,3 +187,5 @@ HMAC signature는 `ExecutorRequestGuard`에서 lowercase 64자 hex로 검증한 
 ## AI Runner 자식 프로세스 자원 상한
 
 Linux bubblewrap 안에서 `prlimit`이 CLI와 모든 자식 프로세스에 address space 2 GiB, CPU 180초, file size 32 MiB, open files 64, core dump 0을 설정한다. 이 제한은 기존 120초 wall-clock timeout과 출력 byte cap에 추가된다. 필요한 OS 도구를 찾지 못하면 AI provider 실행은 fail-closed다. 격리 Linux runner의 probe가 자식 프로세스 내부 `getrlimit` 값을 확인한다. 실제 AI CLI/provider 및 credentials는 실행하지 않으며 운영 설정도 활성화하지 않는다.
+
+검증 결과: 전체 Windows backend pytest 223 passed/1 Linux-only skipped, Ruff 및 compileall 통과. 코드 SHA `7b819cd2fe423fac5a0dd3c76c253974293da38c`에서 [CI 52832199734](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199734), [Linux Deployment Checks 52832199624](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199624), [Docker integration/security 52832199733](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199733)가 모두 성공했다. Linux deployment의 실제 resource-limit probe와 Docker job의 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM 및 격리 daemon 검증도 통과했다. push-triggered Full Soak은 skip되었고 수행하지 않았다.
