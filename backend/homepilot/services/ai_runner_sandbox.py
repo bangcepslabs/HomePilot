@@ -56,6 +56,7 @@ class LinuxBubblewrapSandbox:
             "--die-with-parent",
             "--new-session",
             "--unshare-all",
+            "--unshare-user",
             "--disable-userns",
             "--cap-drop",
             "ALL",
