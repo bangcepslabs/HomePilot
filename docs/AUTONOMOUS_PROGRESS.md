@@ -356,3 +356,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 서명 비교 전에 정확히 lowercase SHA-256 hex 64자 형식을 검사한다. 비 ASCII 문자열이 `hmac.compare_digest`에 도달해 handler 예외로 빠지는 동작을 제거하고 generic policy rejection으로 끝낸다.
 - HTTP wire 테스트가 잘못된 비 ASCII 서명 제출에 대한 403 정책 거부를 확인했다. transport/adapters 테스트 파일 17개, 변경 파일 Ruff와 compileall 통과.
 - 바로 이전 listener 제한 SHA `65baf9e52eef3d31015b3a67d8f989538e6bb2b8`에서 기본 CI, Docker 통합·보안, Linux Deployment Checks가 전체 성공했다. 이 새 서명 수정은 별도 commit의 CI가 완료되기 전까지 원격 검증 대기다.
+
+### 2026-12-30 전체 서비스 의존 관계 지도
+
+- 기존 영속 의존 그래프를 재사용하는 관리자 전용 `GET /api/v1/services/dependency-graph` projection을 추가했다. 선행 서비스부터 의존 단계별로 정렬하고, 실제 Health/품질과 복구 차단 조건 개수만 반환하며 URL, credentials, 원본 adapter 응답은 반환하지 않는다.
+- 응답은 최대 500 노드로 제한하며 잘림과 저장 데이터 순환 감지 상태를 명시한다. 서비스 목록 화면은 30초 간격으로 전체 지도를 표시하고 좁은 화면에서는 가로 스크롤을 허용한다. 상세 relation editor와 Worker의 실행 전 검증은 그대로 사용한다.
+- 신규 구현 검증은 관계 API 회귀 테스트, backend 전체 215 passed/1 Linux 전용 skip, Ruff, compileall, frontend typecheck/ESLint/Vitest 18개, production build, desktop/mobile 서비스 화면 E2E 2개로 확인했다. E2E는 fixture API 결과이며 실제 운영 연동 증거가 아니다. 변경 커밋의 CI/보안 workflow는 아직 실행 전이다.

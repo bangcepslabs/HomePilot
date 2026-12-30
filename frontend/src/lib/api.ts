@@ -18,6 +18,11 @@ export type ServiceDependencyGraph = {
   dependencies_ready: boolean;
   blockers: Array<{ id: string; reason: string }>;
 };
+export type ServiceDependencyMap = {
+  nodes: Array<{ id: string; name: string; enabled: boolean; health_state: Health; quality: string; layer: number; dependencies_ready: boolean; blocker_count: number }>;
+  edges: Array<{ prerequisite_id: string; dependent_id: string }>;
+  total: number; truncated: boolean; cycle_detected: boolean;
+};
 export type DockerContainer = {
   container_name: string | null; image: string | null; execution_state: string; health_state: Health;
   compose_project: string | null; compose_service: string | null; metrics_state: string;
@@ -177,6 +182,7 @@ export const api = {
     return aggregates.items.map((point) => ({ measured_at_utc: point.measured_at_utc, cpu_percent: point.cpu_avg, memory_percent: memoryTotal == null || point.memory_avg_bytes == null ? null : point.memory_avg_bytes / memoryTotal * 100, disk_percent: diskTotal == null || point.disk_avg_bytes == null ? null : point.disk_avg_bytes / diskTotal * 100, samples: point.observed_samples, missing_samples: point.missing_samples }));
   },
   services: (limit = 100, offset = 0) => request<ServiceList>(`/api/v1/services?limit=${limit}&offset=${offset}`),
+  serviceDependencyMap: (limit = 200) => request<ServiceDependencyMap>(`/api/v1/services/dependency-graph?limit=${limit}`),
   service: (id: string) => request<Service>(`/api/v1/services/${encodeURIComponent(id)}`),
   serviceDependencies: (id: string) => request<ServiceDependencyGraph>(`/api/v1/services/${encodeURIComponent(id)}/dependencies`),
   replaceServiceDependencies: (id: string, requires: string[]) => request<ServiceDependencyGraph>(`/api/v1/services/${encodeURIComponent(id)}/dependencies`, { method: "PUT", body: JSON.stringify({ requires }) }),

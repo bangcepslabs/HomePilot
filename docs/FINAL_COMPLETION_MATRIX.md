@@ -73,6 +73,13 @@
 
 - Phase 9 관측성: 백엔드 background loop task 생존 상태를 관리자 시스템 상태 API와 환경설정의 Integration boundaries 화면에서 확인하도록 추가했다. 현재 상태는 task alive/done 정보만 제공하며 heartbeat, 진행 정체, 큐 지연 및 백업 자동화 상태는 미구현이다. 실제 operation monitoring 완료로 간주하지 않는다.
 - 이번 변경 검증: backend API contract 17 passed, Ruff 통과, frontend typecheck/ESLint/Vitest 12 passed/production build 통과. 실제 Ubuntu 환경 및 장시간 soak 검증은 수행하지 않았다.
+
+### 2026-12-30 서비스 의존 관계 지도
+
+- 영속 그래프를 사용한 관리자 전용 전체 관계 조회 API와 서비스 화면의 단계별 지도를 추가했다. 서비스 상세에서 개별 관계를 편집하는 기존 기능 및 복구 Worker의 실행 직전 의존성 검증과 같은 저장 데이터를 사용한다.
+- API projection은 관측 상태/품질과 blocker 개수만 노출한다. credential, adapter 원본 및 target URL은 포함하지 않는다. 최대 500 node cap, truncation 표시, cycle 진단과 30초 UI 갱신을 적용했다.
+- 관계 API 테스트, frontend typecheck/ESLint/Vitest 18개, production build, fixture desktop/mobile E2E 2개가 통과했다. backend 전체 pytest는 실행 중이고, 새 변경 SHA에 대한 원격 CI/보안 결과는 아직 없다.
+- 제품의 서비스 관계/복구 안전성은 구현 범위가 늘었으나 Ubuntu 운영 의존성 관측과 운영 Executor 권한 경계는 미검증이므로 전체 제품/운영 완료로 격상하지 않는다.
 - CI 후속: worker status UI 추가로 Preferences Playwright가 목록 위치에 결합된 기존 선택자 회귀를 보였다. semantic content 기반 selector로 수정했고 desktop/mobile 2개 대상 E2E는 통과. 최신 후속 커밋 CI에서 전체 재확인 예정.- 최신 검증 결과: SHA `9cfeca97606bdda8ecec8130aec3acafc490bbfc`의 기본 CI run `52719229182` 및 Docker 통합·보안 run `52719229218` 전체 성공. Linux 배포 사전검증 run `52718622736`은 직전 기능 코드 SHA에서 성공. Full Soak은 push에서 skip 됐고 미실행이다.
 
 ### 2026-12-30 Phase 9 예약 백업 상태 조회

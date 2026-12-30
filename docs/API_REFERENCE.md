@@ -96,6 +96,7 @@ curl -b cookies.txt 'http://127.0.0.1:8094/api/v1/host/metrics/history?limit=120
 |---|---|
 | `GET /api/v1/services?limit=50&offset=0` | 서비스 목록, 상태 포함, limit 1~100 |
 | `GET /api/v1/services/summary` | 건강 상태별 개수 |
+| `GET /api/v1/services/dependency-graph?limit=200` | 서비스 관계 지도 projection. 관리자 인증, 최대 500개 노드, `truncated` 및 `cycle_detected` 상태 포함 |
 | `POST /api/v1/services` | 명시 등록, 201 / 중복 ID 409 |
 | `GET /api/v1/services/{service_id}` | 상세 |
 | `PATCH /api/v1/services/{service_id}` | 이름/설명/health 설정 변경, enabled=false 비활성화 |

@@ -16,6 +16,7 @@ from homepilot.api.service_schemas import (
     HealthHistoryItem,
     HealthState,
     ServiceCreate,
+    ServiceDependencyGraphResponse,
     ServiceDependencyInput,
     ServiceDependencyResponse,
     ServiceList,
@@ -187,6 +188,68 @@ def services_summary(session: Session = Depends(get_session)) -> dict:
         state = _project_health(service, latest).value
         result[state] += 1
     return {"total": len(rows), "enabled": enabled, "health": result}
+
+
+@router.get("/services/dependency-graph", response_model=ServiceDependencyGraphResponse)
+def service_dependency_graph(
+    limit: int = Query(default=200, ge=1, le=500),
+    session: Session = Depends(get_session),
+) -> ServiceDependencyGraphResponse:
+    """Return a bounded, credential-free service dependency projection."""
+    total = session.scalar(select(func.count()).select_from(Service)) or 0
+    services = list(
+        session.scalars(select(Service).order_by(Service.name, Service.id).limit(limit))
+    )
+    ids = {service.id for service in services}
+    persisted_graph = dependency_graph(session)
+    graph = {service_id: persisted_graph.get(service_id, set()) & ids for service_id in ids}
+
+    # Assign prerequisites to lower layers. If corrupted data contains a cycle,
+    # keep the response bounded and mark the remaining nodes explicitly.
+    layers: dict[str, int] = {}
+    pending = set(ids)
+    while pending:
+        ready = sorted(service_id for service_id in pending if graph[service_id] <= layers.keys())
+        if not ready:
+            cycle_detected = True
+            fallback_layer = max(layers.values(), default=-1) + 1
+            layers.update({service_id: fallback_layer for service_id in pending})
+            break
+        cycle_detected = False
+        for service_id in ready:
+            layers[service_id] = 1 + max(
+                (layers[dependency_id] for dependency_id in graph[service_id]), default=-1
+            )
+            pending.remove(service_id)
+
+    nodes = []
+    for service in services:
+        latest = _latest(session, service.id)
+        blockers = dependency_blockers(session, service.id)
+        nodes.append(
+            {
+                "id": service.id,
+                "name": service.name,
+                "enabled": service.enabled,
+                "health_state": _project_health(service, latest),
+                "quality": latest.quality if latest else "UNOBSERVED",
+                "layer": layers.get(service.id, 0),
+                "dependencies_ready": not blockers,
+                "blocker_count": len(blockers),
+            }
+        )
+    edges = [
+        {"prerequisite_id": dependency_id, "dependent_id": service_id}
+        for service_id in sorted(graph)
+        for dependency_id in sorted(graph[service_id])
+    ]
+    return ServiceDependencyGraphResponse(
+        nodes=nodes,
+        edges=edges,
+        total=total,
+        truncated=total > len(services),
+        cycle_detected=cycle_detected if ids else False,
+    )
 
 
 @router.post("/services", response_model=ServiceResponse, status_code=status.HTTP_201_CREATED)

@@ -210,6 +210,7 @@ def test_service_dependencies_require_admin_csrf_and_reject_cycles(tmp_path) -> 
             session.add(
                 Admin(username="admin", password_hash=hash_password("correct horse battery staple"))
             )
+        assert client.get("/api/v1/services/dependency-graph").status_code == 401
         client.post(
             "/api/v1/auth/login",
             json={"username": "admin", "password": "correct horse battery staple"},
@@ -228,6 +229,8 @@ def test_service_dependencies_require_admin_csrf_and_reject_cycles(tmp_path) -> 
             )
             assert response.status_code == 201
         assert client.get("/api/v1/services/web/dependencies").status_code == 200
+        assert client.get("/api/v1/services/dependency-graph").status_code == 200
+        assert client.get("/api/v1/services/dependency-graph").json()["total"] == 3
         assert (
             client.put("/api/v1/services/web/dependencies", json={"requires": ["db"]}).status_code
             == 403
@@ -239,6 +242,14 @@ def test_service_dependencies_require_admin_csrf_and_reject_cycles(tmp_path) -> 
         assert [item["id"] for item in saved.json()["requires"]] == ["db"]
         assert saved.json()["dependencies_ready"] is False
         assert saved.json()["blockers"] == [{"id": "db", "reason": "unobserved"}]
+        graph = client.get("/api/v1/services/dependency-graph").json()
+        assert "target_url" not in graph and "credentials" not in graph
+        assert graph["cycle_detected"] is False
+        assert graph["truncated"] is False
+        assert {node["id"]: node["layer"] for node in graph["nodes"]}["db"] < {
+            node["id"]: node["layer"] for node in graph["nodes"]
+        }["web"]
+        assert graph["edges"] == [{"prerequisite_id": "db", "dependent_id": "web"}]
         assert (
             client.put(
                 "/api/v1/services/db/dependencies", json={"requires": ["web"]}, headers=headers

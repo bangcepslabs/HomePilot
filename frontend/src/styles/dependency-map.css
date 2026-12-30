@@ -1,0 +1,10 @@
+.dependency-map-card { margin: 15px 0; }
+.dependency-map-layers { display: flex; align-items: stretch; gap: 12px; overflow-x: auto; padding: 5px 2px 12px; }
+.dependency-map-layer { display: grid; align-content: start; gap: 8px; min-width: 220px; max-width: 310px; flex: 1 0 220px; }
+.dependency-map-layer h3 { margin: 3px 0; color: var(--muted); font-size: 11px; }
+.dependency-map-node { display: grid; gap: 6px; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.dependency-map-node-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dependency-map-node-title strong, .dependency-map-node small, .dependency-map-node p { min-width: 0; overflow-wrap: anywhere; }
+.dependency-map-node small, .dependency-map-node p { margin: 0; color: var(--muted); font-size: 10px; }
+.dependency-map-blocked { color: var(--orange) !important; }
+.dependency-map-warning { margin: 8px 0; padding: 9px 11px; border: 1px solid var(--orange); border-radius: 8px; background: var(--orange-soft); font-size: 11px; }

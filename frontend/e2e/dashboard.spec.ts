@@ -81,9 +81,11 @@ test("login failure is visible without exposing credentials", async ({ page }) =
 test("service list, events and local theme controls stay usable", async ({ page }) => {
   await signedIn(page);
   await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { items: [{ id: "sample-service", name: "Sample service", service_type: "HTTP", description: null, host_id: "fixture-host", adapter_type: "HTTP", enabled: true, execution_state: "UNKNOWN", health_state: "UNKNOWN", task_state: "UNKNOWN", task_name: null, source: "NONE", quality: "UNOBSERVED", last_observed_at: null, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null }], total: 1, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/services/dependency-graph?*", (route) => route.fulfill({ json: { nodes: [{ id: "sample-service", name: "Sample service", enabled: true, health_state: "UNKNOWN", quality: "UNOBSERVED", layer: 0, dependencies_ready: true, blocker_count: 0 }], edges: [], total: 1, truncated: false, cycle_detected: false } }));
   if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: /^서비스$/ }).click();
-  await expect(page.getByText("Sample service")).toBeVisible();
+  await expect(page.locator("a.service-name")).toContainText("Sample service");
+  await expect(page.getByRole("heading", { name: "의존 관계 지도" })).toBeVisible();
   await page.getByRole("button", { name: "테마 전환" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();

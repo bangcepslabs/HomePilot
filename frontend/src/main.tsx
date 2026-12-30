@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { queryClient } from "./lib/query";
 import "./styles.css";
+import "./styles/dependency-map.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

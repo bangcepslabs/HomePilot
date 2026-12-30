@@ -91,6 +91,30 @@ class ServiceDependencyResponse(BaseModel):
     blockers: list[dict[str, str]]
 
 
+class ServiceDependencyNode(BaseModel):
+    id: str
+    name: str
+    enabled: bool
+    health_state: HealthState
+    quality: str
+    layer: int
+    dependencies_ready: bool
+    blocker_count: int
+
+
+class ServiceDependencyEdge(BaseModel):
+    prerequisite_id: str
+    dependent_id: str
+
+
+class ServiceDependencyGraphResponse(BaseModel):
+    nodes: list[ServiceDependencyNode]
+    edges: list[ServiceDependencyEdge]
+    total: int
+    truncated: bool
+    cycle_detected: bool
+
+
 class ServiceResponse(BaseModel):
     id: str
     name: str
