@@ -248,7 +248,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           }
           const phase = ticker.lastTime / 440 + item.index;
           if (item.state === "IDLE") {
-            const frame = ambientOfficeFrame(ticker.lastTime, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length);
+            const frame = ambientOfficeFrame(ticker.lastTime, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length, decorationsRef.current);
             const desiredTexture = frame.walking ? item.walkingTexture : item.idleTexture;
             if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;
             const stride = frame.walking ? Math.abs(Math.sin(ticker.lastTime / 125 + item.index * 1.7)) : 0;

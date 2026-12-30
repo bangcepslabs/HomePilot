@@ -108,6 +108,14 @@ describe("virtual office status mapping", () => {
     const intentional = resolveOfficeLayout(["service"], { service: { x: 68, y: 360 } }, 5, false);
     expect(intentional.positions[0]).toEqual({ x: 68, y: 360 });
   });
+  it("routes the decorative meeting walk around fixed plant rows", () => {
+    for (const home of [{ x: 68, y: 640 }, { x: 952, y: 720 }]) {
+      for (const elapsed of [...Array.from({ length: 16 }, (_, step) => step * 100), ...Array.from({ length: 16 }, (_, step) => 4500 + step * 100)]) {
+        const frame = ambientOfficeFrame(elapsed, 0, home, 5);
+        expect(isOfficePositionAvailable(frame, [], officeDecorationObstacles(1100)), `${JSON.stringify({ home, elapsed, frame })}`).toBe(true);
+      }
+    }
+  });
   it("uses stable identifiers for named service roles", () => {
     expect(serviceRole(service({ id: "blogpilot-prod" }))).toBe("콘텐츠 작가");
     expect(serviceRole(service({ id: "homepilot-main" }))).toBe("관제실 관리자");

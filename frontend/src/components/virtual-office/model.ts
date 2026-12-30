@@ -85,6 +85,7 @@ export function ambientOfficeFrame(
   index: number,
   home: OfficePosition,
   serviceCount: number,
+  decorations = true,
 ): AmbientOfficeFrame {
   const groupSize = 5;
   const group = Math.floor(Math.max(0, index) / groupSize);
@@ -103,13 +104,17 @@ export function ambientOfficeFrame(
     { x: 500, y: 165 }, { x: 560, y: 165 },
   ];
   const target = seats[slot]!;
-  const aisleY = 230;
+  const aisleY = 300;
   const doorX = 530;
+  const approachX = decorations
+    ? home.x < 120 ? 140 : home.x > 900 ? 880 : home.x
+    : home.x;
   const smooth = (value: number) => value * value * (3 - 2 * value);
   const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
   const route = [
     { x: home.x, y: home.y + 45 },
-    { x: home.x, y: aisleY },
+    { x: approachX, y: home.y + 45 },
+    { x: approachX, y: aisleY },
     { x: doorX, y: aisleY },
     { x: doorX, y: 190 },
     { x: target.x, y: 190 },
@@ -237,10 +242,15 @@ export function resolveOfficeLayout(
   const defaults = officeLayout(ids.length, columns);
   const placed = new Map<number, OfficePosition>();
   const occupied: OfficePosition[] = [];
+  const available = (candidate: OfficePosition) => isOfficePositionAvailable(
+    { x: candidate.x, y: candidate.y + 45 },
+    occupied.map((position) => ({ x: position.x, y: position.y + 45 })),
+    obstacles,
+  );
 
   ids.forEach((id, index) => {
     const candidate = saved[id];
-    if (candidate && isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
+    if (candidate && isOfficePosition(candidate, height) && available(candidate)) {
       placed.set(index, candidate);
       occupied.push(candidate);
     }
@@ -249,7 +259,7 @@ export function resolveOfficeLayout(
   ids.forEach((_id, index) => {
     if (placed.has(index)) return;
     const preferred = defaults[index];
-    if (preferred && isOfficePositionAvailable(preferred, occupied, obstacles)) {
+    if (preferred && available(preferred)) {
       placed.set(index, preferred);
       occupied.push(preferred);
       return;
@@ -258,7 +268,7 @@ export function resolveOfficeLayout(
     for (let row = 0; row < rows && !placed.has(index); row++) {
       for (let col = 0; col < 7 && !placed.has(index); col++) {
         const candidate = { x: 70 + col * 140, y: OFFICE_MIN_Y + row * 126 };
-        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
+        if (isOfficePosition(candidate, height) && available(candidate)) {
           placed.set(index, candidate);
           occupied.push(candidate);
         }
@@ -270,7 +280,7 @@ export function resolveOfficeLayout(
       if (decorations) obstacles = officeDecorationObstacles(height);
       for (let col = 0; col < 7 && !placed.has(index); col++) {
         const candidate = { x: 70 + col * 140, y };
-        if (isOfficePosition(candidate, height) && isOfficePositionAvailable(candidate, occupied, obstacles)) {
+        if (isOfficePosition(candidate, height) && available(candidate)) {
           placed.set(index, candidate);
           occupied.push(candidate);
         }

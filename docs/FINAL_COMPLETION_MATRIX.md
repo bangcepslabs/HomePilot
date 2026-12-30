@@ -164,4 +164,4 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 ### 2026-12-31 고정 장식물 충돌 결과
 
-저장·자동·수동 배치 시 고정 식물 장식물 주변의 최소 간격을 검사한다. typecheck, ESLint, Vitest 21개, production build 및 데스크톱/모바일 배치 회귀 E2E 2개가 통과했다. 전체 가구 충돌, 경로 탐색, 방 간 이동과 실제 상태 기반 작업 이동은 미완료다. 실제 GPU/30개 서비스 성능은 이번 변경에서 검증하지 않았다.
+저장 좌표와 Pixi 캐릭터 발 좌표를 일치시켜 저장·자동·수동 배치에서 고정 식물 주변 최소 간격을 검사하고, 회의실 장식 이동은 좌우 plant row를 피하는 접근 경로를 사용한다. typecheck, ESLint, Vitest 22개, production build 및 데스크톱/모바일 배치 회귀 E2E 2개가 통과했다. 전체 가구 충돌, 경로 탐색, 방 간 이동과 실제 상태 기반 작업 이동은 미완료다. 실제 GPU/30개 서비스 성능은 이번 변경에서 검증하지 않았다.
