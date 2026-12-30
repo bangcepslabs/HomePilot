@@ -24,7 +24,7 @@
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
-| 21 | PWA·모바일 | 구현 일부 | 기기별 설치·오프라인 정책 검증 |
+| 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현, browser E2E에서 static icon cache와 API 미캐시를 desktop/mobile emulation으로 확인 | 실제 iOS/Android 설치 UX, offline 복구와 네트워크 전환 실기기 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
 | 24 | 백업·복원·롤백·운영 보고 | Linux 격리 lifecycle, online backup, 단일 실행 lock, 일일 백업/보고 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 24시간 집계·서비스·incident·worker·backup 요약 보고 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 장기 heartbeat 추세 및 report/restore timer 실제 스케줄 검증 |

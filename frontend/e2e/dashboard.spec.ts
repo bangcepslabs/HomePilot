@@ -269,9 +269,30 @@ test("virtual office camera pan persists across reloads", async ({ page }) => {
   const savedPan = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.pan);
   expect(savedPan).toEqual({ x: expect.any(Number), y: expect.any(Number) });
   expect(Math.abs(savedPan.x) + Math.abs(savedPan.y)).toBeGreaterThan(0);
+  mkdirSync("../artifacts/verification/autonomous/office-movement", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/camera-pan-${test.info().project.name}.png`, fullPage: true });
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.pan)).toEqual(savedPan);
+});
+
+test("PWA keeps API data out of its offline cache", async ({ page, context }) => {
+  await page.goto("/demo/office");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  const cachedPaths = await page.evaluate(async () => {
+    const cache = await caches.open("homepilot-static-v1");
+    return (await cache.keys()).map((request) => new URL(request.url).pathname);
+  });
+  expect(cachedPaths).toContain("/icons/homepilot-192.svg");
+  expect(cachedPaths.every((path) => path.startsWith("/icons/"))).toBe(true);
+  await page.evaluate(async () => { try { await fetch("/api/v1/pwa-offline-probe"); } catch { /* the dev API is intentionally absent */ } });
+  await context.setOffline(true);
+  const offlineApiResult = await page.evaluate(async () => {
+    try { const response = await fetch("/api/v1/pwa-offline-probe"); return response.status; }
+    catch { return null; }
+  });
+  expect(offlineApiResult).toBeNull();
 });
 
 test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
