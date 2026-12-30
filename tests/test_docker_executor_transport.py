@@ -206,6 +206,7 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
     import shutil
     import subprocess
     import threading
+    from http.client import HTTPSConnection
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     if shutil.which("openssl") is None:
@@ -347,6 +348,19 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         encoding="utf-8",
     )
     allowlist_path.chmod(0o600)
+
+    transport_errors = []
+
+    class DiagnosticHTTPSConnection(HTTPSConnection):
+        def connect(self):
+            try:
+                super().connect()
+            except Exception as exc:
+                # Test-only diagnostics; production transport keeps ambiguous
+                # outcomes deliberately opaque and never logs TLS material.
+                transport_errors.append(f"{type(exc).__name__}: {exc}")
+                raise
+
     executor = DockerTLSExecutor.from_files(
         f"https://127.0.0.1:{server.server_port}",
         ca_file=str(ca_cert),
@@ -354,9 +368,10 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         client_key_file=str(client_key),
         allowlist_file=str(allowlist_path),
         timeout_seconds=2,
+        connection_factory=DiagnosticHTTPSConnection,
     )
     try:
-        assert executor.execute(envelope(ExecutorAction.RESTART)) == "executed"
+        assert executor.execute(envelope(ExecutorAction.RESTART)) == "executed", transport_errors
         assert Handler.requested == f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
     finally:
         server.shutdown()
