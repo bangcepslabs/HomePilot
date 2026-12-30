@@ -181,3 +181,5 @@ SHA `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI [52747183104](https:
 ## 2026-12-30 후속 구현: TEST Executor 연결 제한
 
 `executor_transport.py`의 loopback HTTP server는 동시에 처리하는 미완료 client 연결을 8개로 제한하고 request socket read timeout을 5초로 둔다. 이 제한은 HTTP 인증/JSON 파싱 단계의 연결 자원만 제한하며, guard 내부 action concurrency 1개 및 durable replay 확인을 대체하지 않는다. 실제 socket 테스트는 8개 partial header 연결 뒤의 overflow 연결 종료와 짧게 설정한 read timeout에 따른 partial header 종료를 검증했다. 62개 recovery/Executor 관련 기존 테스트와 17개 transport suite 테스트가 통과했다. 운영 Executor 활성화, Docker service 제어 및 callback 실행 timeout 보장은 포함하지 않는다.
+
+HMAC signature는 `ExecutorRequestGuard`에서 lowercase 64자 hex로 검증한 뒤 constant-time compare를 수행한다. 잘못된 비 ASCII 64자 서명은 일반 policy rejection으로 응답하고 handler 예외로 전파되지 않는 wire test가 통과했다.

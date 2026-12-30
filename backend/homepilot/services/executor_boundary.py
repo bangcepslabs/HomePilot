@@ -313,6 +313,8 @@ class ExecutorRequestGuard:
             raise ExecutorPolicyError("request is outside its valid time window")
         if expires - issued > self._max_ttl:
             raise ExecutorPolicyError("request lifetime exceeds the executor limit")
+        if not isinstance(signature, str) or not re.fullmatch(r"[a-f0-9]{64}", signature):
+            raise ExecutorPolicyError("request authentication failed")
         if not hmac.compare_digest(sign(envelope, self._key), signature):
             raise ExecutorPolicyError("request authentication failed")
         if envelope.action is ExecutorAction.STOP and envelope.execution_mode == "AUTOMATIC":

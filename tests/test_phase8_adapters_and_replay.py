@@ -282,6 +282,19 @@ def test_guarded_executor_transport_enforces_route_method_allowlist_and_replay(t
         connection.close()
 
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        malformed_signature = json.dumps(
+            {"envelope": envelope.model_dump(mode="json"), "signature": "é" * 64}
+        )
+        connection.request("POST", EXECUTOR_ACTION_PATH, body=malformed_signature)
+        rejected_signature = connection.getresponse()
+        assert rejected_signature.status == 403
+        assert json.loads(rejected_signature.read()) == {
+            "result": "denied",
+            "reason": "policy_rejected",
+        }
+        connection.close()
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
         connection.request("PUT", EXECUTOR_ACTION_PATH)
         assert connection.getresponse().status == 405
         connection.close()

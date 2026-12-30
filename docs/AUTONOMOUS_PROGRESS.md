@@ -350,3 +350,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - loopback TEST Executor의 HTTP listener에 동시 연결 상한 8개, accept backlog 상한 및 5초 socket read timeout을 적용했다. guard의 작업 동시성 1개 제한과 별도로, 인증 전 미완성 요청이 listener thread를 무제한 늘리거나 계속 점유하지 못하게 한다.
 - 실제 loopback socket으로 8개 incomplete header를 잡은 상태에서 9번째 연결이 닫히는 것과 짧은 timeout 후 불완전 header가 종료되는 것을 검증했다. 기존 recovery/Executor 관련 4개 파일 62개 테스트 통과, 새 transport 파일과 테스트 Ruff/compileall 통과. 이 코드는 TEST/격리 실행기만 다루며 운영 Executor는 활성화하지 않았다.
 - 남은 경계: handler callback 자체가 멈춘 경우에는 실행 중인 action을 강제로 취소하지 않는다. durable replay의 RUNNING 기록은 운영 부팅·복구 정책과 분리 검증이 필요하며 Docker daemon 권한은 여전히 제한되지 않는다.
+
+### 2026-12-30 Executor 서명 형식 엄격 검증
+
+- 서명 비교 전에 정확히 lowercase SHA-256 hex 64자 형식을 검사한다. 비 ASCII 문자열이 `hmac.compare_digest`에 도달해 handler 예외로 빠지는 동작을 제거하고 generic policy rejection으로 끝낸다.
+- HTTP wire 테스트가 잘못된 비 ASCII 서명 제출에 대한 403 정책 거부를 확인했다. transport/adapters 테스트 파일 17개, 변경 파일 Ruff와 compileall 통과.
+- 바로 이전 listener 제한 SHA `65baf9e52eef3d31015b3a67d8f989538e6bb2b8`에서 기본 CI, Docker 통합·보안, Linux Deployment Checks가 전체 성공했다. 이 새 서명 수정은 별도 commit의 CI가 완료되기 전까지 원격 검증 대기다.
