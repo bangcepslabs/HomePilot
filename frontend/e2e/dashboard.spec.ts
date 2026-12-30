@@ -398,6 +398,7 @@ test("virtual office expands a crowded saved layout without overlapping services
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({ version: 1, state: { characters: { "state-working": { name: "WORKING legacy", role: "operator", palette: 0, bubble: true, animation: true } } } })));
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "character-fixture" } }));
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
@@ -417,10 +418,10 @@ test("virtual office fixture presents each API character state without inferred 
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
-  await expect(canvas).toHaveAttribute("data-unique-working-pose-count", "1");
+  await expect(canvas).toHaveAttribute("data-unique-working-pose-count", "0");
   mkdirSync("../artifacts/verification/product/character-work-poses", { recursive: true });
   await canvas.scrollIntoViewIfNeeded();
-  await expect(canvas).toHaveAttribute("data-unique-working-alternate-available-count", "1");
+  await expect(canvas).toHaveAttribute("data-working-alternate-available-count", "1");
   await expect.poll(async () => Number(await canvas.getAttribute("data-working-main-frame-count")), { timeout: 5000 }).toBe(1);
   await page.screenshot({ path: `../artifacts/verification/product/character-work-poses/${test.info().project.name}-work-main.png`, fullPage: true });
   await expect.poll(async () => Number(await canvas.getAttribute("data-working-alternate-frame-count")), { timeout: 5000 }).toBe(1);

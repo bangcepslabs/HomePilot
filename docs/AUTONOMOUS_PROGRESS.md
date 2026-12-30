@@ -594,8 +594,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 ### 2026-12-31 고유 작업 포즈의 두 번째 프레임
 
-- 기존 고유 캐릭터 24종 작업 atlas에서 한 가지 pose만 고정하던 부분을 보완하기 위해 같은 캐릭터 외형을 유지하는 두 번째 투명 작업 atlas를 추가했다. API에서 확인된 `WORKING`에만 2.4초 주기의 느린 A/B 포즈 전환을 적용하고 index별 위상 차이를 둔다. 첫 6종 legacy character에는 새 frame이 없어 기존 pose를 유지한다.
+- 기존 고유 캐릭터 24종뿐 아니라 첫 6종 legacy character에도 두 번째 작업 frame을 추가했다. API에서 확인된 `WORKING`에만 2.4초 주기의 느린 A/B 포즈 전환을 적용하고 index별 위상 차이를 둔다. 첫 6종은 서로 다른 책상 작업 동작을 가진 투명 atlas를 사용하고, 추가 24종은 기존 개별 외형을 유지하는 atlas를 사용한다.
 - `prefers-reduced-motion`으로 ticker가 중지되거나 캐릭터별 animation 설정이 꺼지면 primary work pose로 고정한다. 단위 테스트는 cadence, stagger, 반복 주기와 `RUNNING`만으로 `WORKING`을 추정하지 않는 기존 상태 규칙을 확인한다. 테스트 전용 data attribute로 실제 ticker가 두 frame을 모두 활성화하는지 검사한다.
-- 검증: frontend typecheck, ESLint, Vitest 32개, production build, desktop/mobile Chromium fixture Playwright 2개 통과. 모바일 첫 실행은 canvas가 viewport 밖에 있어 ticker가 정지한 상태를 드러냈다. E2E에서 canvas를 viewport에 scroll한 뒤 두 프로젝트 모두 통과했다. browser fixtures는 합성 상태이며 실제 FastAPI 연동 검증으로 간주하지 않는다.
-- 화면 evidence는 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png`이며 primary frame 캡처는 `desktop-work-main.png`, `mobile-work-main.png`다. 신규 atlas는 RGBA WebP 1,307,484 bytes다. 빌드 산출물에서 자산은 JS와 분리되지만 virtual office scene 초기화 때 로드한다. 새 자산을 포함한 5/10/30 성능, CPU/RAM, heap, 물리 GPU 및 장기 자원은 미측정이다.
-- 전체 Goal은 계속 미완료다. 첫 6종 작업 두 번째 frame, 캐릭터별 더 풍부한 전신 움직임, 회의/휴게실 상호작용, 전면 collision 검증과 성능 목표가 남는다. Docker 운영 권한 경계·Executor 및 Ubuntu 운영 검증도 계속 비활성/미완료다.
+- 검증: frontend typecheck, ESLint, Vitest 32개, production build 통과. Desktop/mobile Chromium fixture Playwright는 legacy frame 연결 수정 뒤 통과했고, 추가 24종 경로의 기존 E2E/CI 증거는 재사용한다. 합성 브라우저 fixture이며 실제 FastAPI 연동 검증으로 간주하지 않는다.
+- 화면 evidence는 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png` 및 legacy primary pose `desktop-work-main.png`, `mobile-work-main.png`다. 24종용 atlas는 RGBA WebP 1,307,484 bytes, 6종 legacy atlas는 정사각 셀 3×2 RGBA WebP 593,862 bytes다. 빌드에서 자산은 JS와 분리되지만 virtual office scene 초기화 때 로드한다. 두 번째 atlas 추가 후 5/10/30 성능, CPU/RAM, heap, 물리 GPU 및 장기 자원은 미측정이다.
+- 전체 Goal은 계속 미완료다. 캐릭터별 더 풍부한 전신 움직임, 회의/휴게실 상호작용, 전면 collision 검증과 성능 목표가 남는다. Docker 운영 권한 경계·Executor 및 Ubuntu 운영 검증도 계속 비활성/미완료다.
