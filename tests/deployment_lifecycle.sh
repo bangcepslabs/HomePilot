@@ -34,7 +34,13 @@ try:
     status = value.get("status")
     code = value.get("error_code")
     size = value.get("backup_size_bytes")
-    allowed = {"RESTORE_CHECK_FAILED", "NO_VERIFIED_BACKUP", "INSUFFICIENT_SCRATCH_SPACE", "IMAGE_NOT_DIGEST_PINNED", "BACKUP_COPY_MISMATCH", "INPUT_INTEGRITY_FAILED", "BACKUP_COPY_IN_CONTAINER_FAILED", "MIGRATION_FAILED", "POST_MIGRATION_INTEGRITY_FAILED", "CONTAINER_START_FAILED"}
+    allowed = {
+        "RESTORE_CHECK_FAILED", "NO_VERIFIED_BACKUP", "INSUFFICIENT_SCRATCH_SPACE",
+        "IMAGE_NOT_DIGEST_PINNED", "BACKUP_COPY_MISMATCH", "INPUT_INTEGRITY_FAILED",
+        "INPUT_NOT_READABLE", "INPUT_SQLITE_ERROR", "INPUT_INTEGRITY_MISMATCH",
+        "BACKUP_COPY_IN_CONTAINER_FAILED", "MIGRATION_FAILED",
+        "POST_MIGRATION_INTEGRITY_FAILED", "CONTAINER_START_FAILED",
+    }
     if status not in {"RUNNING", "SUCCEEDED", "FAILED"} or (code is not None and code not in allowed):
         raise ValueError
     print(f"status={status} error_code={code or '-'} backup_size_bytes={size or '-'}")

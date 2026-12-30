@@ -298,3 +298,6 @@ API contract pytest 21?, backend ?? ?? Ruff ? compileall, frontend typecheck?ESL
 ### Isolated restore failure classification
 
 Commit `0b61800` passed the Linux deployment static checks but lifecycle restore verification still failed with `RESTORE_CHECK_FAILED`. The first diagnostic only captured a generic container return and did not preserve a safe stage indicator. The container checks now write an allowlisted phase marker, mount scratch paths at direct container-root locations, and project only the resulting error code. The next Linux run must confirm the stage and the fix before this feature is counted verified.
+### 입력 DB 단계 진단 강화
+
+SHA `e4089f4`의 isolated lifecycle은 컨테이너에서 입력 백업 integrity 단계에서 실패했다. 상태 projection만으로는 mount 접근과 SQLite 결과를 구분할 수 없어, read/regular-file 검사와 고정 오류 범주를 추가했다. 다음 Linux 실행에서 해당 상태를 확인한다.

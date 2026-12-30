@@ -129,7 +129,13 @@ if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
   "$image" sh -c '
     set -eu
     printf INPUT_INTEGRITY > /restore-work/verification-stage
-    python -c '\''import sqlite3; db=sqlite3.connect("file:/restore-input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close(); assert result == "ok"'\''
+    if [ ! -f /restore-input.db ] || [ ! -r /restore-input.db ]; then printf INPUT_NOT_READABLE > /restore-work/verification-stage; exit 1; fi
+    python -c '\''import pathlib, sqlite3; marker=pathlib.Path("/restore-work/verification-stage");
+try:
+ db=sqlite3.connect("file:/restore-input.db?mode=ro", uri=True, timeout=30); result=db.execute("PRAGMA integrity_check").fetchone()[0]; db.close()
+except sqlite3.Error:
+ marker.write_text("INPUT_SQLITE_ERROR"); raise
+if result != "ok": marker.write_text("INPUT_INTEGRITY_MISMATCH"); raise SystemExit(2)'\''
     printf COPY_BACKUP > /restore-work/verification-stage
     cp /restore-input.db /restore-work/restored.db
     printf ALEMBIC_MIGRATION > /restore-work/verification-stage
@@ -139,6 +145,9 @@ if ! timeout --signal=TERM --kill-after=10s 180s docker run --rm \
   ' >"$scratch/container.stdout" 2>"$scratch/container.stderr"; then
   case "$(cat "$scratch/work/verification-stage" 2>/dev/null || true)" in
     INPUT_INTEGRITY) error_code="INPUT_INTEGRITY_FAILED" ;;
+    INPUT_NOT_READABLE) error_code="INPUT_NOT_READABLE" ;;
+    INPUT_SQLITE_ERROR) error_code="INPUT_SQLITE_ERROR" ;;
+    INPUT_INTEGRITY_MISMATCH) error_code="INPUT_INTEGRITY_MISMATCH" ;;
     COPY_BACKUP) error_code="BACKUP_COPY_IN_CONTAINER_FAILED" ;;
     ALEMBIC_MIGRATION) error_code="MIGRATION_FAILED" ;;
     POST_MIGRATION_INTEGRITY) error_code="POST_MIGRATION_INTEGRITY_FAILED" ;;
