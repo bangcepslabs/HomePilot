@@ -39,13 +39,14 @@ def test_codex_provider_fails_closed_when_os_sandbox_is_missing(monkeypatch):
         ai_analysis._provider("CODEX_CLI", settings)
 
 
-def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
+def test_linux_sandbox_blocks_host_files_and_network(tmp_path, monkeypatch):
     if sys.platform != "linux" or not shutil.which("bwrap"):
         if os.getenv("HOMEPILOT_REQUIRE_BWRAP_TEST") == "1":
             pytest.fail("required bubblewrap executable is unavailable")
         pytest.skip("bubblewrap is available only in the isolated Linux verification job")
 
     sandbox = LinuxBubblewrapSandbox.discover()
+    monkeypatch.setenv("HOMEPILOT_SANDBOX_SECRET_PROBE", "must-not-cross-boundary")
     workdir = tmp_path / "work"
     workdir.mkdir()
     marker = tmp_path / "host-only-marker.txt"
@@ -53,7 +54,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
     result_path = workdir / "result.json"
     probe = workdir / "probe.py"
     probe.write_text(
-        "import ctypes, json, socket, sys\n"
+        "import ctypes, json, os, socket, sys\n"
         f"marker = {str(marker)!r}\n"
         "try:\n"
         "    open(marker, encoding='utf-8').read()\n"
@@ -86,11 +87,13 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
         "    if line.startswith('CapEff:'))\n"
         "libc = ctypes.CDLL(None, use_errno=True)\n"
         "nested_userns_blocked = libc.unshare(0x10000000) != 0\n"
+        "host_env_blocked = 'HOMEPILOT_SANDBOX_SECRET_PROBE' not in os.environ\n"
         "with open(sys.argv[1], 'w', encoding='utf-8') as result_file:\n"
         "    json.dump({'host_file_blocked': host_file_blocked, "
         "'host_write_blocked': host_write_blocked, 'network_blocked': network_blocked, "
         "'runtime_readonly': runtime_readonly, 'private_tmpfs': private_tmpfs, "
-        "'no_capabilities': int(caps, 16) == 0, 'nested_userns_blocked': nested_userns_blocked},\n"
+        "'no_capabilities': int(caps, 16) == 0, 'nested_userns_blocked': nested_userns_blocked, "
+        "'host_env_blocked': host_env_blocked},\n"
         "      result_file)\n",
         encoding="utf-8",
     )
@@ -129,6 +132,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path):
             "private_tmpfs": True,
             "no_capabilities": True,
             "nested_userns_blocked": True,
+            "host_env_blocked": True,
         }
         assert marker.read_text(encoding="utf-8") == "homepilot-host-file-marker"
         assert not Path(f"/tmp/homepilot-{port}-probe").exists()

@@ -362,3 +362,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 영속 의존 그래프를 재사용하는 관리자 전용 `GET /api/v1/services/dependency-graph` projection을 추가했다. 선행 서비스부터 의존 단계별로 정렬하고, 실제 Health/품질과 복구 차단 조건 개수만 반환하며 URL, credentials, 원본 adapter 응답은 반환하지 않는다.
 - 응답은 최대 500 노드로 제한하며 잘림과 저장 데이터 순환 감지 상태를 명시한다. 서비스 목록 화면은 30초 간격으로 전체 지도를 표시하고 좁은 화면에서는 가로 스크롤을 허용한다. 상세 relation editor와 Worker의 실행 전 검증은 그대로 사용한다.
 - 신규 구현 검증은 관계 API 회귀 테스트, backend 전체 215 passed/1 Linux 전용 skip, Ruff, compileall, frontend typecheck/ESLint/Vitest 18개, production build, desktop/mobile 서비스 화면 E2E 2개로 확인했다. E2E는 fixture API 결과이며 실제 운영 연동 증거가 아니다. 변경 커밋의 CI/보안 workflow는 아직 실행 전이다.
+
+### AI sandbox 호스트 환경변수 격리 probe
+
+- Linux bubblewrap 통합 probe가 host filesystem, network, capabilities, nested user namespace를 확인하던 범위에 arbitrary host environment variable 제거 검증을 추가했다. probe는 합성 sentinel만 사용하며 AI provider/CLI를 실행하지 않는다.
+- Windows 로컬에서는 bwrap OS 통합 검증이 skip된다. 수정된 probe의 실제 Linux 실행은 다음 Deployment Linux Checks에서 확인해야 한다.
