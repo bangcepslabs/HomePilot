@@ -156,6 +156,29 @@ def test_gateway_response_projection_removes_inspect_secrets_and_paths():
     assert "secret" not in serialized
 
 
+def test_gateway_preserves_missing_network_counters_as_unknown():
+    projected = docker_gateway.project_docker_response(
+        f"/containers/{CONTAINER_ID}/stats?stream=false",
+        {"networks": {}, "cpu_stats": {}, "memory_stats": {}, "blkio_stats": {}},
+    )
+
+    assert projected["networks"]["aggregate"] == {"rx_bytes": None, "tx_bytes": None}
+
+
+def test_gateway_aggregates_observed_network_counters():
+    projected = docker_gateway.project_docker_response(
+        f"/containers/{CONTAINER_ID}/stats?stream=false",
+        {
+            "networks": {
+                "eth0": {"rx_bytes": 12, "tx_bytes": 34},
+                "eth1": {"rx_bytes": 56, "tx_bytes": 78},
+            }
+        },
+    )
+
+    assert projected["networks"]["aggregate"] == {"rx_bytes": 68, "tx_bytes": 112}
+
+
 @pytest.mark.parametrize(
     "headers",
     [

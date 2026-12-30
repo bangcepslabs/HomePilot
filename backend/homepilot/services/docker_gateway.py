@@ -160,6 +160,10 @@ def project_docker_response(path: str, payload):
         and item.get("op") in {"Read", "Write"}
         and _safe_counter(item.get("value")) is not None
     ]
+
+    def total(values: list[int | None]) -> int | None:
+        return sum(values) if values and all(value is not None for value in values) else None
+
     return {
         "cpu_stats": {
             "cpu_usage": {
@@ -193,8 +197,8 @@ def project_docker_response(path: str, payload):
         },
         "networks": {
             "aggregate": {
-                "rx_bytes": sum(value for value in rx_values if value is not None),
-                "tx_bytes": sum(value for value in tx_values if value is not None),
+                "rx_bytes": total(rx_values),
+                "tx_bytes": total(tx_values),
             }
         },
         "blkio_stats": {"io_service_bytes_recursive": safe_io},

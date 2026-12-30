@@ -324,3 +324,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증: frontend typecheck, ESLint, Vitest 17개, production build 통과. 가상 사무실 데스크톱/모바일 Playwright 6개 통과(드래그·저장·새로고침, 5/10/30 서비스 장면 및 상태 fixture). 전체 frontend Playwright suite 및 backend 검증은 반복하지 않았다.
 - 테스트가 기존 제품 스크린샷 4개를 같은 경로에 재기록했으나, 테스트 시작 전 clean Git baseline 파일로 복원해 기존 증거를 보존했다. 신규 제품 캡처로 주장하지 않는다.
 - 남은 항목은 방 간 경로 이동, 역할별 작업 애니메이션, 복잡한 가구 충돌 회피, 장기 자원 및 실제 GPU 측정이다. 전체 Goal은 미완료다.
+
+### 2026-12-30 Docker Gateway 누락 카운터 의미 보존
+
+- Gateway projection에서 Docker stats의 네트워크 인터페이스나 송수신 카운터가 없거나 하나라도 잘못된 경우 aggregate를 0으로 바꾸지 않고 null로 유지한다. 유효한 복수 인터페이스 카운터는 합산한다.
+- 이로써 collector/API가 측정 불가를 실제 트래픽 0으로 오인하지 않도록 했다. 신규 Gateway 단위 테스트 2개를 포함해 `tests/test_docker_gateway.py` 20개 통과, 변경 파일 Ruff 통과.
+- Docker Gateway가 Unix socket을 보유하는 구조의 daemon-wide 침해 위험은 그대로 남는다. 운영 profile 비활성화와 Docker daemon-level 권한 검증 필요 조건을 유지한다.
