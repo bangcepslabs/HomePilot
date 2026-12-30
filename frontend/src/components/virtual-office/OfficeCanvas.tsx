@@ -1,36 +1,20 @@
 import { useEffect, useRef } from "react";
-import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from "pixi.js";
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from "pixi.js";
+const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
 import { officeLayout } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
 const stateColors: Record<string, number> = { IDLE: 0x5dbe8b, WORKING: 0x58a8ec, SUCCESS: 0x61c989, WARNING: 0xf2b84b, ERROR: 0xef6b68, OFFLINE: 0x858e9b, UNKNOWN: 0xb6a3db };
-const palette = ["#478e88", "#5974c1", "#bc7758", "#805a9b", "#5286a6", "#b66b85", "#768e54", "#bf8a3c"];
-
-function charTexture(state: string, index: number, id: string, preference?: CharacterPreference) {
-  const canvas = document.createElement("canvas"); canvas.width = 40; canvas.height = 54;
-  const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("2D canvas is unavailable");
-  ctx.imageSmoothingEnabled = false;
-  const hash = [...id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
-  const coat = palette[preference?.palette ?? ((hash + index) % palette.length)] ?? palette[0]!;
-  const hair = ["#352d38", "#604338", "#353f50", "#76523f"][hash % 4] ?? "#352d38";
-  ctx.fillStyle = "#39404b"; ctx.fillRect(10, 44, 7, 9); ctx.fillRect(23, 44, 7, 9);
-  ctx.fillStyle = "#d5b393"; ctx.fillRect(7, 46, 11, 4); ctx.fillRect(22, 46, 11, 4);
-  ctx.fillStyle = coat; ctx.fillRect(6, 25, 28, 20); ctx.fillRect(2, 28, 6, 14); ctx.fillRect(32, 28, 6, 14);
-  ctx.fillStyle = "#ebc6a4"; ctx.fillRect(10, 10, 20, 18);
-  ctx.fillStyle = hair; ctx.fillRect(8, 7, 24, 10); ctx.fillRect(7, 13, 5, 8);
-  ctx.fillStyle = "#fff4df"; ctx.fillRect(13, 17, 4, 3); ctx.fillRect(23, 17, 4, 3);
-  ctx.fillStyle = "#39404b"; ctx.fillRect(15, 18, 2, 2); ctx.fillRect(24, 18, 2, 2);
-  ctx.fillStyle = "#f1d69b"; ctx.fillRect(18, 22, 4, 2);
-  ctx.fillStyle = "#e9e5dc"; ctx.fillRect(16, 30, 8, 10);
-  ctx.fillStyle = `#${(stateColors[state] ?? stateColors.UNKNOWN!).toString(16).padStart(6, "0")}`; ctx.fillRect(17, 31, 6, 6);
-  const role = preference?.role ?? ["operator", "engineer", "analyst", "archivist", "coordinator"][hash % 5];
-  if (role === "engineer") { ctx.fillStyle = "#edbd57"; ctx.fillRect(7, 7, 26, 4); ctx.fillRect(9, 4, 4, 5); ctx.fillRect(27, 4, 4, 5); }
-  if (role === "analyst") { ctx.fillStyle = "#d7eef3"; ctx.fillRect(10, 14, 7, 2); ctx.fillRect(23, 14, 7, 2); ctx.fillRect(18, 14, 4, 2); }
-  if (role === "archivist") { ctx.fillStyle = "#f2d893"; ctx.fillRect(9, 8, 22, 3); }
-  if (role === "coordinator") { ctx.fillStyle = "#e47a69"; ctx.fillRect(17, 28, 7, 5); }
-  const texture = Texture.from(canvas); texture.source.scaleMode = "nearest"; return texture;
+function makeCharacterFrames(atlas: Texture): Texture[][] {
+  const cellWidth = atlas.width / 6;
+  const cellHeight = atlas.height / 3;
+  return Array.from({ length: 3 }, (_, row) => Array.from({ length: 6 }, (_, column) => {
+    const texture = new Texture({ source: atlas.source, frame: new Rectangle(column * cellWidth, row * cellHeight, cellWidth, cellHeight) });
+    texture.source.scaleMode = "nearest";
+    return texture;
+  }));
 }
 
 function panel(g: Graphics, x: number, y: number, w: number, h: number, color: number, edge = 0x283746) {
@@ -118,7 +102,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    let textures: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; index: number }> = [];
+    let characterFrames: Texture[][] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; id: string; state: string; baseY: number; baseX: number; index: number }> = [];
     let dragX = 0; let dragY = 0; let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let signature = "";
     const scale = () => app && mount.clientWidth ? app.canvas.width / mount.clientWidth : 1;
     const point = (event: PointerEvent) => ({ x: (event.clientX * scale() - scene.x) / scene.scale.x, y: (event.clientY * scale() - scene.y) / scene.scale.y });
@@ -131,8 +115,8 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const list = servicesRef.current; const height = Math.max(470, 342 + Math.ceil(list.length / columnsRef.current) * 126); app.renderer.resize(1020, height);
       const nextSignature = `${themeRef.current}|${decorationsRef.current}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
       if (nextSignature === signature) { scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render(); return; }
-      signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: true, textureSource: true })); textures = []; characters = [];
-      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); scene.addChild(background);
+      signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: false, textureSource: false })); characters = [];
+      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x, w] of [["COMMAND", 43, 210], ["AI LAB", 380, 248], ["SERVER ROOM", 704, 270], ["MEETING", 724, 190], ["LOUNGE", 58, 92]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = label === "MEETING" || label === "LOUNGE" ? 285 : 23; scene.addChild(text); if (w < 0) break; }
       const slots = officeLayout(list.length, columnsRef.current);
@@ -142,9 +126,17 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
         c.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); c.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); c.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); c.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);
         c.roundRect(pos.x - 30, pos.y - 8, 60, 34, 4).fill(0x35404c); c.rect(pos.x - 25, pos.y - 3, 50, 24).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); c.rect(pos.x - 21, pos.y + 1, 42, 16).fill(themeRef.current === "dark" ? 0x162832 : 0x203f4b); c.rect(pos.x - 17, pos.y + 5, 25, 2).fill(0x79d0d3); c.rect(pos.x - 17, pos.y + 10, 35, 2).fill(0xe9d78b);
         c.roundRect(pos.x - 19, pos.y + 29, 38, 6, 2).fill(0xd8c9ab); c.rect(pos.x - 8, pos.y + 31, 17, 2).fill(0x667583);
-        c.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); c.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); c.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b); scene.addChild(c);
+        c.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); c.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); c.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b); c.cacheAsTexture(true); scene.addChild(c);
         const preference = preferencesRef.current[id];
-        if (item.state !== "OFFLINE") { const texture = charTexture(item.state, index, id, preference); textures.push(texture); const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, index }); }
+        if (item.state !== "OFFLINE" && characterFrames.length) {
+          const hash = [...id].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 7);
+          const identity = (preference?.palette ?? hash + index) % 6;
+          const pose = item.state === "WORKING" ? 1 : item.state === "WARNING" || item.state === "ERROR" ? 2 : 0;
+          const texture = characterFrames[pose]?.[identity];
+          if (texture) {
+            const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45; scene.addChild(sprite); characters.push({ sprite, id, state: item.state, baseY: sprite.y, baseX: sprite.x, index });
+          }
+        }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
         const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
         const status = new Text({ text: item.state, style: new TextStyle({ fontFamily: "system-ui", fontSize: 9, fill: stateColors[item.state] ?? stateColors.UNKNOWN! }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
@@ -154,8 +146,11 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     };
     redrawRef.current = draw;
     void (async () => { try {
+      const atlas = await Assets.load<Texture>(characterAtlasUrl);
+      characterFrames = makeCharacterFrames(atlas);
+      if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; }
       const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), background: themeRef.current === "dark" ? "#29333f" : "#c8bfae", antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
-      if (cancelled) { next.destroy(true); return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
+      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
         frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
@@ -170,7 +165,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);
       mount.dataset.ready = "true"; readyRef.current(true);
     } catch { if (!cancelled) readyRef.current(false); } })();
-    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: true, textureSource: true }); mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
+    return () => { cancelled = true; cleanupVisibility(); observer?.disconnect(); app?.stop(); if (appRef.current === app) appRef.current = null; app?.destroy(true, { children: true, texture: false, textureSource: false }); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; mount.removeEventListener("pointerdown", down); mount.removeEventListener("pointermove", move); mount.removeEventListener("pointerup", up); mount.removeEventListener("pointercancel", up); };
   }, []);
   const sceneHeight = Math.max(470, 342 + Math.ceil(services.length / columns) * 126);
   return <div className="office-canvas-wrap"><div className="office-canvas" data-testid="office-canvas" ref={mountRef} style={{ aspectRatio: `1020 / ${sceneHeight}` }} role="img" aria-label={`Virtual office with ${services.length} registered services`} /></div>;

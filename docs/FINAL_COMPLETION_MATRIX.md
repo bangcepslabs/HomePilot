@@ -4,7 +4,7 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 부분 완료 | 장기 브라우저 자원 측정 및 실제 GPU 확인 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 6개 원본 외형·3개 포즈 적용, 부분 완료 | 개별 서비스 30종 외형, 이동 상호작용, 장기 자원/실제 GPU 측정 |
 | 2 | 사무실 구역·배치·장면 | 부분 완료 | 사용자 화면에서 최종 구성 검토 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
@@ -23,17 +23,25 @@
 | 17 | Codex CLI provider | 실제 호출 금지 | OS sandbox·계정 정책·과금 조건 검증 후 판단 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | 구현 | 물리 GPU와 브라우저 자원 측정 |
+| 20 | 가상 사무실 Pixi 렌더링 | SwiftShader 5/10/30 단기 측정 완료 | CPU/RAM/heap, 장기 측정, 물리 GPU 확인 |
 | 21 | PWA·모바일 | 구현 일부 | 기기별 설치·오프라인 정책 검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
-| 24 | 백업·복원·롤백 | 스크립트/테스트 준비 | Ubuntu 격리 환경과 실제 보존 정책 검증 |
-| 25 | Linux 배포 자동화 | 구성 및 격리 테스트 준비 | 통합 Linux workflow 최신 실행 필요 |
+| 24 | 백업·복원·롤백 | Linux 격리 lifecycle CI 성공 | Ubuntu 환경 및 실제 보존 정책 검증 |
+| 25 | Linux 배포 자동화 | 구성 및 Linux 사전 검증 성공 | 실제 Ubuntu 설치 경로·권한·systemd/재부팅 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 단계별 evidence 존재 | 최신 HEAD 기준 전체 CI/Gitleaks/Trivy/SBOM 확인 |
 
 ## 현재 작업 게이트
 
-- 실제 FastAPI/SQLite recovery 통합 데모 workflow는 구성 중이며, 성공으로 판정하려면 Linux runner의 전체 job 결과가 필요하다.
+- 실제 FastAPI/SQLite recovery 통합 데모 및 Linux 배포 사전 검증은 run `52539910685`에서 성공했다. 이는 격리 runner 검증이며 운영 배포 성공을 뜻하지 않는다.
 - 과거 Gitleaks 전체 이력 탐지는 공개 이미지 GPG 메타데이터 및 과거 fixture/문서 문자열을 포함한다. 현재 checkout 결과와 이력 결과를 분리한다.
 - 운영 Docker control, 운영 Executor, Ubuntu 배포, 외부 연동은 개발 완료 매트릭스와 별도로 운영 승인 및 실환경 검증을 요구한다.
+- 데모 Compose 정의는 `internal: true` egress 차단과 Linux workflow 검사 단계를 포함한다. 최신 workflow 결과는 push 후 확인한다. 실행 중이던 로컬 demo network는 재생성하지 않아 기존 네트워크 설정을 유지한다.
+
+## 2026-12-30 추가 증거
+
+- 새 캐릭터 atlas 및 demo egress 설정은 `AUTONOMOUS_PROGRESS.md` 최신 절과 `PHASE_8_REPORT.md`에 조건/한계를 포함해 기록했다.
+- egress Compose 설정은 로컬 JSON 검사에 통과했다. 기존 실행 demo network는 바꾸지 않았으며 egress 차단은 아직 미적용이다.
+- 가상 사무실은 6개 raster 외형과 IDLE/WORKING/alert 포즈를 갖췄지만 30개 서비스마다 독립된 고유 캐릭터를 제공하지 않고, 걷기·경로·방 상호작용과 사용자 자유 배치는 미완료다.
+- 성능 수치는 headless SwiftShader 단기 관측으로 한정한다. 실물 GPU, 브라우저 CPU/RAM/heap, 90분 Full Soak 증거는 없다.

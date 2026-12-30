@@ -1,5 +1,12 @@
 # HomePilot 제품 범위 점검
 
+## 2026-12-30 검증 및 UI 변경 추가
+
+- 6개 외형의 원본 raster character atlas와 대기/작업/주의 포즈를 추가했다. 30개 service마다 별도 artwork는 아니며 캐릭터 이동, 걷기 frame, 방 상호작용은 구현되지 않았다.
+- 5/10/30개 단기 측정과 로컬 스크린샷을 `AUTONOMOUS_PROGRESS.md`에 조건과 함께 기록했다. SwiftShader headless 결과이므로 실제 GPU 성능을 대표하지 않는다.
+- Demo Compose의 새 network 정의는 외부 egress를 차단하게 했지만 현재 실행 중인 기존 container/network에는 적용하지 않았다. 다음 기동 전 격리된 새 project로 확인할 필요가 있다.
+- Phase 8 Linux CI 성공은 격리 runner 증거다. Ubuntu 운영, daemon 수준 Docker 권한, 운영 Executor, AI OS sandbox, 서비스 간 dependency graph는 계속 미완료다.
+
 이 표는 현재 코드와 검증 증거를 기준으로 사용자가 보게 되는 기능의 완성도를 구분한다. “구현”은 코드가 존재한다는 뜻이며 운영 환경 검증 완료를 의미하지 않는다.
 
 상태 의미는 다음과 같다.
@@ -66,3 +73,11 @@
 | 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
 
 현재 checkout에서는 backend pytest 170개, Ruff, compileall, frontend typecheck/ESLint/Vitest 10개/production build, Docker Compose 설정 및 추적 파일 Gitleaks snapshot을 실행했다. 실제 FastAPI/SQLite 브라우저 통합 Linux job은 workflow에 추가했으며, runner 결과가 나기 전에는 통과로 판정하지 않는다.
+# 2026-12-30 Goal 재점검 추가사항
+
+- 이전 “Linux workflow 대기” 표현은 최신 Phase 8 증거로 갱신한다. run `52539910685`의 격리 Linux 배포 lifecycle 및 실제 FastAPI/SQLite 브라우저 시나리오는 성공했다. 운영 Ubuntu는 미검증이다.
+- 현재 Compose 데모 설정은 egress 차단을 위해 `demo-bridge`를 internal network로 변경했다. 실행 중인 로컬 demo의 네트워크는 `Internal=false`로 확인됐지만 기존 컨테이너를 재생성하지 않았으므로 설정 적용 전 상태다.
+- 실제 브라우저 baseline은 30개 MOCK 서비스에서 데스크톱/모바일 및 light/dark로 저장했다. 반복된 기하학적 캐릭터와 고정 좌석이 확인되어 시각 완성도, 고유 애니메이션, 이동·상호작용은 여전히 부분 완료다.
+- Docker Collector는 직접 Docker socket 접근 구조라서 최소 권한 경계가 아니다. 운영 기본 비활성 상태를 유지한다. Recovery executor의 guard/replay store는 존재하지만 외부 transport/runtime 연결은 없다. Codex CLI에는 앱 수준 read-only 옵션이 있으나 OS sandbox로 확인되지 않았다.
+- Service 모델에는 일반적인 서비스 간 dependency relation이 없으며, recovery 정책의 안전성 확인 boolean은 dependency graph를 대체하지 않는다.
+- 27개 완료 매트릭스의 전체 상태는 `FINAL_COMPLETION_MATRIX.md`를 기준으로 하며, Phase 9 장기 운영 자동화와 90분 Full Soak은 남아 있다.

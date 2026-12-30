@@ -46,6 +46,7 @@ services:
 networks:
   demo-bridge:
     driver: bridge
+    internal: true
 
 volumes:
   demo-data: {}

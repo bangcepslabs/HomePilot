@@ -2,7 +2,7 @@
 
 ## 사용 에셋
 
-Phase 4 화면은 외부 게임 에셋, CDN 이미지, 유료 이미지 API, 제3자 캐릭터 스프라이트를 사용하지 않습니다. 캐릭터 픽셀 패턴과 가구 도형은 `frontend/src/components/virtual-office/OfficeCanvas.tsx`의 Canvas 2D 코드로 HomePilot 화면에 맞게 생성합니다. 생성된 텍스처는 브라우저 메모리에만 존재하고 원본 파일이나 외부 서비스에서 내려받지 않습니다.
+Phase 4 화면은 외부 게임 에셋, CDN 이미지, 유료 이미지 API, 제3자 캐릭터 스프라이트를 사용하지 않습니다. `frontend/src/assets/office-characters-v1.png`는 HomePilot용으로 새로 생성한 원본 픽셀 아트 캐릭터 시트이며, 6개 외형과 대기·작업·주의 포즈를 포함합니다. 서비스 상태에 따라 포즈를 선택하고, 외형 선택은 캐릭터 ID에 연결됩니다. 가구와 장면의 일부는 `OfficeCanvas.tsx`에서 PixiJS 그래픽으로 구성합니다. 외부 런타임 URL은 사용하지 않습니다.
 
 화면 내 UI 아이콘은 기존 `lucide-react` 의존성을 재사용합니다. PixiJS는 `pixi.js@8.24.0`으로 고정된 런타임 의존성입니다. 해당 라이브러리의 라이선스 및 고지 사항은 설치된 패키지의 `LICENSE`와 배포된 npm 패키지 메타데이터를 기준으로 확인합니다. 의존성 라이선스 검토를 위한 도구 결과는 Phase 4 검증 보고서에 실제 실행 결과와 함께 기록합니다.
 

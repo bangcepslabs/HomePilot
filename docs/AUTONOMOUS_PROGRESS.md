@@ -52,3 +52,19 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 복원 실패 원인은 runner 소유 `0600` 백업을 다른 UID의 비루트 컨테이너가 bind mount로 읽을 수 없었던 점이다. stdin으로 전달해 컨테이너 내부에서 권한을 유지하고, 복원 검증 후 unique destination에 기록하도록 수정했다. 사전 점검은 설정 포트를 Docker 소유권 검사보다 먼저 읽도록 수정했다.
 - Full Soak은 push workflow에서 실행되지 않았고 90분 검증으로 간주하지 않는다.
 - Ubuntu 실서버, TLS/reverse proxy, 실제 Host Agent 및 daemon 권한 경계, 실제 외부 adapter/알림/AI 연동, 운영 안정성은 검증하지 않았다. 운영 배포는 수행하지 않았다.
+
+## 2026-12-30 전체 Goal 지속 작업
+
+이 절의 상태는 이전 절에 남아 있는 “Linux workflow 미확인” 문구를 대체한다.
+
+- 기준 브랜치 `feature/phase-8-deployment`, 시작 SHA `295cb012ac81e5149921fe0e38e6ec36c1bc8c01`, 원격과 동일하고 시작 시 작업 트리는 clean이었다.
+- 기존 Linux 배포 사전 검증과 기본/Docker 보안 CI 결과는 변경 없이 재사용한다. CI 링크는 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/52539910621), [Docker 통합 및 보안](https://github.com/bangcepslabs/HomePilot/actions/runs/52539910684), [Linux 배포 검증](https://github.com/bangcepslabs/HomePilot/actions/runs/52539910685)이다.
+- 제품 감사에서 Docker Collector가 daemon socket을 직접 읽고, Recovery transport와 OS 수준 AI sandbox는 운영 연결점이 없으며, service dependency 관계 모델도 없음을 다시 확인했다. 이 경계는 운영 기본 비활성으로 유지한다.
+- `deploy/compose.demo.yaml`의 `demo-bridge`를 `internal: true`로 바꾸고 Linux workflow에 설정 검증을 추가했다. 로컬 `docker compose config --format json` 검사에서 internal network, `127.0.0.1` 포트 바인딩, executor disabled 설정이 확인됐다. workflow 결과는 이 변경이 포함된 커밋의 실행 후 기록한다.
+- 기존 `homepilot-ui-demo-app-1`은 이 작업 시작 전에 실행 중이었고, 기존 네트워크는 `Internal=false`였다. 컨테이너나 네트워크를 재생성하지 않았으므로 새 egress 제한은 아직 실행 중인 기존 demo에 적용되지 않았다. 격리 Compose 설정과 기존 실행 리소스의 상태를 혼동하지 않는다.
+- `/demo/office` 실제 브라우저 baseline을 30개 MOCK 서비스로 데스크톱/모바일, light/dark 네 가지 PNG로 저장했다. 30개 배치와 설정 패널은 보이나 캐릭터는 반복된 기본 도형이며 자유 이동/공간 상호작용은 확인되지 않았다. 모바일은 30개 배치가 축소되어 긴 세로 스크롤을 요구한다. 이 증거는 `artifacts/verification/autonomous/office-baseline/`에 로컬 보존하며 Git에는 넣지 않는다.
+- 아직 미완료인 제품 작업에는 Docker daemon 권한 경계, 운영 Executor transport/독립 allowlist/replay 실제 실행 경로, AI OS 격리, 서비스 의존 관계, 캐릭터별 자산과 이동 애니메이션, 사용자 배치 저장·복원, Phase 9 장기 자동화가 포함된다. 구현 및 검증 가능한 범위와 운영 환경 의존 작업을 구분해 계속 진행한다.
+- 90분 Full Soak은 아직 실행하지 않았다. Trivy DB revision과 전체 Git 이력 Gitleaks는 미확인이다. Phase 8 운영 배포, 외부 서비스/AI/알림, 실제 Docker 제어도 수행하지 않았다.
+- 후속으로 새 원본 픽셀 캐릭터 atlas를 추가했다. 6개 외형을 대기·작업·주의 포즈에 연결했고 사용자 설정에서 외형을 고를 수 있다. 정적인 방과 가구는 Pixi cache-as-texture를 사용한다. 실제 브라우저에서 캐릭터 렌더링과 설정 패널을 확인했고 JS console/page error는 없었다. `artifacts/verification/autonomous/office-v2/desktop-30-cached.png`, `mobile-30-cached.png` 및 performance JSON은 로컬 증거다.
+- 동일 headless Chromium SwiftShader 조건(1440×1000, DPR 1, 30 FPS cap, 2초 warm-up 뒤 8×1초 샘플)에서 5/10/30 서비스의 측정 frame mean은 각각 34.02/34.03/35.03ms였다. 10개 구간의 ticker 평균은 28.75 FPS였으며 5/30개는 반올림 ticker 표시에 영향을 받아 약 29 FPS의 frame mean과 함께 해석한다. 이는 GPU 측정이 아니며, 과거 “약 20 FPS” 기록은 같은 샘플링 방법이 아니므로 개선률을 직접 주장하지 않는다. 브라우저 프로세스 CPU/RAM과 JS heap은 아직 미측정이다.
+- 새 atlas를 추가한 production build에서 기본 JS entry는 373.66 kB (gzip 114.06 kB), Pixi `OfficeCanvas` lazy chunk는 318.37 kB (gzip 100.35 kB), PNG atlas는 1,270.91 kB였다. 사무실 lazy 경로 외의 초기 화면에 atlas가 포함되지 않는 것을 build output으로 확인했다.

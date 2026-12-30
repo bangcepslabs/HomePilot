@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
 import { combineOfficeServices, officeLayout, officeState, serviceRole } from "./model";
-import { safeDisplayName } from "./officePreferences";
+import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
   id: "sample", name: "Sample", service_type: "APPLICATION", description: null, target_url: null,
@@ -42,5 +42,11 @@ describe("virtual office status mapping", () => {
     expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");
     expect(safeDisplayName("   ", "Service name")).toBe("Service name");
     expect(safeDisplayName("x".repeat(80), "fallback")).toHaveLength(32);
+  });
+  it("limits the selected character appearance to the six bundled sprite variants", () => {
+    const store = useOfficePreferences.getState();
+    store.saveCharacter("sprite-test", { name: "Sprite", role: "engineer", palette: 7, bubble: true, animation: true });
+    expect(useOfficePreferences.getState().getCharacter("sprite-test", "Sprite").palette).toBe(5);
+    useOfficePreferences.getState().reset();
   });
 });

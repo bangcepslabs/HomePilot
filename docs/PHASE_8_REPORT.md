@@ -80,3 +80,19 @@ Linux integration workflow에서 API server port를 바꿨지만 Vite proxy targ
 - Ubuntu 26.04.1 실서버 사양 및 기존 서비스 충돌은 실제 서버 접속 없이 미검증으로 남는다.
 - HTTPS/reverse proxy, systemd Host Agent, Docker daemon 권한 경계, 운영 Executor, 실제 외부 서비스 및 알림/AI 연결, 운영 환경 장기 안정성은 미검증이다.
 - Phase 8-A의 회사 PC/Linux runner 배포 준비 및 격리 lifecycle 검증은 완료됐으나 Phase 8 전체 또는 운영 배포 완료로 간주하지 않는다. Phase 8-B 이후 작업은 별도 승인 범위에 따른다.
+
+## 2026-12-30 전체 Goal 연속 작업
+
+### 데모 egress 설정
+
+`deploy/compose.demo.yaml`의 전용 `demo-bridge`에 `internal: true`를 설정했다. Linux deployment workflow는 Compose JSON에서 internal network, `127.0.0.1` publish IP, 외부 알림 비활성, Codex 비활성 및 Executor 비활성을 확인한다. 로컬 Compose 구성 검사는 통과했다. 당시 실행 중이던 `homepilot-ui-demo-app-1` 및 network는 재생성하지 않았다. 그 network는 읽기 전용 inspect에서 `Internal=false`였으므로 새 설정은 향후 격리 Compose 실행 때 적용된다. 현재 컨테이너의 egress 제한은 미적용 상태다.
+
+### 가상 사무실 캐릭터와 렌더링
+
+- 새 로컬 atlas `frontend/src/assets/office-characters-v1.png`에는 6개 외형, 대기·작업·주의 3개 포즈가 있다. 실제 service character state에 맞춰 포즈를 바꾸고 외형 설정을 atlas identity에 연결했다. 비활성 서비스는 기존 정책대로 빈자리로 남는다.
+- 방 배경과 각 책상 정적 그래픽은 texture cache를 사용한다. React/TypeScript lint/typecheck/Vitest/build 모두 통과했고 browser smoke에서 30개 MOCK 서비스의 canvas readiness 및 console/page error 0건을 확인했다.
+- 측정 조건: headless Chromium SwiftShader, viewport 1440×1000, DPR 1, ticker cap 30, scenario별 2초 warm-up과 8초 샘플. 결과: 5개 frame mean 34.02ms, 10개 34.03ms, 30개 35.03ms. 10개 ticker FPS 평균은 28.75이며 5/30개 ticker 숫자는 반올림 상태를 포함한다. software renderer 결과만 확인했으며 실제 GPU, 브라우저 프로세스 CPU/RAM, JS heap은 미측정이다. 과거 20 FPS 기록은 동일한 측정 프로토콜이 아니므로 전후 개선율로 주장하지 않는다.
+- 화면 증거는 로컬 ignored 경로 `artifacts/verification/autonomous/office-v2/`에 저장했다. 30개 상태 화면과 모바일 폭에서 가로 overflow는 발견하지 않았고 긴 세로 화면은 유지된다. atlas는 OfficeCanvas lazy chunk 경로에만 연결된다.
+- 최신 local build: entry JS 373.66 kB (gzip 114.06 kB), OfficeCanvas JS 318.37 kB (gzip 100.35 kB), atlas PNG 1,270.91 kB. 이미지 크기와 기존 Phase 3 대비 증가량은 계산 기준이 달라 직접 비교하지 않았다.
+
+이 변경 커밋의 workflow 결과는 push 후 확인한다. Full Soak, Trivy/Gitleaks 전체 이력 검사는 실행하지 않았다.
