@@ -202,3 +202,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 증거 / 제한 |
 |---|---|---|
 | 실제 FastAPI 관측 기반 모바일 UI 갱신 | 부분 증거 | 격리 FastAPI/SQLite와 loopback fixture에서 desktop WORKING 후 390×844 mobile SUCCESS polling을 확인. `artifacts/verification/autonomous/live-office/phase8-office-state-flow.json`, `phase8-live-office-working.png`, `phase8-live-office-success-mobile.png`. `documentElement.scrollWidth <= 390`. E2E live scenario 통과, typecheck/ESLint/Vitest 29 통과. 운영 데이터/서비스가 아니며 실제 이동 animation, 모든 화면의 모바일 품질, 전체 통합/장기 검증을 뜻하지 않는다. |
+
+### 2026-12-31 모바일 실제 API 검증 커밋 CI 완료
+
+| 커밋 | 기본 CI | Linux deployment | Docker 통합·보안 | 비고 |
+|---|---|---|---|---|
+| `3fe1b31bd1b15432a2af282035f1149a94b8b0f1` | [52827575874 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52827575874) | [52827575964 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52827575964) | [52827576046 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52827576046) | Backend/frontend/browser integration, Linux deployment lifecycle/egress, Docker integration/image-security/security-audit 성공. `full-soak-once` skip; 장시간 soak을 수행한 것은 아님. |
