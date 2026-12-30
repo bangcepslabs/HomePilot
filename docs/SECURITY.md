@@ -4,7 +4,7 @@ HomePilot API와 일반 Collector에는 Docker Socket을 마운트하지 않는�
 
 Gateway는 프로세스 수준 요청 allowlist이며 daemon 권한 경계가 아니다. Collector 침해만으로 Socket에 직접 접근하지 못하도록 분리했지만 Gateway 침해 시 daemon-wide 권한이 남는다. 운영 활성화는 금지한다. Docker read-only bind mount도 daemon 권한을 제한하지 않는다. daemon Authorization Plugin 등 daemon 측 enforcement는 Ubuntu 운영 검증 전까지 미완료다.
 
-실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Gateway allowlist/응답 projection은 해당 runner에서 확인했지만 daemon Authorization Plugin과 Ubuntu 실서버 권한은 미검증이며 운영 활성 조건을 충족하지 않는다.
+실제 Docker 연동은 격리 GitHub-hosted runner에서만 검증한다. 운영 서버와 운영 credentials는 Actions에 연결하지 않는다. Gateway allowlist/응답 projection은 해당 runner에서 확인했다. 별도 AuthZ plugin prototype은 TLS collector identity에 한정된 HTTP GET을 daemon 요청 단계에서 거부·허용하도록 구성했지만, 격리 nested daemon workflow가 성공하기 전까지 daemon-enforced 동작은 미검증이다. Docker AuthZ는 native gRPC 및 HTTP Upgrade 이후 stream을 제한하지 않으며, admin TLS identity는 daemon 전권이다. Ubuntu 운영 권한 경계와 운영 활성 조건은 미완료다.
 
 ## Phase 8-A 운영 배포 기본값
 
@@ -60,7 +60,7 @@ AI Provider? ?? Rule?? Codex CLI? ?? ?????. Phase 7 ??? Mock/Rule? ???? ?? AI, ?
 
 Host Agent는 전용 bearer token 파일과 Agent/host ID, bounded DTO, 64 KiB body limit, 요청 속도/시각 제한 및 sequence 중복 방지를 적용합니다. 관리자 session cookie를 Agent 인증에 사용하지 않습니다. Agent 프로세스가 침해되면 공격자는 해당 호스트 관측값의 진실성을 훼손할 수 있지만 API route는 임의 명령이나 Docker 요청을 받지 않습니다.
 
-Docker Gateway는 별도 프로세스에서 Docker Socket을 보유하고 고정 GET 경로만 중계합니다. 일반 Collector는 Socket을 마운트하지 않습니다. 이 allowlist는 daemon 권한을 줄이지 않으며 Gateway 침해 시 daemon-wide 권한이 남으므로 운영 profile을 비활성으로 유지합니다. daemon Authorization Plugin 등 실제 daemon enforcement는 아직 미완료입니다. Recovery Executor는 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
+Docker Gateway는 별도 프로세스에서 Docker Socket을 보유하고 고정 GET 경로만 중계합니다. 일반 Collector는 Socket을 마운트하지 않습니다. 이 allowlist는 daemon 권한을 줄이지 않으며 Gateway 침해 시 daemon-wide 권한이 남으므로 운영 profile을 비활성으로 유지합니다. 격리 검증용 daemon AuthZ plugin prototype은 별도 문서에 제한과 검사 상태를 기록합니다. 이 plugin의 Collector identity는 고정 HTTP GET만 허용하고, 관리자 identity는 전권이며 gRPC/Upgrade stream은 보호하지 못하므로 운영 경계로 승인되지 않았습니다. Recovery Executor는 TEST loopback HTTP transport를 통해 HMAC, 짧은 만료, 별도 파일 allowlist, target/dependency fingerprint, 승인 reference와 SQLite durable replay claim을 실제 Worker 요청 경로에서 검사합니다. transport listener와 replay 파일은 테스트 전용이며 운영 Compose에는 포함하지 않습니다. TEST fixture 외의 실제 서비스 제어는 구현하지 않았고 운영 제어 호출은 0건입니다.
 
 Compose secret 파일은 권한이 제한된 read-only 파일 전달이며 저장 시 암호화를 의미하지 않습니다. 실제 소유자/mode, 백업 포함 여부, 회전 및 폐기는 Ubuntu 운영 절차에서 검증해야 합니다. 기존 Phase 임시 인증정보를 재사용하지 않았습니다.
 

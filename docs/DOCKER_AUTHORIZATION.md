@@ -1,12 +1,20 @@
 # Docker Collector 권한 경계
 
-## Phase 8-C 결정
+## Phase 8-C 결정 및 Phase 8-A AuthZ prototype
 
 현재 `docker_collector.py`는 Docker socket에 접근 가능한 projection process입니다. method/path/projection 필터는 앱 경계의 노출을 줄이지만 daemon 권한을 제한하지 않으며, process 침해 시 daemon 전체 권한이 남습니다. 단순히 socket을 Collector 컨테이너에만 mount하는 것을 권한 최소화로 취급하지 않습니다.
 
 안전한 운영 경계로는 daemon Authorization Plugin이 요청을 기본 거부하고 목록·inspect·stats에 필요한 제한된 GET만 허용하는 구성이 가장 적합합니다. Docker 공식 문서는 AuthZ plugin의 요청/응답 callback을 정의하지만, 실제 plugin 배포는 daemon 설정과 재시작을 요구할 수 있고 응답 projection 자체는 담당하지 않습니다. 따라서 plugin과 별도 projection process가 모두 필요하며, daemon 변경 전 disposable Linux daemon에서 경로 정규화, API version, query, encoded path, Upgrade/stream, write endpoint 차단을 검증해야 합니다.
 
-Phase 8-C에서는 기존 collector 권한을 운영에 활성화하지 않았고 AuthZ plugin을 설치하거나 daemon을 변경하지 않았습니다. `deploy/compose.yaml`은 socket을 제공하지 않으며 Collector overlay도 운영 기본 구성에 없습니다. 운영 권한 경계는 미완료입니다.
+Phase 8-C에서는 기존 collector 권한을 운영에 활성화하지 않았고 AuthZ plugin을 설치하거나 daemon을 변경하지 않았습니다. `deploy/compose.yaml`은 socket을 제공하지 않으며 Collector overlay도 운영 기본 구성에 없습니다.
+
+Phase 8-A 자율 개발에서 `docker_authz_plugin.py`와 systemd/spec/config templates를 추가했습니다. plugin은 Docker AuthZ Unix RPC protocol을 처리하고 TLS 인증서 subject만 신뢰합니다. TLS `homepilot-collector` subject는 fixed API v1.41 list/inspect/stats GET만 허용하고, body, write/control method, unknown route, encoded/normalized route, Upgrade 요청을 거부합니다. `homepilot-admin` TLS subject는 daemon admin identity로 전체 HTTP API 접근을 허용합니다. Unix socket 호출은 subject가 없으므로 기본 거부됩니다. 운영 적용 전에는 기존 CLI/automation을 확인하고 관리자 TLS identity 경로를 준비해야 합니다.
+
+AuthZ response callback은 응답을 마스킹하거나 projection하지 않습니다. Collector key는 projection Gateway에만 제공하고, Gateway의 allowlist DTO projection이 env 및 원본 inspect 필드를 제거해야 합니다. Collector나 HomePilot API에는 Docker socket 또는 client key를 연결하지 않습니다.
+
+현재 prototype을 운영 경계로 승인하지 않습니다. Docker 공식 문서는 Authorization Plugin이 native gRPC 호출을 authorize하지 않고, HTTP Upgrade 이후 stream을 검사하지 않으며, non-JSON body를 볼 수 없다고 명시합니다. AuthZ와 TLS identity를 추가해도 Gateway compromise 시 daemon API 접근의 잔여 위험이 남습니다. 운영 기본 비활성화를 유지하고, gRPC/HTTP2 접근을 같은 principal로 제한할 수 있는 추가 daemon/network boundary를 검증하지 못하면 이 방식만으로 운영 활성화하지 않습니다.
+
+`tests/test_docker_authz_plugin.py`는 unit/wire contract를 검증합니다. `scripts/ci_docker_authz_integration.py`는 GitHub-hosted Linux runner에서만 허용되는 disposable nested daemon을 대상으로 TLS subject 분리, 실제 list/inspect/stats, mutation denial, unknown identity, encoded path, denied-write 이후 daemon 상태를 확인하도록 구성했습니다. Windows 개발 Docker daemon을 선택하거나 Ubuntu 운영 daemon을 변경하지 않습니다. Linux workflow run에서 이 새 검증이 성공하기 전까지 실제 daemon 경계는 미검증입니다.
 
 공식 근거: [Docker authorization plugins](https://docs.docker.com/engine/extend/plugins_authorization/), [Docker plugin API](https://docs.docker.com/engine/extend/plugin_api/).
 
@@ -32,4 +40,4 @@ API container는 Docker socket을 받지 않는다. production Compose에는 Col
 
 POST/PUT/PATCH/DELETE/HEAD/OPTIONS/TRACE/CONNECT, start/stop/restart/delete/create, exec/attach, archive/copy, image pull/remove, volume/network, build/prune, daemon 설정과 모든 미등록 경로·query/version은 거부되어야 한다. 요청 응답은 공개하지 않는다. 실 daemon positive/negative 검사는 격리 GitHub Linux runner에서만 해야 하며 이번 단계의 Windows 로컬 검증은 실제 daemon 권한 경계를 입증하지 않는다.
 
-Phase 8-D에서 disposable daemon을 사용해 정상 목록/health/stats 및 모든 금지 요청, path normalization, 민감정보 projection, collector outage 시 API 지속 동작을 검사한다. Phase 8-E 이전 운영 AuthZ Plugin 검증과 기존 daemon 적용은 미완료다.
+격리 runner에서 disposable daemon을 통해 정상 목록/inspect/stats 및 금지 요청을 검사한다. Docker AuthZ plugin은 raw inspect 응답을 숨기지 않으므로 민감정보 제거는 별도 Gateway projection 검증 대상이다. Collector outage 시 API 지속 동작도 기존 Docker 통합 workflow에서 분리해 확인한다. Ubuntu 운영 daemon에 AuthZ 적용, TLS client identity migration, native gRPC/stream 경계는 미완료다.

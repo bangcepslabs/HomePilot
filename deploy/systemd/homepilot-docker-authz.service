@@ -1,0 +1,35 @@
+[Unit]
+Description=HomePilot Docker Engine HTTP authorization policy
+Before=docker.service
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=homepilot-docker-authz
+RuntimeDirectoryMode=0700
+EnvironmentFile=-/etc/homepilot/docker-authz.conf
+Environment=HOMEPILOT_DOCKER_AUTHZ_SOCKET=/run/homepilot-docker-authz/authz.sock
+ExecStart=/usr/bin/python3 /opt/HomePilot/backend/homepilot/services/docker_authz_plugin.py
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=10s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

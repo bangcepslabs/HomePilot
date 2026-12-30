@@ -1,0 +1,145 @@
+import json
+import socket
+import socketserver
+import threading
+
+import pytest
+from homepilot.services import docker_authz_plugin
+from homepilot.services.docker_authz_plugin import authorize_request
+
+CONTAINER_ID = "abcdef0123456789"
+
+
+def request(
+    *,
+    user: str = "homepilot-collector",
+    auth_method: str = "TLS",
+    method: str = "GET",
+    uri: str = "/v1.41/containers/json?all=1&limit=200",
+    body: str = "",
+    headers: dict | None = None,
+) -> dict:
+    return {
+        "User": user,
+        "UserAuthNMethod": auth_method,
+        "RequestMethod": method,
+        "RequestURI": uri,
+        "RequestBody": body,
+        "RequestHeader": headers or {},
+    }
+
+
+def test_collector_can_read_only_exact_container_projection_inputs():
+    routes = (
+        "/v1.41/containers/json?all=1&limit=200",
+        "/v1.41/containers/json?limit=200&all=1",
+        f"/v1.41/containers/{CONTAINER_ID}/json",
+        f"/v1.41/containers/{CONTAINER_ID}/stats?stream=false",
+    )
+    for uri in routes:
+        allowed, reason = authorize_request(request(uri=uri))
+        assert allowed, (uri, reason)
+
+
+def test_collector_denies_writes_control_exec_and_unknown_routes():
+    requests = (
+        request(method="POST", uri="/v1.41/containers/create"),
+        request(method="POST", uri=f"/v1.41/containers/{CONTAINER_ID}/start"),
+        request(method="DELETE", uri=f"/v1.41/containers/{CONTAINER_ID}"),
+        request(method="POST", uri="/v1.41/containers/create?name=probe"),
+        request(method="POST", uri="/v1.41/containers/abcdef012345/exec"),
+        request(uri=f"/v1.41/containers/{CONTAINER_ID}/stats?stream=true"),
+        request(uri="/v1.41/images/json"),
+        request(uri="/grpc"),
+        request(uri="/v1.41/containers/json?all=1&limit=200&filters=%7B%7D"),
+    )
+    assert all(not authorize_request(item)[0] for item in requests)
+
+
+def test_collector_denies_noncanonical_paths_and_upgrade_requests():
+    requests = (
+        request(uri=f"/v1.41//containers/{CONTAINER_ID}/json"),
+        request(uri=f"/v1.41/containers/%2e%2e/{CONTAINER_ID}/json"),
+        request(uri=f"/v1.41/containers/{CONTAINER_ID}/../json"),
+        request(uri=f"/v1.41/containers/{CONTAINER_ID}/json?size=1"),
+        request(uri="http://daemon/v1.41/containers/json?all=1&limit=200"),
+        request(
+            uri=f"/v1.41/containers/{CONTAINER_ID}/json",
+            headers={"Upgrade": ["tcp"], "Connection": ["Upgrade"]},
+        ),
+        request(body="eyJIb3N0Q29uZmlnIjp7fX0="),
+    )
+    assert all(not authorize_request(item)[0] for item in requests)
+
+
+def test_unix_or_unknown_identity_is_denied_and_admin_is_explicit_tls_identity():
+    assert not authorize_request(request(auth_method=""))[0]
+    assert not authorize_request(request(user="", auth_method=""))[0]
+    assert not authorize_request(request(user="another-client"))[0]
+    assert authorize_request(
+        request(user="homepilot-admin", method="POST", uri="/v1.41/containers/create")
+    )[0]
+    assert not authorize_request(
+        request(user="homepilot-admin", auth_method="", method="POST")
+    )[0]
+
+
+def test_malformed_plugin_request_is_denied():
+    assert not authorize_request({})[0]
+    assert not authorize_request({"User": [], "UserAuthNMethod": "TLS"})[0]
+
+
+@pytest.mark.skipif(
+    not hasattr(socketserver, "UnixStreamServer"),
+    reason="Docker AuthZ plugin uses a Unix socket on Linux",
+)
+def test_plugin_exposes_docker_handshake_and_authz_rpc_over_unix_socket(tmp_path):
+    socket_path = tmp_path / "authz.sock"
+    server = docker_authz_plugin.ThreadingUnixHTTPServer(
+        str(socket_path), docker_authz_plugin.AuthorizationPluginHandler
+    )
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+
+    def post(path: str, value: dict) -> tuple[int, dict]:
+        body = json.dumps(value, separators=(",", ":")).encode()
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.connect(str(socket_path))
+        client.sendall(
+            b"POST "
+            + path.encode()
+            + b" HTTP/1.1\r\nHost: docker\r\nContent-Type: application/json\r\nContent-Length: "
+            + str(len(body)).encode()
+            + b"\r\nConnection: close\r\n\r\n"
+            + body
+        )
+        chunks = []
+        while True:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        client.close()
+        response = b"".join(chunks)
+        header, response_body = response.split(b"\r\n\r\n", 1)
+        status = int(header.split(b" ", 2)[1])
+        return status, json.loads(response_body)
+
+    try:
+        assert post("/Plugin.Activate", {}) == (200, {"Implements": ["authz"]})
+        status, response = post(
+            "/AuthZPlugin.AuthZReq",
+            request(uri=f"/v1.41/containers/{CONTAINER_ID}/json"),
+        )
+        assert status == 200
+        assert response == {"Allow": True, "Msg": "", "Err": ""}
+        status, response = post(
+            "/AuthZPlugin.AuthZReq",
+            request(method="POST", uri=f"/v1.41/containers/{CONTAINER_ID}/start"),
+        )
+        assert status == 200
+        assert response["Allow"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=2)
