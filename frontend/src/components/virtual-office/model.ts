@@ -186,7 +186,9 @@ const OFFICE_MIN_X = 64;
 const OFFICE_MAX_X = 956;
 const OFFICE_MIN_Y = 360;
 const OFFICE_HORIZONTAL_CLEARANCE = 128;
-const OFFICE_VERTICAL_CLEARANCE = 92;
+// The procedural workstation group extends 101px below its anchor (chair included).
+// Keep 7px of additional breathing room so vertically adjacent desks cannot touch.
+const OFFICE_VERTICAL_CLEARANCE = 108;
 
 export function isOfficePosition(value: unknown, height: number): value is OfficePosition {
   if (!value || typeof value !== "object") return false;

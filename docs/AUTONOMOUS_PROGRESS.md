@@ -470,3 +470,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 로컬 검증: typecheck, ESLint, Vitest 23개, production build, 5/10/30 서비스 desktop/mobile layout E2E, 실제 API 상태 fixture E2E, 회의실 이동 및 optional atlas 실패 fallback E2E 통과. 이미지 증거는 `artifacts/verification/product/office-30/`, `artifacts/verification/product/character-work-poses/`, `artifacts/verification/autonomous/office-movement/`에 있다.
 - asset 최적화: 다섯 atlas를 lossless WebP로 변환하고 Pillow RGBA decode 픽셀 비교를 실행해 각 변환이 픽셀 단위로 동일함을 확인했다. 합계는 PNG 10,262,788 bytes에서 WebP 5,737,320 bytes로 44.1% 줄었다. production build 뒤 desktop/mobile Chromium에서 5/10/30 서비스 office, API 상태 화면, optional walking atlas 실패 fallback Playwright가 통과해 브라우저 표시를 재확인했다.
 - 제한: 두 프레임 걷기는 단순 왕복 보행 cycle이다. 반복 팔/손 업무 프레임 애니메이션, 전체 가구/벽 collision과 경로, 방 간 상태 기반 이동, GPU 성능 및 30개 서비스 목표 FPS는 미완료다. 전체 Goal을 계속 진행한다.
+
+### 2026-12-31 워크스테이션 가구 간격 보정
+
+- 서비스 자리 간 세로 충돌 기준을 실제 procedural desk/chair cluster의 101px footprint에 7px 여유를 더한 108px로 조정했다. 저장 배치, 자동 서비스 배치, 드래그/키보드 편집은 기존 공통 availability 검사를 사용하므로 같은 조건을 적용한다. 수평 기준 128px도 실제 116px desk 폭과 여유를 포함한다.
+- 검증: frontend typecheck, ESLint, Vitest 24개, production build, desktop/mobile 편집 저장·복원 및 30서비스 혼잡 배치 E2E 4개 통과. 단위 테스트에서 100px 세로 간격 거부와 108px 간격 허용, 기본 10서비스 layout 유효성을 확인했다.
+- 이 검사는 서비스 workstation cluster끼리만 대상으로 한다. 배경 artwork의 모든 소파/벽/회의실 객체, 경로 탐색과 캐릭터 간 동적 충돌은 아직 모델링하지 않았다.

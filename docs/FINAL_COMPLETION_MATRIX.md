@@ -128,7 +128,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
 | 30종 전체 고유 걷기·작업 frame animation | 부분 완료 | 이번 변경에서 30종 모두 고유 idle/working 외형과 2프레임 걷기 pose를 연결했다. 첫 6종은 legacy walking sheet, 나머지 24종은 고유 walking A/B atlas를 쓴다. 역할별 working 보조 동작은 기존 기능이다. 팔·손의 반복 working frame animation, 전 캐릭터의 더 풍부한 동작, GPU/실기기 성능 측정은 미완료다. |
-| 가구 충돌 및 공간 상호작용 | 미완료 | 회의실 동선은 장식 경로이며 전체 furniture collision을 검사하지 않음. |
+| 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 최소 간격 검사를 자동·저장·편집 배치에 공통 적용한다. furniture anchor vertical clearance 108px는 desk/chair 101px footprint에 여유를 둔다. 회의실 동선은 여전히 장식 경로이며 background furniture, 벽 및 전 이동 경로 collision은 검사하지 않는다. |
 | 실제 관측 상태 기반 작업 이동 | 미완료 | API 상태 표시는 유지되지만, IDLE 회의 이동은 명시적으로 장식 동작임. |
 | 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
 

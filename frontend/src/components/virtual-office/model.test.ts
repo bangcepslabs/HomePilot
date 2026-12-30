@@ -108,6 +108,13 @@ describe("virtual office status mapping", () => {
     const intentional = resolveOfficeLayout(["service"], { service: { x: 68, y: 360 } }, 5, false);
     expect(intentional.positions[0]).toEqual({ x: 68, y: 360 });
   });
+  it("keeps vertically adjacent workstation furniture outside the desk and chair footprint", () => {
+    const occupied = [{ x: 400, y: 400 }];
+    expect(isOfficePositionAvailable({ x: 400, y: 500 }, occupied)).toBe(false);
+    expect(isOfficePositionAvailable({ x: 400, y: 508 }, occupied)).toBe(true);
+    const defaultRows = officeLayout(10).map(({ x, y }) => ({ x, y: y + 45 }));
+    expect(defaultRows.every((position, index) => isOfficePositionAvailable(position, defaultRows.slice(0, index)))).toBe(true);
+  });
   it("routes the decorative meeting walk around fixed plant rows", () => {
     for (const home of [{ x: 68, y: 640 }, { x: 952, y: 720 }]) {
       for (const elapsed of [...Array.from({ length: 16 }, (_, step) => step * 100), ...Array.from({ length: 16 }, (_, step) => 4500 + step * 100)]) {
