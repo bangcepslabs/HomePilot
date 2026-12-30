@@ -48,3 +48,6 @@ Alembic revision `138d874eb9a8`은 recovery_policies, action_requests, action_ap
 ## DB/WAL 용량 상태
 
 관리자용 시스템 상태 API와 대시보드는 SQLite 본 파일과 `-wal` 파일 크기를 따로 보여주고 합계를 설정된 경고 한도와 비교한다. 기본 경고 한도는 1 GiB, 위험 한도는 2 GiB이며 `HOMEPILOT_DATABASE_SIZE_WARNING_BYTES`와 `HOMEPILOT_DATABASE_SIZE_CRITICAL_BYTES`로 조정한다. 위험 한도는 경고 한도보다 커야 한다. SQLite 파일 크기를 확인할 수 없거나 in-memory DB이면 상태는 `UNKNOWN`이다. 이 관측은 자동 삭제, checkpoint, VACUUM 또는 서비스 제어를 실행하지 않는다.
+# Worker 상태 표본
+
+`worker_health_samples`는 백그라운드 loop의 상태와 마지막 heartbeat 시각을 5분 간격 기본값으로 보존한다. 기본 보관은 30일이며 `HOMEPILOT_WORKER_HEALTH_SAMPLE_INTERVAL_SECONDS`(60~3600초), `HOMEPILOT_WORKER_HEALTH_RETENTION_DAYS`(1~365일)로 설정한다. worker 이름과 표본 시각의 복합키는 중복 기록을 무시하고, 시각 인덱스로 기간 조회 및 만료 정리를 지원한다. 표본은 상태 감시 증거이며 진행률, 작업 성공률 또는 외부 연동의 준비 상태를 뜻하지 않는다.

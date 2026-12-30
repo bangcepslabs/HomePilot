@@ -286,6 +286,10 @@ test("Preferences distinguish configured components from verified security bound
     configured: true, status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z",
     backup_size_bytes: 4096, age_seconds: 60, history: [{ status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z", backup_size_bytes: 4096 }],
   } }));
+  await page.route("**/api/v1/automation/workers/history?hours=24", (route) => route.fulfill({ json: {
+    from_utc: "2026-12-29T00:00:00Z", to_utc: "2026-12-30T00:00:00Z", sample_interval_seconds: 300, truncated: false,
+    items: [{ worker_name: "service_monitor", status: "RUNNING", sampled_at_utc: "2026-12-30T00:00:00Z", heartbeat_at_utc: "2026-12-30T00:00:00Z" }],
+  } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: {
     version: "0.3.0", environment: "fixture", started_at_utc: "2026-12-29T00:00:00Z", uptime_seconds: 30,
     collector_state: "RUNNING", collection_mode: "MOCK", host_agent_status: "STALE", docker_collector_status: "CONFIGURED_UNVERIFIED",
@@ -305,6 +309,8 @@ test("Preferences distinguish configured components from verified security bound
   await expect(serviceMonitorRow).toContainText("최근 heartbeat");
   await expect(page.getByRole("heading", { name: "예약 백업 상태" })).toBeVisible();
   await expect(page.locator(".backup-automation-status")).toContainText("SUCCEEDED");
+  await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
+  await expect(page.locator(".system-list").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

@@ -146,6 +146,19 @@ class HostMetricAggregate(Base):
     network_received_delta_bytes: Mapped[int | None] = mapped_column(Integer)
 
 
+class WorkerHealthSample(Base):
+    __tablename__ = "worker_health_samples"
+    __table_args__ = (
+        Index("ix_worker_health_samples_sampled_at", "sampled_at"),
+        Index("ix_worker_health_samples_worker_sampled", "worker_name", "sampled_at"),
+    )
+
+    worker_name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sampled_at: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
 class AnalysisRun(Base):
     __tablename__ = "analysis_runs"
     __table_args__ = (Index("ix_analysis_runs_started", "started_at"),)

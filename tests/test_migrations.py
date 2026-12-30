@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect
 
 from alembic import command
@@ -49,6 +50,7 @@ def test_migrations_create_and_drop_current_schema(tmp_path) -> None:
             "ai_analysis_reports",
             "ai_provider_settings",
             "ai_usage_records",
+            "worker_health_samples",
         } <= set(inspector.get_table_names())
         indexes = {item["name"] for item in inspector.get_indexes("host_metrics")}
         assert "ix_host_metrics_host_measured" in indexes
@@ -72,6 +74,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
     config.set_main_option("sqlalchemy.url", database_url)
+    expected_head = ScriptDirectory.from_config(config).get_current_head()
     command.upgrade(config, "bd5b67a67b7f")
     engine = create_engine(database_url)
     try:
@@ -88,7 +91,7 @@ def test_phase_one_database_upgrade_preserves_existing_host_data(tmp_path) -> No
             assert host_id == "fixture-host"
             assert (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "4d821f6ac930"
+                == expected_head
             )
             action_columns = {
                 column["name"] for column in inspect(connection).get_columns("action_requests")

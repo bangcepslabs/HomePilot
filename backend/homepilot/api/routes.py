@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import os
@@ -32,6 +31,8 @@ from homepilot.api.schemas import (
     LoginRequest,
     PasswordConfirmRequest,
     SystemStatusResponse,
+    WorkerHealthHistoryEntry,
+    WorkerHealthHistoryResponse,
 )
 from homepilot.collectors.base import MetricSnapshot
 from homepilot.core.auth import (
@@ -55,7 +56,8 @@ from homepilot.db.models import (
     LoginThrottle,
     utc_now,
 )
-from homepilot.services.worker_heartbeat import worker_state
+from homepilot.services.worker_heartbeat import worker_status_projection
+from homepilot.services.worker_monitor import read_worker_health_history
 
 logger = logging.getLogger(__name__)
 public_router = APIRouter()
@@ -330,14 +332,7 @@ def system_status(request: Request) -> SystemStatusResponse:
         app.state.settings.database_size_critical_bytes,
     )
 
-    worker_heartbeats = getattr(app.state, "worker_heartbeats", {})
-
-    def task_state(task: asyncio.Task | None, name: str, *, configured: bool = True) -> str:
-        return worker_state(
-            task,
-            worker_heartbeats.get(name),
-            configured=configured,
-        )
+    worker_projection = worker_status_projection(app)
 
     return SystemStatusResponse(
         version=app.state.settings.version or __version__,
@@ -377,42 +372,43 @@ def system_status(request: Request) -> SystemStatusResponse:
             else "ENABLED_UNVERIFIED"
         ),
         background_worker_status={
-            "host_metrics_collector": task_state(
-                getattr(app.state, "collector_task", None), "host_metrics_collector"
-            ),
-            "service_monitor": task_state(
-                getattr(app.state, "service_monitor_task", None), "service_monitor"
-            ),
-            "alert_engine": task_state(getattr(app.state, "alert_task", None), "alert_engine"),
-            "recovery_worker": task_state(
-                getattr(app.state, "recovery_worker_task", None),
-                "recovery_worker",
-                configured=app.state.settings.environment.value == "test"
-                and app.state.settings.recovery_executor_mode.value in {"MOCK", "LOOPBACK_FIXTURE"},
-            ),
-            "statistical_analysis": task_state(
-                getattr(app.state, "analysis_task", None), "statistical_analysis"
-            ),
-            "ai_analysis": task_state(getattr(app.state, "ai_task", None), "ai_analysis"),
+            name: projection[0] for name, projection in worker_projection.items()
         },
         background_worker_last_heartbeat_at_utc={
-            name: worker_heartbeats.get(name)
-            for name in (
-                "host_metrics_collector",
-                "service_monitor",
-                "alert_engine",
-                "recovery_worker",
-                "statistical_analysis",
-                "ai_analysis",
-            )
+            name: projection[1] for name, projection in worker_projection.items()
         },
     )
 
 
 @api_router.get("/automation/backup", response_model=BackupAutomationStatusResponse)
 def backup_automation_status(request: Request) -> BackupAutomationStatusResponse:
-    return _read_backup_automation_summary(
-        request.app.state.settings.backup_automation_status_file
+    return _read_backup_automation_summary(request.app.state.settings.backup_automation_status_file)
+
+
+@api_router.get("/automation/workers/history", response_model=WorkerHealthHistoryResponse)
+def worker_health_history(
+    request: Request,
+    hours: int = Query(default=24, ge=1, le=168),
+) -> WorkerHealthHistoryResponse:
+    now = datetime.now(UTC)
+    since = now - timedelta(hours=hours)
+    rows = read_worker_health_history(request.app.state.session_factory, since=since, limit=10_000)
+    truncated = len(rows) > 10_000
+    rows = rows[:10_000]
+    return WorkerHealthHistoryResponse(
+        from_utc=since,
+        to_utc=now,
+        sample_interval_seconds=request.app.state.settings.worker_health_sample_interval_seconds,
+        truncated=truncated,
+        items=[
+            WorkerHealthHistoryEntry(
+                worker_name=row.worker_name,
+                status=row.status,
+                sampled_at_utc=row.sampled_at,
+                heartbeat_at_utc=row.heartbeat_at,
+            )
+            for row in rows
+        ],
     )
 
 

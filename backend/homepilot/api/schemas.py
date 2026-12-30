@@ -69,6 +69,21 @@ class BackupAutomationStatusResponse(BaseModel):
     history: list[BackupRunSummary]
 
 
+class WorkerHealthHistoryEntry(BaseModel):
+    worker_name: str
+    status: str
+    sampled_at_utc: datetime
+    heartbeat_at_utc: datetime | None
+
+
+class WorkerHealthHistoryResponse(BaseModel):
+    from_utc: datetime
+    to_utc: datetime
+    sample_interval_seconds: int
+    truncated: bool
+    items: list[WorkerHealthHistoryEntry]
+
+
 class HostInfoResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

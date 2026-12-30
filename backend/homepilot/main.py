@@ -43,6 +43,7 @@ from homepilot.services.engine import service_monitor_loop
 from homepilot.services.recovery import mark_interrupted_actions_unknown
 from homepilot.services.recovery_worker import recovery_worker_loop
 from homepilot.services.worker_heartbeat import touch_worker_heartbeat
+from homepilot.services.worker_monitor import worker_health_monitor_loop
 
 logger = logging.getLogger("homepilot")
 
@@ -385,6 +386,9 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
             analysis_loop(app), name="statistical-analysis"
         )
         app.state.ai_task = asyncio.create_task(ai_worker_loop(app), name="ai-analysis-worker")
+        app.state.worker_health_monitor_task = asyncio.create_task(
+            worker_health_monitor_loop(app), name="worker-health-monitor"
+        )
         try:
             yield
         finally:
@@ -423,6 +427,11 @@ def create_app(settings: Settings | None = None, *, initialize_schema: bool = Fa
                     await app.state.ai_task
                 except asyncio.CancelledError:
                     pass
+            app.state.worker_health_monitor_task.cancel()
+            try:
+                await app.state.worker_health_monitor_task
+            except asyncio.CancelledError:
+                pass
             await asyncio.to_thread(engine.dispose)
 
     app = FastAPI(

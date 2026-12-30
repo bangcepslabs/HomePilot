@@ -64,6 +64,8 @@ export type SystemStatus = {
 };
 export type BackupRunSummary = { status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null };
 export type BackupAutomationStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null; age_seconds: number | null; history: BackupRunSummary[] };
+export type WorkerHealthHistoryEntry = { worker_name: string; status: string; sampled_at_utc: string; heartbeat_at_utc: string | null };
+export type WorkerHealthHistory = { from_utc: string; to_utc: string; sample_interval_seconds: number; truncated: boolean; items: WorkerHealthHistoryEntry[] };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
 export type CharacterState = { service_id: string; state: "UNKNOWN" | "IDLE" | "WORKING" | "SUCCESS" | "WARNING" | "ERROR" | "OFFLINE"; reason: string; observed_at: string | null; task_completed_at: string | null; recovery_action?: string | null; recovery_status?: string | null; recovery_reason?: string | null; recovery_cooldown_until?: string | null; recovery_consecutive_failures?: number; recovery_incident_attempts?: number; recovery_hourly_attempts?: number; recovery_daily_attempts?: number; recovery_admin_required?: boolean };
 export type Range = "1h" | "24h" | "7d" | "30d";
@@ -159,6 +161,7 @@ export const api = {
   reauth: (password: string) => request<{ reauthenticated: boolean }>("/api/v1/auth/reauth", { method: "POST", body: JSON.stringify({ password }) }),
   system: () => request<SystemStatus>("/api/v1/system/status"),
   backupAutomation: () => request<BackupAutomationStatus>("/api/v1/automation/backup"),
+  workerHealthHistory: () => request<WorkerHealthHistory>("/api/v1/automation/workers/history?hours=24"),
   host: () => request<HostInfo>("/api/v1/host/info"),
   metrics: () => request<Metrics>("/api/v1/host/metrics/current"),
   history: (limit = 60) => request<{ points: Array<{ measured_at_utc: string; cpu_percent: number | null; memory_percent: number | null; disk_percent: number | null; samples?: number }> }>(`/api/v1/host/metrics/history?limit=${limit}`),

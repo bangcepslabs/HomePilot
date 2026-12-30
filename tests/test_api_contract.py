@@ -8,8 +8,16 @@ from homepilot.collectors.base import CollectionMode
 from homepilot.collectors.host import HostMetricsCollector
 from homepilot.core.auth import hash_password, token_digest
 from homepilot.core.config import Settings
-from homepilot.db.models import Admin, AuthSession, HostMetric, Incident, Notification, utc_now
+from homepilot.db.models import (
+    Admin,
+    AuthSession,
+    HostMetric,
+    Incident,
+    Notification,
+    utc_now,
+)
 from homepilot.main import _cleanup_expired, create_app
+from homepilot.services.worker_monitor import persist_worker_health_sample
 from sqlalchemy import select
 
 
@@ -73,14 +81,51 @@ def test_system_status_marks_unresponsive_worker_loop_stale(tmp_path) -> None:
         app.state.worker_heartbeats["host_metrics_collector"] = datetime.now(UTC) - timedelta(
             seconds=91
         )
-        app.state.worker_heartbeats["service_monitor"] = datetime.now(UTC) - timedelta(
-            seconds=91
-        )
+        app.state.worker_heartbeats["service_monitor"] = datetime.now(UTC) - timedelta(seconds=91)
         response = client.get("/api/v1/system/status")
 
     assert response.status_code == 200
     assert response.json()["background_worker_status"]["host_metrics_collector"] == "STALE"
     assert response.json()["background_worker_status"]["service_monitor"] == "STALE"
+
+
+def test_worker_health_history_is_admin_only_bounded_and_excludes_internal_details(
+    tmp_path,
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'worker-history.db'}",
+        worker_health_sample_interval_seconds=60,
+    )
+    app = create_app(settings, initialize_schema=True)
+    sampled_at = datetime.now(UTC).replace(microsecond=0)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/automation/workers/history").status_code == 401
+        _create_admin(app)
+        _login(client)
+        persist_worker_health_sample(
+            app.state.session_factory,
+            {"service_monitor": ("RUNNING", sampled_at)},
+            sampled_at,
+            retention_days=30,
+        )
+        response = client.get("/api/v1/automation/workers/history?hours=24")
+        invalid_range = client.get("/api/v1/automation/workers/history?hours=169")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sample_interval_seconds"] == 60
+    assert payload["truncated"] is False
+    matching_samples = [
+        item
+        for item in payload["items"]
+        if item["worker_name"] == "service_monitor"
+        and item["status"] == "RUNNING"
+        and datetime.fromisoformat(item["sampled_at_utc"].replace("Z", "+00:00")) == sampled_at
+        and datetime.fromisoformat(item["heartbeat_at_utc"].replace("Z", "+00:00")) == sampled_at
+    ]
+    assert matching_samples
+    assert invalid_range.status_code == 422
 
 
 def test_backup_automation_status_is_admin_only_and_never_returns_backup_identity(tmp_path) -> None:

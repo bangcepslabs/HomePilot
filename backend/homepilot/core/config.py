@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:////data/homepilot.db"
     database_size_warning_bytes: int = Field(default=1_073_741_824, ge=1_048_576)
     database_size_critical_bytes: int = Field(default=2_147_483_648, ge=1_048_576)
+    worker_health_sample_interval_seconds: int = Field(default=300, ge=60, le=3600)
+    worker_health_retention_days: int = Field(default=30, ge=1, le=365)
     collection_mode: CollectionMode = CollectionMode.LOCAL_PROCESS
     collection_interval_seconds: float = Field(default=5.0, gt=0, le=3600)
     history_interval_seconds: int = Field(default=60, ge=5, le=86400)
