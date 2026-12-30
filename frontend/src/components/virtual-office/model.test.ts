@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { automaticCharacterAppearances, combineOfficeServices, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
+import { automaticCharacterAppearances, combineOfficeServices, idleWalkFrame, officeLayout, officeSceneHeight, officeState, serviceRole } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -13,6 +13,20 @@ const service = (patch: Partial<Service> = {}): Service => ({
 const character = (state: CharacterState["state"]): CharacterState => ({ service_id: "sample", state, reason: "API confirmed", observed_at: null, task_completed_at: null });
 
 describe("virtual office status mapping", () => {
+  it("keeps ambient idle walks bounded, deterministic, and separate from work state", () => {
+    expect(idleWalkFrame(0, 0)).toMatchObject({ x: 0, y: 0, walking: false });
+    const step = idleWalkFrame(5_000, 0);
+    expect(step.walking).toBe(true);
+    expect(step.x).toBeGreaterThan(0);
+    expect(step.x).toBeLessThan(28);
+    expect(step.y).toBeLessThanOrEqual(0);
+    expect(idleWalkFrame(7_000, 0)).toMatchObject({ x: 28, walking: false });
+    expect(idleWalkFrame(9_000, 0)).toMatchObject({ x: 0, walking: true, facing: -1 });
+    expect(idleWalkFrame(11_000, 0)).toMatchObject({ x: -28, walking: false });
+    expect(idleWalkFrame(12_000, 0)).toMatchObject({ x: -28, walking: true });
+    expect(idleWalkFrame(5_000, 0)).toEqual(idleWalkFrame(19_000, 0));
+    expect(Math.abs(idleWalkFrame(5_000, 1).x - step.x)).toBeGreaterThan(0);
+  });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
     expect(officeState(service(), character("WORKING"))).toBe("WORKING");

@@ -6,7 +6,7 @@ const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { automaticCharacterAppearances, officeLayout, officeSceneHeight } from "./model";
+import { automaticCharacterAppearances, idleWalkFrame, officeLayout, officeSceneHeight } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; onReady: (ready: boolean) => void };
@@ -138,7 +138,23 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
           mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
         }
         if (motionRef.current) return;
-        for (const item of characters) { if (preferencesRef.current[item.id]?.animation === false) continue; const phase = ticker.lastTime / 440 + item.index; item.sprite.y = item.baseY + (item.state === "IDLE" ? Math.sin(phase) * 1.4 : item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0); item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); }
+        let walking = 0;
+        for (const item of characters) {
+          if (preferencesRef.current[item.id]?.animation === false) {
+            item.sprite.x = item.baseX; item.sprite.y = item.baseY; item.sprite.scale.x = 1;
+            continue;
+          }
+          const phase = ticker.lastTime / 440 + item.index;
+          if (item.state === "IDLE") {
+            const frame = idleWalkFrame(ticker.lastTime, item.index);
+            item.sprite.x = item.baseX + frame.x; item.sprite.y = item.baseY + frame.y; item.sprite.scale.x = frame.facing;
+            if (frame.walking) walking += 1;
+          } else {
+            item.sprite.y = item.baseY + (item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0);
+            item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); item.sprite.scale.x = 1;
+          }
+        }
+        mount.dataset.walkingCount = String(walking);
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);

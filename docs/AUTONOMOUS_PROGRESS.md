@@ -179,6 +179,7 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 실행 권한 오류를 고쳐 최신 SHA `c7ef2bc8318c4fbc35bd0a17b1e98ca1d5ab6d2c`에서 Linux deployment, 기본 CI, Docker integration/security workflow 전체 성공을 확인했다. Linux workflow의 Bash syntax, ShellCheck, backup tests, 격리 lifecycle, demo egress가 성공했고 Docker workflow의 Gitleaks checkout/pip-audit, runtime·Collector Trivy, SBOM와 integration도 성공했다. workflow의 Full Soak job은 이 경로에서 skip됐다.
 - 후속으로 예약 실행 종료 상태만 `.scheduled-run-history.jsonl`에 최대 30개 보존하고, `automation-status.sh --history`로 최근 성공·실패·잠금 거부를 확인할 수 있게 했다. 격리 테스트는 세 전이와 3줄 기록을 검증한다. 이 후속 변경은 새 커밋에서 다시 CI 확인한다.
 - SHA `90de6fa943c7a93984d9c2589fb340fddc01b909`에서 기본 CI `52711529210`, Linux Deployment `52711529248`, Docker integration/security `52711529250`이 모두 성공했다. Linux workflow에서 ShellCheck, 예약 이력 상태 테스트, isolated lifecycle, 실제 FastAPI browser integration, demo egress 차단을 통과했다. Docker workflow에서 checkout Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM 및 Docker daemon 통합 검사가 성공했고 Full Soak job은 skip됐다. 앞선 `24dcf33` Linux 실패는 `automation-status.sh` git 실행 비트 누락이었으며 `c7ef2bc`에서 고친 뒤 통과했다. 30건 상한 자체는 반복 생성 단위 검증을 추가로 하지 않았다.
+
 ## 2026-12-30 가상 사무실 캐릭터 외형 확장
 
 - 기존 6종 3포즈 atlas를 유지하면서 배경 투명 PNG atlas에 고유 외형 24종을 추가했다. 파일은 `frontend/src/assets/office-characters-v2.png`이며 브라우저 렌더링으로 기존 사무실 배경 위 alpha 합성을 확인했다.
@@ -203,16 +204,27 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 미완료: Worker heartbeat/last-progress 기반 정체 감지, backup 상태 UI·격리 복원 스케줄, 전체 통합 검증 및 90분 Soak. 운영 executor/AI/Docker 권한 경계는 여전히 검증 대상이다.
 - Push 이후 CI run `52718622732`에서 새 worker 상태 UI가 기존 Preferences E2E의 `.system-list:last()` 선택자를 바꿔 2개 viewport 테스트가 잘못된 목록을 조회하는 회귀를 확인했다. API/worker 상태 구현 결함은 아니며, 경계 상태 목록을 `Host Agent` 포함으로 특정하고 worker 상태도 E2E fixture에 추가했다. 수정 후 로컬 desktop/mobile 해당 E2E 2개가 통과했다.
 - 같은 SHA의 Linux deployment run `52718622736`은 성공했다. Docker 통합·보안 run `52718622610`은 확인 시점에 진행 중이었다. E2E selector 수정 후 새 SHA에서 기본 CI 재검증이 필요하다.
+
 ## 2026-12-30 Worker loop 상태 가시성 CI 종료 결과
 
 - 코드 및 E2E 수정 SHA `9cfeca97606bdda8ecec8130aec3acafc490bbfc`에서 기본 CI run `52719229182`와 Docker 통합·보안 run `52719229218`이 전체 성공했다. Linux 배포 사전검증은 선행 코드 SHA `84d57f92e7aa32a065e8f009d54c24989ea71b4b`에서 run `52718622736` 성공이다.
 - 기본 CI는 backend pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime 이미지 build/Trivy, frontend typecheck/ESLint/Vitest/production build/Playwright를 포함한다. Docker workflow는 Docker 통합 및 negative tests, Gitleaks, runtime/Collector Trivy, CycloneDX SBOM을 포함한다.
 - 90분 Full Soak은 push workflow에서 실행되지 않았다. 전체 제품 완성 및 성능 목표는 미완료로 유지한다.
 - 코드 변경 뒤 docs-only 상태 기록은 다음에 필요한 경우 성공한 동일 코드 SHA 검증을 참조하고 장시간 검증을 반복하지 않는다.
+
 ## 2026-12-30 예약 백업 상태 UI 및 최소 projection
 
 - 기존 systemd 예약 백업 결과를 앱 UI에서 조회할 수 있도록 `GET /api/v1/automation/backup`을 추가했다. 기본은 `NOT_CONFIGURED`이며 운영 환경은 projection 파일이 없으면 `NO_RECORDED_RUN`, 손상/범위 밖 입력이면 `STATUS_INVALID`를 보여 준다. 36시간을 넘은 마지막 성공은 `STALE` 처리한다.
 - 예약 백업 스크립트는 기존 private 백업 상태·이력과 별도로 `/opt/HomePilot/automation-status/summary.json`을 atomic write한다. 이 projection에는 실행 상태, UTC 시각, 크기 및 최대 30건의 상태 이력만 있다. 파일명, SHA-256, 절대 경로, 오류 원문과 데이터베이스 내용은 제외한다.
 - production Compose는 상태 디렉터리만 read-only로 mount한다. systemd backup unit은 해당 경로에만 별도 쓰기 권한을 받는다. 백업 DB와 private 기록 디렉터리는 앱에 mount하지 않는다.
 - 검증: backend 전체 200 passed/1 Linux-only skip, Ruff/compileall, frontend typecheck/ESLint/Vitest 12/build, desktop/mobile Preferences E2E 2, 격리 scheduled backup lock/integrity test, bash syntax, production Compose config가 통과했다. ShellCheck는 로컬에서 사용할 수 없어 Linux workflow로 확인이 필요하다.
-- 미검증: 실제 Ubuntu 파일 권한·bind mount, systemd timer 실행 및 재부팅 지속성, 장기 운영/90분 Full Soak. 이 구현은 운영 timer를 설치하거나 활성화하지 않는다.- 상태 신선도 규칙: 마지막 성공이 36시간을 넘거나 `RUNNING` 기록이 2시간 이상 끝나지 않으면 `STALE`. API contract 테스트로 오래된 성공, 중단된 실행, 잘못된 파일, 인증 차단 및 비밀 필드 제거를 검증한다.
+- 미검증: 실제 Ubuntu 파일 권한·bind mount, systemd timer 실행 및 재부팅 지속성, 장기 운영/90분 Full Soak. 이 구현은 운영 timer를 설치하거나 활성화하지 않는다.
+- 상태 신선도 규칙: 마지막 성공이 36시간을 넘거나 `RUNNING` 기록이 2시간 이상 끝나지 않으면 `STALE`. API contract 테스트로 오래된 성공, 중단된 실행, 잘못된 파일, 인증 차단 및 비밀 필드 제거를 검증한다.
+
+## 2026-12-30 가상 사무실 제한 보행 동작
+
+- frontend/src/components/virtual-office/model.ts에 결정적이고 경계가 제한된 IDLE 보행 경로 프레임 계산을 추가했다. 캐릭터는 각자 배정된 작업 공간 안에서 최대 좌우 28px만 이동하고, 멈춤 구간과 왕복 구간을 가진다.
+- OfficeCanvas는 실제 API character state가 IDLE일 때만 이 장식 동작을 그린다. WORKING, SUCCESS, WARNING, ERROR, UNKNOWN/STALE의 작업 및 건강 상태 모델은 변경하지 않는다. 캐릭터 모션 설정과 reduced-motion은 계속 반영된다.
+- 모델 테스트 1건 추가. typecheck, ESLint, Vitest 13개, production build와 기존 가상 사무실 desktop/mobile Playwright 6개가 통과했다.
+- 실제 브라우저에서 DEMO/MOCK 사무실을 확인하고 걷는 프레임을 캡처했다: artifacts/verification/autonomous/office-motion/demo-walking.png, demo-mobile-walking.png. 모바일 viewport 390px에서 document 가로 넘침은 없었다. 이 화면은 운영 API 증거가 아니다.
+- 이 변경은 전체 이동·충돌 해소가 아니다. 방 사이 경로 탐색, 역할별 작업 동작, 가구 충돌, 캐릭터 간 충돌, 배치 편집 및 실제 상태 기반 목적지는 계속 미완료다. 기존 장면의 시각적 일관성과 sprite 보행 프레임도 후속 작업이 필요하다.

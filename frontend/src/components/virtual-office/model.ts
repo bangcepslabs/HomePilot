@@ -3,6 +3,43 @@ import type { CharacterState, Service } from "../../lib/api";
 export type OfficeState = CharacterState["state"];
 export type OfficeService = { service: Service; character: CharacterState | undefined; state: OfficeState };
 
+export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
+
+/** Decorative movement stays inside each workstation bay and never changes service/task state. */
+export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
+  const cycleMs = 14_000;
+  const phaseOffset = ((index * 1_733) % cycleMs + cycleMs) % cycleMs;
+  const time = ((elapsedMs + phaseOffset) % cycleMs + cycleMs) % cycleMs;
+  const smooth = (value: number) => value * value * (3 - 2 * value);
+  let x: number;
+  let direction: -1 | 1;
+  let walking = false;
+  let progress = 0;
+
+  if (time >= 4_000 && time < 6_000) {
+    progress = (time - 4_000) / 2_000;
+    x = 28 * smooth(progress);
+    direction = 1;
+    walking = true;
+  } else if (time >= 8_000 && time < 10_000) {
+    progress = (time - 8_000) / 2_000;
+    x = 28 - 56 * smooth(progress);
+    direction = -1;
+    walking = true;
+  } else if (time >= 12_000) {
+    progress = (time - 12_000) / 2_000;
+    x = -28 + 28 * smooth(progress);
+    direction = 1;
+    walking = true;
+  } else {
+    x = time >= 10_000 ? -28 : time >= 6_000 ? 28 : 0;
+    direction = time >= 6_000 && time < 8_000 ? 1 : -1;
+  }
+
+  const step = walking ? Math.abs(Math.sin(progress * Math.PI * 6)) : 0;
+  return { x, y: walking ? -step * 2.2 : 0, facing: direction, walking };
+}
+
 const knownRoles: Record<string, string> = {
   blogpilot: "콘텐츠 작가",
   publichub: "데이터 분석가",
