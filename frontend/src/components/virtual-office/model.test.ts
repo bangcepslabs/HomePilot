@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeLayout, officeSceneHeight, officeState, resolveOfficeLayout, resolveOfficePositions, serviceRole, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -48,6 +48,13 @@ describe("virtual office status mapping", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
     expect(officeState(service(), character("WORKING"))).toBe("WORKING");
     expect(officeState(service(), character("IDLE"))).toBe("IDLE");
+  });
+  it("varies confirmed work motion by saved role without changing the observed state", () => {
+    const roles = ["operator", "engineer", "analyst", "archivist", "coordinator"] as const;
+    const frames = roles.map((role) => workingRoleFrame(900, 2, role));
+    expect(new Set(frames.map((frame) => `${frame.x}:${frame.y}:${frame.rotation}`)).size).toBe(roles.length);
+    expect(frames.every((frame) => Math.abs(frame.x) <= 1.3 && Math.abs(frame.y) <= 1.8)).toBe(true);
+    expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
   });
   it("clears stale task animation and keeps health separate", () => {
     expect(officeState(service({ health_state: "STALE" }), character("WORKING"))).toBe("UNKNOWN");

@@ -6,7 +6,7 @@ const uniqueWorkingCharacterAtlasUrl = new URL("../../assets/office-characters-w
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeSceneHeight, resolveOfficeLayout, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -201,8 +201,13 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
             if (frame.walking) walking += 1;
             if (frame.inMeetingRoom) meetingVisitors += 1;
           } else {
-            item.sprite.y = item.baseY + (item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0);
-            item.sprite.x = item.baseX + (item.state === "WORKING" ? Math.sin(phase * 2) * 1.4 : 0); item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY; item.sprite.rotation = item.baseRotation;
+            if (item.state === "WORKING") {
+              const roleFrame = workingRoleFrame(ticker.lastTime, item.index, preferencesRef.current[item.id]?.role ?? "operator");
+              item.sprite.x = item.baseX + roleFrame.x; item.sprite.y = item.baseY + roleFrame.y; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY * roleFrame.scaleY; item.sprite.rotation = item.baseRotation + roleFrame.rotation;
+            } else {
+              item.sprite.y = item.baseY + (item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0);
+              item.sprite.x = item.baseX; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY; item.sprite.rotation = item.baseRotation;
+            }
             if (item.shadow) { item.shadow.x = item.baseX; item.shadow.y = item.baseY; }
             if (item.label) { item.label.x = item.baseX; item.label.y = item.baseY + 60; }
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
