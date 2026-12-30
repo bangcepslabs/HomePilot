@@ -193,7 +193,9 @@ def test_gateway_rejects_request_bodies_and_protocol_upgrade(gateway, headers):
     status, _ = request(
         address,
         f"/v1.41/containers/{CONTAINER_ID}/json",
-        body=b"x",
+        # Keep the upgrade probe bodyless: Windows closes the socket with an
+        # RST when the server rejects an upgrade while unread body bytes remain.
+        body=None if "Upgrade" in headers else b"x",
         headers=headers,
     )
 
