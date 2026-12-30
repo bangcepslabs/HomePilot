@@ -182,7 +182,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | Item | Status | Evidence / limitation |
 |---|---|---|
-| 24 unique character working pose alternation | Partial progress | Added a second transparent work atlas and a 2.4-second staggered two-pose cadence. The animation is selected only for API-confirmed `WORKING`; reduced-motion and per-character animation-off keep the primary work pose. Frontend Vitest 32, typecheck, ESLint, production build and desktop/mobile fixture Playwright passed. Screenshots: `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png` (main frame evidence: `desktop-work-main.png`, `mobile-work-main.png`). This does not provide second unique frames for the first six legacy characters or a distinct frame for every identity; performance was not remeasured after adding the 1.31 MB atlas. |
+| 30종 고유 캐릭터 WORKING 두 포즈 교대 | 부분 완료 | legacy 6종 및 unique 24종 alternate atlas를 모두 연결했다. Unit test가 30 index 각각에서 두 프레임 상태를 확인하고, desktop/mobile Playwright fixture가 30개 전체 alternate texture 연결과 실제 main/alternate frame 출현을 검증했다. 캡처: `artifacts/verification/autonomous/office-placement/working-layout-30-desktop.png`, `working-layout-30-mobile.png`. Fixture 렌더링 증거이며 실제 관측 30개 API, 물리 GPU/저사양 성능 또는 전체 애니메이션 품질을 입증하지 않는다. |
 
 ### 2026-12-31 short office rendering sample
 

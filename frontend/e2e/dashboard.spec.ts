@@ -363,7 +363,8 @@ test("PWA keeps API data out of its offline cache", async ({ page, context }) =>
   expect(offlineApiResult).toBeNull();
 });
 
-test("virtual office expands a crowded saved layout without overlapping services", async ({ page }) => {
+test("virtual office expands a crowded saved layout and renders 30 working identities", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const ids = Array.from({ length: 16 }, (_, index) => ["homepilot", "blogpilot", "publichub", "immich", "demo-api", "demo-worker", "demo-db", "demo-cache"][index % 8]! + (index < 8 ? "" : `-${String(index + 1).padStart(2, "0")}`));
   const positions = Object.fromEntries(ids.map((id, index) => [id, { x: [140, 420, 700, 910][index % 4], y: [412, 620, 828, 1036][Math.floor(index / 4)] }]));
   const now = new Date().toISOString();
@@ -373,7 +374,7 @@ test("virtual office expands a crowded saved layout without overlapping services
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: now, uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: now, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
   await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
-  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: services.map((service) => ({ service_id: service.id, state: "IDLE", reason: "fixture state", observed_at: now, task_completed_at: null })) }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: services.map((service) => ({ service_id: service.id, state: "WORKING", reason: "fixture task state", observed_at: now, task_completed_at: null })) }));
   await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
   await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
@@ -385,15 +386,17 @@ test("virtual office expands a crowded saved layout without overlapping services
   const scene = page.locator(".office-canvas");
   await expect(page.locator(".office-service-list li")).toHaveCount(30);
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toHaveAttribute("data-working-alternate-available-count", "30");
+  await expect.poll(async () => Number(await canvas.getAttribute("data-working-main-frame-count")), { timeout: 5000 }).toBeGreaterThan(0);
+  await expect.poll(async () => Number(await canvas.getAttribute("data-working-alternate-frame-count")), { timeout: 5000 }).toBeGreaterThan(0);
   await expect.poll(async () => Number(await canvas.getAttribute("data-scene-height"))).toBeGreaterThan(1138);
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
-  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/crowded-layout-${test.info().project.name}.png`, fullPage: true });
+  await scene.screenshot({ path: `../artifacts/verification/autonomous/office-placement/working-layout-30-${test.info().project.name}.png` });
   await page.getByLabel("조명").selectOption("DAY");
   await expect(scene).toHaveCSS("background-image", /office-backdrop-pixel-day-v1/);
-  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/pixel-office-day-${test.info().project.name}.png`, fullPage: true });
   await page.getByLabel("조명").selectOption("NIGHT");
   await expect(scene).toHaveCSS("background-image", /office-backdrop-pixel-night-v1/);
-  await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/pixel-office-night-${test.info().project.name}.png`, fullPage: true });
 });
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {

@@ -620,3 +620,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Docker Gateway upgrade 거부 테스트는 Windows에서 upgrade 헤더와 불필요한 body를 함께 보낼 때 미소비 body로 인한 TCP RST를 HTTP 응답 실패로 오인했다. upgrade probe를 bodyless로 분리하고 body 차단 케이스는 유지했다. 전체 Windows pytest 238 passed, 2 Linux 전용 skip; Ruff와 compileall 통과.
 - SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`에서 기본 CI [52860740443](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740443) 전체 성공(backend 239 passed, 1 bubblewrap/Linux 전용 skip, frontend 전체 성공). Docker 통합·보안 [52860740493](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740493) 전체 성공: Docker daemon negative/recovery 및 AuthZ, Gitleaks, security audit, image security jobs 성공. `full-soak-once`는 skip되어 장시간 Soak은 실행하지 않았다.
 - Windows 전체 pytest의 2 skip은 bubblewrap OS sandbox와 Unix socket AuthZ의 Linux 전용 검사다. 최신 브랜치 SHA는 원격과 일치한다. 운영 Docker 권한 경계/Executor 활성화는 여전히 미승인 및 미검증이며, 실제 daemon 통제는 운영에서 사용하지 않았다. Full Soak, physical GPU 및 Ubuntu 운영 검증도 미완료다.
+
+### 2026-12-31 30개 가상 사무실 작업 pose 교대 검증
+
+- 기존 atlas 구현을 재사용해 새 기능을 추가하지 않고 검증 범위를 넓혔다. 모델 unit test는 자동 appearance index 30개 모두의 main/alternate frame 교대 여부를 확인하고, Playwright desktop/mobile은 WORKING 30개 fixture에서 alternate texture가 30개 모두 준비됐는지와 ticker의 main/alternate frame 출현을 확인한다.
+- 증거 화면: `artifacts/verification/autonomous/office-placement/working-layout-30-desktop.png`, `working-layout-30-mobile.png`. 실제 30개 서비스 API가 아니라 fixture 결과다. Mobile test는 canvas viewport 진입 뒤 ticker 동작을 확인한다. 테스트에서 전체 페이지 캡처는 timeout을 일으켜 canvas 단일 캡처로 조정했다. viewport 및 offscreen ticker 중단 정책은 유지했다.
+- 검증: frontend typecheck, ESLint, Vitest 32개, production build 통과. 변경 테스트의 desktop/mobile Playwright 2개도 통과. 이는 30개 pose 연결·교대의 fixture 증거이며 실제 API 30개, physical GPU/CPU/RAM 성능, 임의 배치에서의 전체 라벨 충돌 및 장시간 안정성 완료를 뜻하지 않는다.

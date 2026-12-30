@@ -154,6 +154,10 @@ describe("virtual office status mapping", () => {
     expect(workingCharacterFrame(1_700, 0)).toBe(0);
     expect(workingCharacterFrame(900, 0)).not.toBe(workingCharacterFrame(900, 4));
     expect(workingCharacterFrame(2_400, 0)).toBe(workingCharacterFrame(0, 0));
+    for (let index = 0; index < 30; index += 1) {
+      const frames = new Set(Array.from({ length: 48 }, (_, slot) => workingCharacterFrame(slot * 50, index)));
+      expect(frames, `character ${index} should alternate both work poses`).toEqual(new Set([0, 1]));
+    }
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
   });
   it("clears stale task animation and keeps health separate", () => {
