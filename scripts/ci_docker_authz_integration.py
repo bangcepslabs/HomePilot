@@ -118,7 +118,24 @@ def wait_for_daemon(name: str, ca: Path, cert: Path, key: Path) -> tuple[str, ss
         except (OSError, ssl.SSLError, IntegrationFailure) as exc:
             last_error = exc
         time.sleep(1)
-    raise IntegrationFailure(f"dind_readiness_timeout:{type(last_error).__name__}")
+    state = run(
+        ["docker", "inspect", "--format", "{{.State.Status}}/{{.State.ExitCode}}", name],
+        check=False,
+    ).stdout.strip()
+    logs = run(["docker", "logs", "--tail", "40", name], check=False)
+    error_lines = []
+    for line in (logs.stdout + "\n" + logs.stderr).splitlines():
+        lowered = line.casefold()
+        if not any(marker in lowered for marker in ("error", "failed", "fatal", "plugin")):
+            continue
+        safe_line = line.replace("/homepilot-authz", "[test-path]")
+        safe_line = safe_line[:240]
+        error_lines.append(safe_line)
+    summary = " | ".join(error_lines[:8]) or "no_error_line"
+    raise IntegrationFailure(
+        f"dind_readiness_timeout:{type(last_error).__name__};"
+        f"state={state or 'unknown'};daemon={summary}"
+    )
 
 
 def create_client_certificate(
