@@ -185,4 +185,11 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 서비스 ID를 정렬 후 안정적으로 해시하고 충돌 시 다음 외형을 탐색해, 서비스가 30개 이하일 때 자동 외형이 서로 겹치지 않도록 했다. 30개가 넘으면 외형 재사용이 가능하다. 설정 화면은 자동 배정과 수동 30종 선택을 제공하고 선택값은 기존 브라우저 설정에 저장·복원된다.
 - `dashboard.spec.ts` 전체는 데스크톱·모바일 합계 26개 통과, 실제 FastAPI가 필요한 Phase 7 분석 2개 건너뜀이다. 5/10/30 서비스 fixture 렌더링 E2E에서 30개 장면의 외형 수와 수동 선택 저장/새로고침 복원을 확인했다. Vitest 12개, typecheck, ESLint, production build도 통과했다. 스크린샷: `artifacts/verification/product/office-30/desktop.png`, `mobile.png`. 이는 합성 fixture 화면이며 실제 API 통합 증거가 아니다.
 - 새 atlas는 `OfficeCanvas` dynamic chunk에서 로드한다. build 산출물의 기본 entry는 376.73 kB (gzip 114.91 kB), Pixi canvas lazy chunk는 316.97 kB (gzip 99.76 kB), 신규 PNG는 2,234.81 kB다. 이미지가 office 화면에 로드되기 전 일반 dashboard entry에는 포함되지 않는다.
-- 한계: 신규 24종은 현재 idle sprite 1장씩이며 기존 6종만 상태별 3포즈를 제공한다. 걷기/경로 탐색, 방 간 이동, 가구·벽 충돌, 역할별 애니메이션, 자유 배치 편집은 미완료다. 실제 GPU 및 브라우저 CPU/RAM/heap은 이번 변경에서 측정하지 않았다. 이번 코드 SHA의 원격 CI도 아직 실행하지 않았다.
+- 한계: 신규 24종은 idle/WORKING 2포즈까지만 있고 기존 6종의 ERROR/WARNING 대응 포즈와 동일한 상태별 세분화는 없다. 걷기/경로 탐색, 방 간 이동, 가구·벽 충돌, 역할별 애니메이션, 자유 배치 편집은 미완료다. 실제 GPU 및 브라우저 CPU/RAM/heap은 이번 변경에서 측정하지 않았다.
+
+## 2026-12-30 신규 24종 작업 포즈
+
+- 기존 고유 외형 sheet를 reference로 같은 순서의 6×4 투명 atlas를 추가했다. 24개 캐릭터에 각자의 특징을 유지한 키보드/태블릿 작업 포즈를 넣고, 실제 character state가 `WORKING`일 때에만 해당 atlas frame을 고른다. 일반 대기·장애·완료 상태는 기존 idle frame을 쓰며 업무 상태를 추측하지 않는다.
+- fixture E2E에서 실제 `WORKING` 항목의 자동 배정 외형이 신규 sprite 범위이고 작업 포즈 선택 count가 1인지 확인했다. 데스크톱·모바일 2개 targeted test와 전체 dashboard suite 26개가 통과했고, 전체 suite에서 실제 FastAPI 분석 2개는 자격 증명이 없어 skip됐다. 스크린샷은 `artifacts/verification/product/character-work-poses/desktop.png`, `mobile.png`다. 실 API 데이터는 아니다.
+- TypeScript, ESLint, Vitest 12개와 production build 통과. 신규 작업 atlas는 2,406.29 kB PNG, `OfficeCanvas` lazy chunk 317.31 kB (gzip 99.84 kB), initial JS 376.73 kB (gzip 114.92 kB)다. 초기 JS 크기는 직전 결과와 사실상 동일하며 atlas들은 office renderer가 dynamic import될 때 사용한다.
+- 앞선 코드 SHA `f084d435d57ccaa531d7e55a535a78315aa95e79`에서 기본 CI `52714437424`와 Docker 통합·보안 `52714437436` 전체 성공(Trivy/Gitleaks/pip-audit/SBOM 포함, Full Soak skip)을 확인했다. 현재 작업 포즈 추가 SHA에는 아직 원격 검증이 없다.

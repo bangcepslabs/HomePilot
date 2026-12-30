@@ -203,8 +203,11 @@ test("virtual office fixture presents each API character state without inferred 
   await expect(page.getByTestId("office-page-title")).toBeVisible();
   await expect(page.locator(".office-service-list li")).toHaveCount(7);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
-  mkdirSync("../artifacts/verification/phase4/screenshots", { recursive: true });
-  await page.screenshot({ path: `../artifacts/verification/phase4/screenshots/office-character-states-${test.info().project.name}.png`, fullPage: true });
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(canvas).toHaveAttribute("data-unique-working-pose-count", "1");
+  mkdirSync("../artifacts/verification/product/character-work-poses", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/product/character-work-poses/${test.info().project.name}.png`, fullPage: true });
 });
 
 test("live Phase 7 AI analysis flow uses the isolated FastAPI and SQLite backend", async ({ page }) => {
