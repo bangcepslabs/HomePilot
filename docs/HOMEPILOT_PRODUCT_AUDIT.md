@@ -75,7 +75,7 @@
 | 배포/보호 | `deploy/compose.yaml`, `deploy/scripts/`, `docs/BACKUP_RESTORE.md` | 설치·backup·restore·rollback·진단 코드와 격리 lifecycle이 있다. 실제 NAS 설치·storage target 검증은 미완료. |
 | 보안 공급망 | `.github/workflows/ci.yml`, `.github/workflows/docker-integration.yml` | 최신 commit의 전체 Actions Trivy/SBOM/pip-audit 결과는 실행 URL과 SHA 확인 전 미완료. |
 
-캐릭터 30종 및 자동 배정 코드 SHA `f084d435d57ccaa531d7e55a535a78315aa95e79`에서 기본 CI [52714437424](https://github.com/bangcepslabs/HomePilot/actions/runs/52714437424)와 Docker 통합·보안 [52714437436](https://github.com/bangcepslabs/HomePilot/actions/runs/52714437436)이 전체 성공했다. runtime 및 Collector Trivy, Gitleaks checkout, runtime/dev pip-audit, CycloneDX 이미지 SBOM과 격리 Docker 통합 job이 통과했다. Full Soak job은 skip됐다. 작업 포즈 확장 코드는 이보다 뒤의 로컬 변경이며 아직 원격 CI를 실행하지 않았다. 새 atlas는 `OfficeCanvas` dynamic import에서만 참조해 일반 dashboard 초기 JS entry에는 포함하지 않는다. 캡처는 `artifacts/verification/product/`의 fixture 화면이며 실제 API 데이터가 아니다.
+현재 캐릭터 상태 포즈 코드 SHA `6bad999097fa0d3dc082601174747ded80596b80`에서 기본 CI [52715973186](https://github.com/bangcepslabs/HomePilot/actions/runs/52715973186)와 Docker 통합·보안 [52715973194](https://github.com/bangcepslabs/HomePilot/actions/runs/52715973194)이 전체 성공했다. runtime 및 Collector Trivy, Gitleaks checkout, runtime/dev pip-audit, CycloneDX 이미지 SBOM과 격리 Docker 통합 job이 통과했다. Full Soak job은 skip됐다. 새 atlases는 `OfficeCanvas` dynamic import에서만 참조해 일반 dashboard 초기 JS entry에는 포함하지 않는다. 캡처는 `artifacts/verification/product/`의 fixture 화면이며 실제 API 데이터가 아니다.
 # 2026-12-30 Goal 재점검 추가사항
 
 - 이전 “Linux workflow 대기” 표현은 최신 Phase 8 증거로 갱신한다. run `52539910685`의 격리 Linux 배포 lifecycle 및 실제 FastAPI/SQLite 브라우저 시나리오는 성공했다. 운영 Ubuntu는 미검증이다.
