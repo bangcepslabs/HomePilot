@@ -387,11 +387,14 @@ def test_executor_callback_timeout_returns_unknown_without_releasing_execution_l
         approval_verifier=SignedControllerApprovalVerifier(),
     )
     calls = []
+    callback_started = threading.Event()
+    allow_callback_to_finish = threading.Event()
     callback_finished = threading.Event()
 
     def slow_operation(_envelope):
         calls.append("started")
-        time.sleep(0.25)
+        callback_started.set()
+        allow_callback_to_finish.wait(2)
         callback_finished.set()
         return "executed"
 
@@ -417,8 +420,11 @@ def test_executor_callback_timeout_returns_unknown_without_releasing_execution_l
         response = connection.getresponse()
         assert response.status == 200
         assert json.loads(response.read()) == {"result": "unknown"}
+        assert callback_started.is_set()
         assert calls == ["started"]
+        assert not callback_finished.is_set()
         assert not guard.try_acquire()
+        allow_callback_to_finish.set()
         assert callback_finished.wait(1)
 
         deadline = time.monotonic() + 1
