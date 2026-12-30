@@ -233,12 +233,11 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|---|
 | `8a3b136b60161d9708f2f67216ff4850bbd67562` | [52829317244 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317244) | [52829317386 성공](https://github.com/bangcepslabs/HomePilot/actions/runs/52829317386) | Docker 부정/복구 통합, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX 성공. `full-soak-once` skip; 장기 soak 미실행. |
 
+### 2026-12-31 Executor mTLS transport 및 검증 상태
 
-### 2026-12-31 Executor mTLS transport ? ?? ??
-
-| ?? | ?? | ?? / ?? |
+| 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| ?? Docker Engine HTTPS/mTLS transport ? ?? target allowlist | ?? ??? ?? | `DockerTLSExecutor`? hostname ?? TLS, client certificate, ?? exact target allowlist, ?? v1.41 lifecycle/inspect ??, bounded response/timeout? ????. durable replay, HMAC guard, allowlist ? transport? ?? loopback integration test? Linux Docker AuthZ negative/positive ?? job? ????. ?? Worker wiring?? ?? daemon ?? ??? ??? ???. |
-| ?? ?? CI ? Docker ????? | ?? | SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`; ?? CI run `52860740443`, Docker integration/security run `52860740493` ?? ??. Backend 239 passed/1 Linux ?? skip, frontend ?? ??, Gitleaks/security audit/image security ? Docker ?? ??. |
-| Full Soak ? ?? ?? | ??? | `full-soak-once`? skip. ?? Docker Authorization Plugin/Executor, Ubuntu daemon ??, ?? ?? ??? ??? ??????? ???. |
-| Windows ?? ?? | ?? | ?? backend pytest 238 passed/2 Linux ?? skip, Ruff ? compileall ??. upgrade ?? probe? request body ??? ??? Windows TCP RST ???? ???. |
+| 고정 Docker Engine HTTPS/mTLS transport 및 독립 target allowlist | 격리 테스트 완료 | `DockerTLSExecutor`는 hostname 검증 TLS, client certificate, 별도 exact target allowlist, 고정 v1.41 lifecycle/inspect 경로, bounded response/timeout을 적용한다. durable replay, HMAC guard, allowlist 및 transport를 묶은 loopback integration test와 Linux Docker AuthZ negative/positive 통합 job이 성공했다. 운영 Worker wiring이나 운영 daemon 권한 경계의 증거는 아니다. |
+| 최신 기본 CI 및 Docker 통합·보안 | 성공 | SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`; 기본 CI run `52860740443`, Docker integration/security run `52860740493` 전체 성공. Backend 239 passed/1 Linux 전용 skip, frontend 전체 통과, Gitleaks/security audit/image security 및 Docker 통합 성공. |
+| Full Soak 및 운영 적용 | 미완료 | `full-soak-once`는 skip. 운영 Docker Authorization Plugin/Executor, Ubuntu daemon 권한, 실제 운영 서비스 제어는 비활성·미검증 상태다. |
+| Windows 회귀 범위 | 통과 | 전체 backend pytest 238 passed/2 Linux 전용 skip, Ruff 및 compileall 통과. upgrade 거부 probe와 request body 거부를 분리해 Windows TCP RST 민감도를 없앴다. |

@@ -614,10 +614,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `full-soak-once` job은 수동 실행 조건으로 skip됐으며 실행하지 않았다. 이는 5/10/30 짧은 SwiftShader 계측을 장시간 안정성 검증으로 대체하지 않는다.
 - 검증 후 로컬 HEAD와 원격 `feature/phase-8-deployment` SHA가 일치했고 Git 작업 트리는 clean이었다. 전체 Goal은 미완료다.
 
+### 2026-12-31 Executor mTLS transport 및 cross-platform 회귀 검증
 
-### 2026-12-31 Executor mTLS transport ? cross-platform ?? ??
-
-- `DockerTLSExecutor`? ?? HTTPS/mTLS ?? ??? ??? CA? ????. Linux OpenSSL? ??? ?? ???? CA ??? ???? `keyUsage=keyCertSign,cRLSign`? ?? ??? ??? ????, ??? ??? ??? ???. transport? TLS ??? `unknown`?? fail-closed ???? ??? ???? ???.
-- Docker Gateway upgrade ?? ???? Windows?? upgrade ??? ???? body? ?? ?? ? ??? body? ?? TCP RST? HTTP ?? ??? ????. upgrade probe? bodyless? ???? body ?? ???? ????. ?? Windows pytest 238 passed, 2 Linux ?? skip; Ruff? compileall ??.
-- SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`?? ?? CI [52860740443](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740443) ?? ??(backend 239 passed, 1 bubblewrap/Linux ?? skip, frontend ?? ??). Docker ????? [52860740493](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740493) ?? ??: Docker daemon negative/recovery ? AuthZ, Gitleaks, security audit, image security jobs ??. `full-soak-once`? skip?? ??? Soak? ???? ???.
-- Windows ?? pytest? 2 skip? bubblewrap OS sandbox? Unix socket AuthZ? Linux ?? ???. ?? ??? SHA? ??? ????. ?? Docker ?? ??/Executor ???? ??? ??? ? ?????, ?? daemon ??? ???? ???? ???. Full Soak, physical GPU ? Ubuntu ?? ??? ????.
+- `DockerTLSExecutor`의 실제 HTTPS/mTLS 고정 경로를 테스트 CA로 검증했다. Linux OpenSSL의 엄격한 경로 검증에서 CA 테스트 인증서에 `keyUsage=keyCertSign,cRLSign`가 빠져 실패한 원인을 확인하고, 테스트 인증서 생성만 고쳤다. transport가 TLS 예외를 `unknown`으로 fail-closed 처리하는 동작은 변경하지 않았다.
+- Docker Gateway upgrade 거부 테스트는 Windows에서 upgrade 헤더와 불필요한 body를 함께 보낼 때 미소비 body로 인한 TCP RST를 HTTP 응답 실패로 오인했다. upgrade probe를 bodyless로 분리하고 body 차단 케이스는 유지했다. 전체 Windows pytest 238 passed, 2 Linux 전용 skip; Ruff와 compileall 통과.
+- SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`에서 기본 CI [52860740443](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740443) 전체 성공(backend 239 passed, 1 bubblewrap/Linux 전용 skip, frontend 전체 성공). Docker 통합·보안 [52860740493](https://github.com/bangcepslabs/HomePilot/actions/runs/52860740493) 전체 성공: Docker daemon negative/recovery 및 AuthZ, Gitleaks, security audit, image security jobs 성공. `full-soak-once`는 skip되어 장시간 Soak은 실행하지 않았다.
+- Windows 전체 pytest의 2 skip은 bubblewrap OS sandbox와 Unix socket AuthZ의 Linux 전용 검사다. 최신 브랜치 SHA는 원격과 일치한다. 운영 Docker 권한 경계/Executor 활성화는 여전히 미승인 및 미검증이며, 실제 daemon 통제는 운영에서 사용하지 않았다. Full Soak, physical GPU 및 Ubuntu 운영 검증도 미완료다.
