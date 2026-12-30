@@ -16,6 +16,7 @@ write_status() {
   [[ "$exit_code" -eq 0 || "$run_status" == "SKIPPED_LOCKED" ]] || run_status="FAILED"
   python3 - "$status_file" "$run_status" "$started_at" "$finished_at" "$backup_file" "$exit_code" <<'PY'
 import hashlib
+import fcntl
 import json
 import os
 import pathlib
@@ -44,6 +45,36 @@ payload = {
     "exit_code": int(exit_code),
 }
 destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+if status != "RUNNING":
+    history = destination.with_name(".scheduled-run-history.jsonl")
+    lock_path = destination.with_name(".scheduled-run-history.lock")
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        os.fchmod(lock_fd, 0o600)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        records = []
+        if history.exists():
+            with history.open(encoding="utf-8") as source:
+                for line in source:
+                    record = json.loads(line)
+                    if not isinstance(record, dict) or record.get("schema_version") != 1:
+                        raise ValueError("invalid backup history record")
+                    records.append(record)
+        records = (records + [payload])[-30:]
+        history_fd, history_tmp = tempfile.mkstemp(prefix=".scheduled-run-history.", dir=history.parent)
+        try:
+            os.fchmod(history_fd, 0o600)
+            with os.fdopen(history_fd, "w", encoding="utf-8") as output:
+                for record in records:
+                    output.write(json.dumps(record, separators=(",", ":"), sort_keys=True) + "\n")
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(history_tmp, history)
+        finally:
+            if os.path.exists(history_tmp):
+                os.unlink(history_tmp)
+    finally:
+        os.close(lock_fd)
 fd, temporary = tempfile.mkstemp(prefix=".last-scheduled-run.", dir=destination.parent)
 try:
     os.fchmod(fd, 0o600)

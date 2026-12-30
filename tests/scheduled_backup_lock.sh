@@ -112,4 +112,9 @@ status_exit=$?
 set -e
 [[ "$status_exit" -ne 0 ]] || { echo "Failed backup was reported as healthy." >&2; exit 1; }
 grep -q 'Scheduled backup: FAILED' "$tmp/failure-status.txt"
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" --history > "$tmp/history.txt"
+grep -q 'SUCCEEDED' "$tmp/history.txt"
+grep -q 'SKIPPED_LOCKED' "$tmp/history.txt"
+grep -q 'FAILED' "$tmp/history.txt"
+[[ "$(wc -l < "$tmp/history.txt")" -eq 3 ]]
 echo "Concurrent scheduled backup rejected; one isolated SQLite backup passed integrity check."
