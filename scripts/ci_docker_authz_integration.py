@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import ssl
 import subprocess
@@ -39,7 +40,17 @@ def run(
         check=False,
     )
     if check and result.returncode != 0:
-        raise IntegrationFailure(f"command_failed:{Path(command[0]).name}:{result.returncode}")
+        output = (result.stderr.strip() or result.stdout.strip()).splitlines()
+        detail = output[-1] if output else "no_diagnostic"
+        detail = re.sub(
+            r"(?i)\b(token|password|secret|private[_ -]?key)\b\s*[:=]\s*\S+",
+            r"\1=[redacted]",
+            detail,
+        )
+        detail = re.sub(r"[^A-Za-z0-9 _./:=()\[\]-]", "?", detail)[:240]
+        raise IntegrationFailure(
+            f"command_failed:{Path(command[0]).name}:{result.returncode}:{detail}"
+        )
     return result
 
 
