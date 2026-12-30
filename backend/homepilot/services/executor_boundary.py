@@ -85,7 +85,9 @@ class SQLiteReplayStore:
         self._owner_id = str(uuid4())
         self._lock_path = f"{path}.execution.lock"
         self._lock_fd: int | None = None
-        self._lock_handle: int | None = None
+        self._lock_owner_thread: threading.Thread | None = None
+        self._lock_release_event: threading.Event | None = None
+        self._lock_result: dict[str, object] | None = None
         self._lock_key: str | None = None
         self._lock_guard = threading.Lock()
         self._initialize()
@@ -106,8 +108,7 @@ class SQLiteReplayStore:
         if os.name != "nt" and parent_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
             raise PermissionError("replay store directory permissions are too broad")
         self._ensure_private_database_file(self._path, "replay store")
-        if os.name != "nt":
-            self._ensure_private_database_file(self._lock_path, "executor lock")
+        self._ensure_private_database_file(self._lock_path, "executor lock")
         with closing(self._connect()) as connection:
             existing_tables = {
                 row[0]
@@ -121,12 +122,6 @@ class SQLiteReplayStore:
                 "request_id TEXT PRIMARY KEY, expires_at TEXT NOT NULL, state TEXT NOT NULL, "
                 "created_at TEXT NOT NULL)"
             )
-        if os.name != "nt":
-            with open(self._lock_path, "r+b") as lock_file:
-                if lock_file.seek(0, os.SEEK_END) == 0:
-                    lock_file.write(b"\0")
-                    lock_file.flush()
-
     @staticmethod
     def _ensure_private_database_file(path: str, label: str) -> None:
         try:
@@ -141,7 +136,16 @@ class SQLiteReplayStore:
             if os.name != "nt" and db_info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
                 raise PermissionError(f"{label} permissions are too broad") from None
         else:
+            if label == "executor lock":
+                os.write(fd, b"\0")
             os.close(fd)
+            return
+        if label == "executor lock" and os.path.getsize(path) == 0:
+            fd = os.open(path, os.O_RDWR)
+            try:
+                os.write(fd, b"\0")
+            finally:
+                os.close(fd)
 
     def claim(self, request_id: str, expires_at: datetime) -> bool:
         now = datetime.now(UTC)
@@ -177,7 +181,6 @@ class SQLiteReplayStore:
                 if key in self._process_locks:
                     return False
                 if os.name == "nt":
-                    name = "Local\\HomePilotExecutor-" + hashlib.sha256(key.encode()).hexdigest()
                     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
                     kernel32.CreateMutexW.argtypes = [
                         wintypes.LPVOID,
@@ -187,17 +190,52 @@ class SQLiteReplayStore:
                     kernel32.CreateMutexW.restype = wintypes.HANDLE
                     kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
                     kernel32.WaitForSingleObject.restype = wintypes.DWORD
+                    kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
+                    kernel32.ReleaseMutex.restype = wintypes.BOOL
                     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-                    handle = kernel32.CreateMutexW(None, False, name)
-                    if not handle:
-                        raise ctypes.WinError(ctypes.get_last_error())
-                    result = kernel32.WaitForSingleObject(handle, 0)
-                    if result not in {0, 0x80}:
-                        kernel32.CloseHandle(handle)
-                        if result == 0x102:
-                            return False
-                        raise ctypes.WinError(ctypes.get_last_error())
-                    self._lock_handle = int(handle)
+                    name = "Local\\HomePilotExecutor-" + hashlib.sha256(key.encode()).hexdigest()
+                    acquired = threading.Event()
+                    release_requested = threading.Event()
+                    lock_result = {"acquired": False, "error": None}
+
+                    def own_mutex() -> None:
+                        handle = kernel32.CreateMutexW(None, False, name)
+                        if not handle:
+                            lock_result["error"] = ctypes.WinError(ctypes.get_last_error())
+                            acquired.set()
+                            return
+                        try:
+                            result = kernel32.WaitForSingleObject(handle, 0)
+                            if result in {0, 0x80}:
+                                lock_result["acquired"] = True
+                                acquired.set()
+                                release_requested.wait()
+                                if not kernel32.ReleaseMutex(handle):
+                                    lock_result["error"] = ctypes.WinError(ctypes.get_last_error())
+                            elif result == 0x102:
+                                acquired.set()
+                            else:
+                                lock_result["error"] = ctypes.WinError(ctypes.get_last_error())
+                                acquired.set()
+                        finally:
+                            kernel32.CloseHandle(handle)
+
+                    owner = threading.Thread(
+                        target=own_mutex,
+                        name="homepilot-executor-lock-owner",
+                        daemon=True,
+                    )
+                    owner.start()
+                    acquired.wait()
+                    if lock_result["error"]:
+                        owner.join()
+                        raise lock_result["error"]
+                    if not lock_result["acquired"]:
+                        owner.join()
+                        return False
+                    self._lock_owner_thread = owner
+                    self._lock_release_event = release_requested
+                    self._lock_result = lock_result
                     self._lock_key = key
                     self._process_locks.add(key)
                     return True
@@ -228,19 +266,22 @@ class SQLiteReplayStore:
                         with self._process_locks_guard:
                             self._process_locks.discard(self._lock_key)
                         self._lock_key = None
-            handle, self._lock_handle = self._lock_handle, None
-            if handle is not None:
-                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-                kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
-                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-                if not kernel32.ReleaseMutex(wintypes.HANDLE(handle)):
-                    kernel32.CloseHandle(wintypes.HANDLE(handle))
-                    raise ctypes.WinError(ctypes.get_last_error())
-                kernel32.CloseHandle(wintypes.HANDLE(handle))
+            owner, self._lock_owner_thread = self._lock_owner_thread, None
+            release_event, self._lock_release_event = self._lock_release_event, None
+            lock_result, self._lock_result = self._lock_result, None
+            if owner is not None and release_event is not None:
+                release_event.set()
+                owner.join(timeout=5)
+                if owner.is_alive():
+                    raise RuntimeError("Executor lock owner did not release its mutex")
                 if self._lock_key is not None:
                     with self._process_locks_guard:
                         self._process_locks.discard(self._lock_key)
                     self._lock_key = None
+                if lock_result:
+                    error = lock_result["error"]
+                    if isinstance(error, BaseException):
+                        raise error
 
     def _set_state(self, request_id: str, expected: str, state: str) -> bool:
         with closing(self._connect()) as connection:

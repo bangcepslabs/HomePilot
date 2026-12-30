@@ -22,6 +22,7 @@ EXECUTOR_ACTION_PATH = "/v1/actions"
 MAX_REQUEST_BYTES = 4_096
 MAX_ACTIVE_CONNECTIONS = 8
 REQUEST_TIMEOUT_SECONDS = 5
+OPERATION_TIMEOUT_SECONDS = 30
 
 
 class GuardedExecutorHTTPHandler(BaseHTTPRequestHandler):
@@ -64,6 +65,7 @@ class GuardedExecutorHTTPHandler(BaseHTTPRequestHandler):
         if not guard.try_acquire():
             self._respond(409, {"result": "denied", "reason": "executor_busy"})
             return
+        operation_started = False
         try:
             if not guard.mark_running(envelope.request_id):
                 self._respond(409, {"result": "denied", "reason": "replay_state_invalid"})
@@ -77,21 +79,64 @@ class GuardedExecutorHTTPHandler(BaseHTTPRequestHandler):
                 guard.mark_outcome(envelope.request_id, "FAILED")
                 self._respond(503, {"result": "unavailable"})
                 return
-            try:
-                result = operation(envelope)
-            except Exception:
-                result = "unknown"
-            state = {
-                "executed": "SUCCEEDED",
-                "failed": "FAILED",
-                "denied": "FAILED",
-            }.get(result, "UNKNOWN_OUTCOME")
-            guard.mark_outcome(envelope.request_id, state)
-            self._respond(
-                200, {"result": result if result in {"executed", "failed", "denied"} else "unknown"}
+            outcome = {"result": "unknown"}
+            completed = threading.Event()
+            outcome_lock = threading.Lock()
+            timed_out = False
+
+            def run_operation() -> None:
+                nonlocal timed_out
+                try:
+                    try:
+                        result = operation(envelope)
+                    except Exception:
+                        result = "unknown"
+                    state = {
+                        "executed": "SUCCEEDED",
+                        "failed": "FAILED",
+                        "denied": "FAILED",
+                    }.get(result, "UNKNOWN_OUTCOME")
+                    with outcome_lock:
+                        if not timed_out:
+                            outcome["result"] = (
+                                result
+                                if result in {"executed", "failed", "denied"}
+                                else "unknown"
+                            )
+                            guard.mark_outcome(envelope.request_id, state)
+                        completed.set()
+                finally:
+                    guard.release()
+
+            operation_thread = threading.Thread(
+                target=run_operation,
+                name="homepilot-test-executor-operation",
+                daemon=True,
             )
+            try:
+                operation_thread.start()
+            except RuntimeError:
+                guard.mark_outcome(envelope.request_id, "FAILED")
+                self._respond(503, {"result": "unavailable"})
+                return
+            operation_started = True
+
+            timeout = getattr(
+                self.server, "executor_operation_timeout_seconds", OPERATION_TIMEOUT_SECONDS
+            )
+            if completed.wait(timeout):
+                self._respond(200, outcome)
+                return
+            with outcome_lock:
+                if completed.is_set():
+                    self._respond(200, outcome)
+                    return
+                timed_out = True
+                guard.mark_outcome(envelope.request_id, "UNKNOWN_OUTCOME")
+            self._respond(200, {"result": "unknown"})
         finally:
-            guard.release()
+            if not operation_started:
+                guard.release()
 
     def do_GET(self) -> None:
         if self.path == "/health" and self.client_address[0] == "127.0.0.1":
@@ -160,10 +205,14 @@ def serve_executor(
     *,
     host: str = "127.0.0.1",
     port: int = 0,
+    operation_timeout_seconds: float = OPERATION_TIMEOUT_SECONDS,
 ) -> BoundedExecutorServer:
     if host != "127.0.0.1":
         raise ValueError("Executor listener must bind to loopback")
+    if not 0 < operation_timeout_seconds <= 120:
+        raise ValueError("Executor operation timeout is out of range")
     server = BoundedExecutorServer((host, port), GuardedExecutorHTTPHandler)
     server.executor_guard = guard
     server.executor_operation = operation
+    server.executor_operation_timeout_seconds = operation_timeout_seconds
     return server

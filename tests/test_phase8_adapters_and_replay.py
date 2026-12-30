@@ -377,6 +377,72 @@ def test_guarded_executor_transport_enforces_route_method_allowlist_and_replay(t
         thread.join(timeout=2)
 
 
+def test_executor_callback_timeout_returns_unknown_without_releasing_execution_lock(tmp_path):
+    key = b"isolated-test-key-material-long-enough"
+    fingerprint = "b" * 64
+    guard = ExecutorRequestGuard(
+        key=key,
+        allowed_targets={("fixture-lab", "web"): fingerprint},
+        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
+        approval_verifier=SignedControllerApprovalVerifier(),
+    )
+    calls = []
+    callback_finished = threading.Event()
+
+    def slow_operation(_envelope):
+        calls.append("started")
+        time.sleep(0.25)
+        callback_finished.set()
+        return "executed"
+
+    server = serve_executor(guard, slow_operation, operation_timeout_seconds=0.05)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    envelope = ExecutorEnvelope(
+        request_id=uuid4(),
+        issued_at=datetime.now(UTC),
+        expires_at=datetime.now(UTC) + timedelta(seconds=30),
+        action=ExecutorAction.RESTART,
+        execution_mode="AUTOMATIC",
+        compose_project="fixture-lab",
+        service_id="web",
+        target_fingerprint=fingerprint,
+    )
+    body = json.dumps(
+        {"envelope": envelope.model_dump(mode="json"), "signature": sign(envelope, key)}
+    )
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+    try:
+        connection.request("POST", EXECUTOR_ACTION_PATH, body=body)
+        response = connection.getresponse()
+        assert response.status == 200
+        assert json.loads(response.read()) == {"result": "unknown"}
+        assert calls == ["started"]
+        assert not guard.try_acquire()
+        assert callback_finished.wait(1)
+
+        deadline = time.monotonic() + 1
+        acquired = False
+        while not acquired and time.monotonic() < deadline:
+            acquired = guard.try_acquire()
+            if not acquired:
+                time.sleep(0.01)
+        assert acquired
+        guard.release()
+        connection.close()
+
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        connection.request("POST", EXECUTOR_ACTION_PATH, body=body)
+        repeated = connection.getresponse()
+        assert repeated.status == 403
+        assert calls == ["started"]
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def test_guarded_executor_transport_bounds_unfinished_connections(tmp_path):
     guard = ExecutorRequestGuard(
         key=b"isolated-test-key-material-long-enough",
