@@ -436,3 +436,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 최종 로컬 검증: typecheck, ESLint(경고 0), Vitest 20개, production build 통과. 기본 `npm run e2e`: 38개 중 35개 통과, 3개 skip(Desktop mobile-only pinch 1개, 격리 FastAPI 미기동으로 live AI E2E 2개). 6 worker에서 WebGL 초기화 실패 2건을 관측해 기본 worker를 2로 제한했고, 이후 전체 suite가 통과했다. 이는 headless renderer 병렬 자원 경합과 일치하나 별도 profiler로 원인을 확정하지는 않았다. fixture suite의 일부 미mock API는 localhost:8094 ECONNREFUSED 로그를 내지만 관련 테스트는 통과했다.
 - camera pan과 zoom은 브라우저 로컬 설정에만 저장한다. 실제 iOS Safari/실기기 제스처와 실제 GPU 성능은 검증하지 않았다.
 - pinch 지원 및 Playwright worker 제한만 포함한 커밋 `c33f821aaa67332ffe744cf20be6ea0b97bb5cfc`는 원격 기본 CI `52786401943`, Docker 통합·보안 `52786402177` 전체 성공했다. camera pan 저장은 그 뒤 추가한 별도 로컬 변경이며, 이 결과는 아직 해당 최신 변경의 원격 검증을 의미하지 않는다.
+
+### 2026-12-31 loopback timeout E2E race 보완
+
+- 카메라 저장 커밋 `e627812465ec50dab30dd4daa0dd797e0e712663`의 기본 CI `52788380973`은 220 passed/1 failed/1 skipped였다. 실패는 `test_loopback_timeout_becomes_unknown_and_is_never_retried`가 50ms HTTP timeout 직후 executor fixture call count를 동기화 없이 읽어 0을 관측한 것이다.
+- 이 테스트는 timeout 이후 실제 callback이 시작되었는지를 Event로 확인한 뒤, 재호출이 차단되고 Action이 `UNKNOWN_OUTCOME`으로 남는지 검사하도록 고쳤다. timeout 값이나 운영/제품 실행 동작은 변경하지 않았다. 전체 `tests/test_recovery_worker.py` 23개가 Windows `.venv`에서 통과했다.
+- focused worker test 23개와 전체 backend pytest 221개가 통과했고 bubblewrap 전용 1개는 Windows에서 skip됐다. Ruff targeted check와 Python `compileall`도 통과했다. 해당 수정은 테스트 동기화와 증거 기록만 바꾸며 worker/executor 제품 코드는 그대로다.
+- e627의 Docker 통합·보안 `52788381224`는 전체 성공했다. 기본 CI의 전체 재실행 결과는 이 race 보완 커밋에서 확인할 예정이다.

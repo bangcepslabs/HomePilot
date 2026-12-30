@@ -194,6 +194,7 @@ def setup_action(tmp_path, port, *, timeout=2, service_id="phase6-fixture"):
 
 class FixtureHandler(GuardedExecutorHTTPHandler):
     calls = 0
+    started = Event()
     delay_seconds = 0.0
     response_status = 200
     result_value = "executed"
@@ -203,6 +204,7 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
     def execute_envelope(self, _envelope):
         with self.guard:
             type(self).calls += 1
+        type(self).started.set()
         sleep(type(self).delay_seconds)
         observer = getattr(self.server, "owner_observer", None)
         if observer is not None:
@@ -216,6 +218,7 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
 
 def reset_fixture_handler(*, delay=0.0, status=200, result="executed"):
     FixtureHandler.calls = 0
+    FixtureHandler.started = Event()
     FixtureHandler.delay_seconds = delay
     FixtureHandler.response_status = status
     FixtureHandler.result_value = result
@@ -388,6 +391,7 @@ def test_loopback_timeout_becomes_unknown_and_is_never_retried(tmp_path):
     engine, factory, settings = setup_action(tmp_path, server.server_port, timeout=0.05)
     try:
         assert process_next_action(factory, settings) is True
+        assert FixtureHandler.started.wait(timeout=2)
         assert process_next_action(factory, settings) is False
         assert FixtureHandler.calls == 1
         with factory() as session:
