@@ -177,3 +177,7 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ## 2026-12-30 최신 후속 commit 상태
 
 SHA `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI [52747183104](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183104), Docker 통합·보안 [52747183182](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183182), Linux Deployment Checks [52747183180](https://github.com/bangcepslabs/HomePilot/actions/runs/52747183180)이 모두 workflow 전체 성공이다. Linux run은 demo egress, 격리 restore lifecycle 및 실제 API Integration Demo를 포함한다. Docker workflow는 Gitleaks checkout, pip-audit runtime/dev, runtime/Collector Trivy, CycloneDX SBOM 및 격리 daemon 통합 검증을 포함한다. Push-triggered Full Soak은 skip됐으며 장기 soak 증거는 아니다.
+
+## 2026-12-30 후속 구현: TEST Executor 연결 제한
+
+`executor_transport.py`의 loopback HTTP server는 동시에 처리하는 미완료 client 연결을 8개로 제한하고 request socket read timeout을 5초로 둔다. 이 제한은 HTTP 인증/JSON 파싱 단계의 연결 자원만 제한하며, guard 내부 action concurrency 1개 및 durable replay 확인을 대체하지 않는다. 실제 socket 테스트는 8개 partial header 연결 뒤의 overflow 연결 종료와 짧게 설정한 read timeout에 따른 partial header 종료를 검증했다. 62개 recovery/Executor 관련 기존 테스트와 17개 transport suite 테스트가 통과했다. 운영 Executor 활성화, Docker service 제어 및 callback 실행 timeout 보장은 포함하지 않는다.

@@ -344,3 +344,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증: crowd-layout Playwright 2개(데스크톱/모바일), typecheck, ESLint, 전체 Vitest 18개, production build 통과. model 단위 테스트는 모든 배정 위치가 서로 겹치지 않고 포화 시 바닥 높이가 늘어나는 것을 확인한다. 캡처는 `artifacts/verification/autonomous/office-placement/crowded-layout-{desktop,mobile}.png`에 있다.
 - E2E 실행 중 기존 추적 제품 캡처 2개가 덮였으나 Git HEAD 파일로 되돌려 보존했다. 신규 crowd-layout 캡처는 별도 autonomous evidence 경로에 생성했다.
 - 이 결과는 배치 충돌 처리만 다룬다. 가구 polygon 충돌, 방 간 경로 이동, 역할별 작업 애니메이션 및 실제 GPU 자원 측정은 남아 있으며 전체 Goal은 미완료다.
+
+### 2026-12-30 Recovery Executor listener 자원 제한
+
+- loopback TEST Executor의 HTTP listener에 동시 연결 상한 8개, accept backlog 상한 및 5초 socket read timeout을 적용했다. guard의 작업 동시성 1개 제한과 별도로, 인증 전 미완성 요청이 listener thread를 무제한 늘리거나 계속 점유하지 못하게 한다.
+- 실제 loopback socket으로 8개 incomplete header를 잡은 상태에서 9번째 연결이 닫히는 것과 짧은 timeout 후 불완전 header가 종료되는 것을 검증했다. 기존 recovery/Executor 관련 4개 파일 62개 테스트 통과, 새 transport 파일과 테스트 Ruff/compileall 통과. 이 코드는 TEST/격리 실행기만 다루며 운영 Executor는 활성화하지 않았다.
+- 남은 경계: handler callback 자체가 멈춘 경우에는 실행 중인 action을 강제로 취소하지 않는다. durable replay의 RUNNING 기록은 운영 부팅·복구 정책과 분리 검증이 필요하며 Docker daemon 권한은 여전히 제한되지 않는다.

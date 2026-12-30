@@ -1,6 +1,7 @@
 import asyncio
 import http.client
 import json
+import socket
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,7 @@ from uuid import uuid4
 
 import pytest
 from homepilot.core.config import Settings
-from homepilot.services import integrations
+from homepilot.services import executor_transport, integrations
 from homepilot.services.executor_boundary import (
     ExecutorAction,
     ExecutorAllowlist,
@@ -20,7 +21,11 @@ from homepilot.services.executor_boundary import (
     SQLiteReplayStore,
     sign,
 )
-from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH, serve_executor
+from homepilot.services.executor_transport import (
+    EXECUTOR_ACTION_PATH,
+    MAX_ACTIVE_CONNECTIONS,
+    serve_executor,
+)
 from homepilot.services.healthcheck import SafeJSONRequestError, SafeJSONResponse, get_json
 
 
@@ -287,6 +292,64 @@ def test_guarded_executor_transport_enforces_route_method_allowlist_and_replay(t
         assert calls == ["called"]
     finally:
         connection.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_guarded_executor_transport_bounds_unfinished_connections(tmp_path):
+    guard = ExecutorRequestGuard(
+        key=b"isolated-test-key-material-long-enough",
+        allowed_targets={},
+        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
+    )
+    server = serve_executor(guard, lambda _envelope: "executed")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    clients: list[socket.socket] = []
+    try:
+        for _ in range(MAX_ACTIVE_CONNECTIONS):
+            client = socket.create_connection(("127.0.0.1", server.server_port), timeout=1)
+            client.sendall(b"POST /v1/actions HTTP/1.1\r\nHost: localhost\r\n")
+            clients.append(client)
+
+        deadline = time.monotonic() + 1
+        while server._connection_slots._value and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert server._connection_slots._value == 0
+
+        overflow = socket.create_connection(("127.0.0.1", server.server_port), timeout=1)
+        overflow.settimeout(1)
+        try:
+            overflow.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            assert overflow.recv(1) == b""
+        finally:
+            overflow.close()
+    finally:
+        for client in clients:
+            client.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_guarded_executor_transport_times_out_partial_headers(tmp_path, monkeypatch):
+    monkeypatch.setattr(executor_transport, "REQUEST_TIMEOUT_SECONDS", 0.05)
+    guard = ExecutorRequestGuard(
+        key=b"isolated-test-key-material-long-enough",
+        allowed_targets={},
+        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
+    )
+    server = serve_executor(guard, lambda _envelope: "executed")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    client = socket.create_connection(("127.0.0.1", server.server_port), timeout=1)
+    client.settimeout(1)
+    try:
+        client.sendall(b"POST /v1/actions HTTP/1.1\r\nHost: localhost\r\n")
+        assert client.recv(1) == b""
+    finally:
+        client.close()
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)

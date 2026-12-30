@@ -16,7 +16,7 @@
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
 | 11 | 규칙 기반 알림 | 구현, 격리 검증 | 외부 채널 계정 검증은 운영 보류 |
 | 12 | Telegram/ntfy 채널 | 비활성 및 Mock 범위 | 실제 계정 연동 별도 승인 |
-| 13 | 자동 복구 Worker | TEST loopback transport, durable replay/allowlist/fingerprint 재검증 및 격리 실행 경로 | 운영 Executor transport와 daemon 권한 경계 미완료 |
+| 13 | 자동 복구 Worker | TEST loopback transport, durable replay/allowlist/fingerprint 재검증, 격리 실행 경로 및 8개 연결 상한/5초 socket read timeout | callback hang 회수 정책, 운영 Executor transport와 daemon 권한 경계 미완료 |
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |

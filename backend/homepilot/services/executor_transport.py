@@ -8,6 +8,7 @@ Production does not mount or start this endpoint.
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -19,6 +20,8 @@ from homepilot.services.executor_boundary import (
 
 EXECUTOR_ACTION_PATH = "/v1/actions"
 MAX_REQUEST_BYTES = 4_096
+MAX_ACTIVE_CONNECTIONS = 8
+REQUEST_TIMEOUT_SECONDS = 5
 
 
 class GuardedExecutorHTTPHandler(BaseHTTPRequestHandler):
@@ -125,16 +128,42 @@ class GuardedExecutorHTTPHandler(BaseHTTPRequestHandler):
         return
 
 
+class BoundedExecutorServer(ThreadingHTTPServer):
+    request_queue_size = MAX_ACTIVE_CONNECTIONS
+    daemon_threads = True
+
+    def __init__(self, address, handler):
+        self._connection_slots = threading.BoundedSemaphore(MAX_ACTIVE_CONNECTIONS)
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address) -> None:
+        if not self._connection_slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._connection_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            request.settimeout(REQUEST_TIMEOUT_SECONDS)
+            super().process_request_thread(request, client_address)
+        finally:
+            self._connection_slots.release()
+
+
 def serve_executor(
     guard: ExecutorRequestGuard,
     operation: Callable[[ExecutorEnvelope], str],
     *,
     host: str = "127.0.0.1",
     port: int = 0,
-) -> ThreadingHTTPServer:
+) -> BoundedExecutorServer:
     if host != "127.0.0.1":
         raise ValueError("Executor listener must bind to loopback")
-    server = ThreadingHTTPServer((host, port), GuardedExecutorHTTPHandler)
+    server = BoundedExecutorServer((host, port), GuardedExecutorHTTPHandler)
     server.executor_guard = guard
     server.executor_operation = operation
     return server
