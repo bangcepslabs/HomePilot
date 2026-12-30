@@ -100,3 +100,10 @@ Linux integration workflow에서 API server port를 바꿨지만 Vite proxy targ
 ### CI 첫 실행에서 확인된 테스트 결함
 
 커밋 `604e7632bce22b92aaafc53159ae7a402861a54d`의 Linux run `52649340115`에서 demo Compose image build 및 container health 대기는 성공했고, Compose isolation assertion도 통과했다. 다만 runner host에서 `127.0.0.1:8095`를 호출하는 egress-test harness 단계가 실패했다. 이 결과는 외부 egress 허용 여부를 증명하지 않는다. 테스트는 container 내부 `/ready` 확인과 public IP TCP connect 차단 확인으로 수정했으며, publish IP는 Compose config assertion으로 검사한다. 수정본의 workflow 전체 결과를 별도 확인한다.
+
+## 2026-12-30 Egress 및 제품 시각 보완
+
+- Linux run `52649746744`의 `demo-network-egress` job은 isolated demo container readiness와 외부 TCP 차단을 확인했다 (`connect_ex=101`). 기존 Windows `homepilot-ui-demo` project는 건드리지 않았다.
+- 같은 tested SHA `0df74dfcb018a9e943558ccdfe6d97f6c0dafe6c`의 기본 CI, Docker 통합/보안, Linux workflow가 모두 성공했다. Full Soak은 skip 상태다. 이 검증은 다음 시각 asset 추가 전 SHA 기준이다.
+- v2 화면은 캐릭터 6종 atlas에 낮/밤 원본 사무실 panorama를 추가한다. 화면 PNG는 로컬 ignored `artifacts/verification/autonomous/office-v2/`에 저장한다.
+- scene raster asset 합계는 약 5.2 MB이다. 초기 entry에는 분리되어 있으나 virtual office route에서 다운로드 비용이 크다. JS cache 변경만으로 GPU·브라우저 총 자원 향상을 입증한 것은 아니다.

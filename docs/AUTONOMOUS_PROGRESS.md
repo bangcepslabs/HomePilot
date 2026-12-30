@@ -69,3 +69,17 @@ Demo Compose project `homepilot-ui-demo`는 `127.0.0.1:8095`에서 실행 중이
 - 동일 headless Chromium SwiftShader 조건(1440×1000, DPR 1, 30 FPS cap, 2초 warm-up 뒤 8×1초 샘플)에서 5/10/30 서비스의 측정 frame mean은 각각 34.02/34.03/35.03ms였다. 10개 구간의 ticker 평균은 28.75 FPS였으며 5/30개는 반올림 ticker 표시에 영향을 받아 약 29 FPS의 frame mean과 함께 해석한다. 이는 GPU 측정이 아니며, 과거 “약 20 FPS” 기록은 같은 샘플링 방법이 아니므로 개선률을 직접 주장하지 않는다. 브라우저 프로세스 CPU/RAM과 JS heap은 아직 미측정이다.
 - 새 atlas를 추가한 production build에서 기본 JS entry는 373.66 kB (gzip 114.06 kB), Pixi `OfficeCanvas` lazy chunk는 318.37 kB (gzip 100.35 kB), PNG atlas는 1,270.91 kB였다. 사무실 lazy 경로 외의 초기 화면에 atlas가 포함되지 않는 것을 build output으로 확인했다.
 - 604e763 초기 Linux run `52649340115`에서 deployment-scripts의 Compose isolation assertion은 통과했다. 새 demo egress job은 image build와 Compose health 대기까지 성공했으나, host에서 `127.0.0.1:8095` readiness를 확인하는 테스트 코드가 실패했다. 테스트를 app container 내부 readiness 호출로 바꾸고 host port는 구성 JSON에서만 확인하며, container 내부 외부 TCP 차단은 별도 검사한다. 수정 SHA의 재실행 전까지 egress 실증은 미완료다.
+
+## 2026-12-30 최신 egress 및 기본 CI 증거
+
+- 커밋 `0df74dfcb018a9e943558ccdfe6d97f6c0dafe6c` 기준 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/52649746719), [Docker 통합 및 보안](https://github.com/bangcepslabs/HomePilot/actions/runs/52649746711), [Linux 배포 검증](https://github.com/bangcepslabs/HomePilot/actions/runs/52649746744)이 모두 성공했다.
+- Linux workflow의 demo network egress job은 새 project를 만들고 runtime image를 빌드한 뒤 container readiness를 확인했다. 내부 컨테이너에서 `1.1.1.1:443` TCP 연결을 시도했으며 `connect_ex=101`로 실패해 외부 egress가 차단됨을 확인했다. Compose 설정의 localhost-only publish도 검사했다. 이 테스트가 만든 project/volume/network는 job trap에서 정리했다.
+- 같은 SHA에서 브라우저 integration demo, deployment lifecycle, backend/frontend job과 security audit/image security/docker integration이 성공했다. Full Soak job은 push 실행에서 skip되었다.
+- Gitleaks checkout 검사, runtime/dev pip-audit, runtime/Collector Trivy HIGH/CRITICAL 검사와 CycloneDX SBOM 단계는 workflow에서 성공했다. Gitleaks 전체 Git history와 Trivy DB revision은 별도 증거가 아니다.
+
+## 2026-12-30 원본 사무실 배경 적용
+
+- 원본 character atlas에 더해 낮/밤 사무실 panorama 두 개를 추가했다. control room, meeting room, server room을 이미지로 표현하고 30개 서비스 좌석은 기존 상태 연동 canvas가 계속 그린다. 밤 선택은 별도 원본 야간 배경을 사용한다.
+- 실제 browser 30-service MOCK 화면을 desktop/mobile, day/night로 캡처했다: `artifacts/verification/autonomous/office-v2/desktop-day-30.png`, `desktop-night-30.png`, `mobile-day-30.png`, `mobile-night-30.png`. Vite smoke에서 canvas ready, console/page errors 0건을 확인했다.
+- headless Chromium SwiftShader 동일 조건에서 5/10/30개 서비스 측정 frame mean은 34.05/33.98/34.05ms, 10개 ticker FPS 평균은 28.75였다. 최대 frame samples은 100/50.1/83.4ms로 나타났으며 샘플 기반 worst sample이지 지속 p95가 아니다. GPU 실측, 브라우저 process CPU/RAM/heap 및 장기 안정성은 미측정이다. 예전 약 20 FPS 스냅샷과 측정법이 달라 전후 개선율을 확정하지 않는다.
+- 새 build에서 entry JS는 373.66 kB (gzip 114.06 kB), `OfficeCanvas` chunk는 316.28 kB (gzip 99.45 kB), character PNG는 1,270.91 kB, day/night backdrop은 2,058.28/1,887.20 kB다. 배경 PNG는 캔버스가 mount될 때 theme에 맞춰 CSS 배경으로만 요청된다. 이는 dashboard 초기 entry에서 분리되어 있지만 가상 사무실 진입 시 asset 다운로드가 크므로 압축/해상도 축소를 후속 최적화로 남긴다.

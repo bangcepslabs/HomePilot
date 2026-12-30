@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Application, Assets, Container, Graphics, Rectangle, Sprite, Text, TextStyle, Texture } from "pixi.js";
 const characterAtlasUrl = new URL("../../assets/office-characters-v1.png", import.meta.url).href;
+const dayBackdropUrl = new URL("../../assets/office-backdrop-day-v1.png", import.meta.url).href;
+const nightBackdropUrl = new URL("../../assets/office-backdrop-night-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
 import { officeLayout } from "./model";
 import type { CharacterPreference } from "./officePreferences";
@@ -17,10 +19,6 @@ function makeCharacterFrames(atlas: Texture): Texture[][] {
   }));
 }
 
-function panel(g: Graphics, x: number, y: number, w: number, h: number, color: number, edge = 0x283746) {
-  g.rect(x + 4, y + 5, w, h).fill(0x263341); g.rect(x, y, w, h).fill(color); g.rect(x, y, w, 4).fill(edge);
-}
-
 function drawPlant(g: Graphics, x: number, y: number, scale = 1) {
   g.rect(x - 9 * scale, y + 7 * scale, 18 * scale, 10 * scale).fill(0x976b4c);
   g.rect(x - 7 * scale, y + 7 * scale, 14 * scale, 3 * scale).fill(0xc39261);
@@ -33,62 +31,14 @@ function drawPlant(g: Graphics, x: number, y: number, scale = 1) {
 
 function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number, decorations: boolean) {
   const dark = theme === "dark";
-  g.rect(0, 0, width, height).fill(dark ? 0x29333f : 0xc8bfae);
-  g.rect(0, 0, width, 315).fill(dark ? 0x34414d : 0xd5cebf);
-  // Pixel tiled floor
-  for (let y = 12; y < height; y += 32) for (let x = 0; x < width; x += 40) {
+  g.rect(0, 342, width, Math.max(0, height - 342)).fill(dark ? 0x29333f : 0xc8bfae);
+  // Pixel tiled floor below the raster-painted shared rooms.
+  for (let y = 342; y < height; y += 32) for (let x = 0; x < width; x += 40) {
     const shift = (Math.floor(y / 32) % 2) * 20;
     g.rect(x + shift, y, 38, 30).fill(((x / 40 + y / 32) % 2 === 0) ? (dark ? 0x303c48 : 0xb9ad9d) : (dark ? 0x35424e : 0xc2b5a4));
     g.rect(x + shift, y + 29, 38, 2).fill(dark ? 0x28333e : 0xa49789);
   }
-  // Outer wall, windows and warm trim
-  g.rect(0, 0, width, 14).fill(dark ? 0x202b35 : 0x605c61); g.rect(0, 14, width, 5).fill(0xd2a56d);
-  for (const x of [42, 388, 734]) {
-    g.rect(x, 34, 178, 91).fill(dark ? 0x647d8a : 0x5d7f8b); g.rect(x + 7, 41, 164, 77).fill(dark ? 0xa1d4d4 : 0xb9dfd9);
-    g.rect(x + 81, 41, 5, 77).fill(0x657d82); g.rect(x + 7, 76, 164, 5).fill(0x657d82);
-    g.rect(x - 3, 31, 184, 6).fill(0xd0a576);
-  }
-  // General workspace rug and paired benches
-  g.roundRect(32, 154, 304, 145, 8).fill(dark ? 0x3b4a58 : 0x62717a);
-  g.roundRect(350, 154, 320, 145, 8).fill(dark ? 0x3b4a58 : 0x62717a);
-  g.roundRect(684, 154, 304, 145, 8).fill(dark ? 0x3b4a58 : 0x62717a);
-  for (const x of [62, 156, 250, 382, 476, 570, 720, 814, 908]) {
-    panel(g, x, 183, 74, 35, dark ? 0xb9c5c9 : 0xd8d9d3, 0x4a525b);
-    g.rect(x + 8, 188, 58, 23).fill([0x426a74, 0x527087, 0x4e7868][Math.floor(x / 90) % 3]!);
-    g.rect(x + 12, 192, 24, 3).fill(0x85ced2); g.rect(x + 12, 198, 42, 2).fill(0xe0d48c);
-    g.rect(x + 33, 218, 9, 7).fill(0x7c8790);
-    g.roundRect(x + 20, 258, 35, 16, 4).fill(0x465461); g.rect(x + 23, 261, 29, 3).fill(0x71808b);
-  }
-  // Command center on the left
-  panel(g, 36, 142, 210, 26, dark ? 0x536b78 : 0x8e9f9d); g.rect(46, 147, 190, 5).fill(0xd4b378);
-  for (const x of [56, 114, 172]) { g.rect(x, 108, 42, 31).fill(0x35424f); g.rect(x + 4, 112, 34, 22).fill(0x5797a2); g.rect(x + 7, 116, 28, 3).fill(0x91d3ce); }
-  if (decorations) drawPlant(g, 286, 123, 0.95);
-  // AI lab in the middle
-  panel(g, 374, 142, 271, 26, dark ? 0x536b78 : 0x8e9f9d); g.rect(385, 147, 249, 5).fill(0xb58161);
-  g.rect(396, 87, 72, 48).fill(0x35404c); g.rect(402, 92, 60, 35).fill(0x7563a8); g.rect(409, 98, 19, 3).fill(0x85d5dd); g.rect(409, 105, 43, 3).fill(0xf1d58e);
-  g.rect(486, 96, 53, 38).fill(0x455663); g.rect(491, 101, 43, 28).fill(0x2e7585); g.circle(512, 115, 7).fill(0x87d6c6);
-  g.rect(556, 95, 60, 40).fill(0x424b58); g.rect(561, 100, 50, 29).fill(0x8c789e); g.rect(568, 106, 36, 3).fill(0xf3ca75);
-  if (decorations) drawPlant(g, 620, 120, 0.75);
-  // Server room racks at right, no Docker integration implied
-  for (const x of [704, 774, 844, 914]) {
-    panel(g, x, 78, 56, 75, dark ? 0x282d39 : 0x444752, 0x252c37);
-    g.rect(x + 7, 89, 42, 4).fill(0x536172);
-    for (let row = 0; row < 4; row++) {
-      g.rect(x + 9, 98 + row * 11, 38, 7).fill(0x202934); g.rect(x + 14, 100 + row * 11, 20, 2).fill(0x667786);
-      g.rect(x + 39, 100 + row * 11, 3, 3).fill(row % 3 ? 0x6fd38b : 0x43c5d6);
-    }
-  }
-  // Meeting room along the base of shared area
-  g.roundRect(690, 245, 267, 57, 8).fill(dark ? 0x48525e : 0x78848a);
-  g.roundRect(742, 252, 165, 42, 14).fill(dark ? 0x9a7158 : 0xb8815d);
-  g.rect(756, 260, 137, 5).fill(0xd2a176);
-  for (const x of [720, 934]) for (const y of [252, 281]) g.roundRect(x, y, 18, 15, 5).fill(0x667d8b);
-  // Lounge vignette at left lower edge
-  g.roundRect(43, 245, 120, 57, 9).fill(dark ? 0x495563 : 0x82909a);
-  g.roundRect(56, 252, 95, 30, 7).fill(0x528c9a); g.rect(62, 256, 82, 5).fill(0x79b7b4);
-  g.circle(192, 274, 18).fill(0xc39261); g.circle(192, 268, 18).fill(0xdab778); if (decorations) drawPlant(g, 278, 273, 0.75);
-  // Office desktop row frames, repeated workspaces below room zones
-  for (let y = 326; y < height; y += 126) {
+  for (let y = 342; y < height; y += 126) {
     g.rect(20, y - 12, width - 40, 3).fill(dark ? 0x43505c : 0x9b8d7e);
     if (decorations) for (let x = 28; x < width; x += 182) drawPlant(g, x + 86, y + 5, 0.32);
   }
@@ -113,12 +63,16 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
     const draw = () => {
       if (!app) return;
       const list = servicesRef.current; const height = Math.max(470, 342 + Math.ceil(list.length / columnsRef.current) * 126); app.renderer.resize(1020, height);
+      const dark = themeRef.current === "dark";
+      mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
+      mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";
+      mount.style.backgroundColor = dark ? "#29333f" : "#c8bfae";
       const nextSignature = `${themeRef.current}|${decorationsRef.current}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
       if (nextSignature === signature) { scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render(); return; }
       signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: false, textureSource: false })); characters = [];
       const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
-      const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
-      for (const [label, x, w] of [["COMMAND", 43, 210], ["AI LAB", 380, 248], ["SERVER ROOM", 704, 270], ["MEETING", 724, 190], ["LOUNGE", 58, 92]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = label === "MEETING" || label === "LOUNGE" ? 285 : 23; scene.addChild(text); if (w < 0) break; }
+      const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
+      for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
       const slots = officeLayout(list.length, columnsRef.current);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const c = new Graphics();
@@ -149,7 +103,7 @@ export default function OfficeCanvas({ services, theme, zoom, reducedMotion, sel
       const atlas = await Assets.load<Texture>(characterAtlasUrl);
       characterFrames = makeCharacterFrames(atlas);
       if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; }
-      const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), background: themeRef.current === "dark" ? "#29333f" : "#c8bfae", antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
+      const next = new Application(); await next.init({ width: 1020, height: Math.max(470, 342 + Math.ceil(servicesRef.current.length / columnsRef.current) * 126), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
       if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); characterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
