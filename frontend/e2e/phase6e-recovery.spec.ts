@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const apiBase = process.env.HOMEPILOT_PHASE6_API_URL ?? "http://127.0.0.1:8094";
@@ -26,11 +26,11 @@ async function api<T>(page: Page, path: string, method = "GET", body?: unknown, 
   return result.value as T;
 }
 
-async function setFixture(healthy: boolean, recover: boolean) {
+async function setFixture(healthy: boolean, recover: boolean, taskState?: "IDLE" | "RUNNING" | "SUCCESS") {
   const response = await fetch(`http://127.0.0.1:${fixturePort}/__test_control`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Test-Control": fixtureToken },
-    body: JSON.stringify({ healthy, recover }),
+    body: JSON.stringify({ healthy, recover, ...(taskState ? { task_state: taskState } : {}) }),
   });
   expect(response.status, "fixture test control failed").toBe(204);
 }
@@ -43,10 +43,11 @@ async function waitFor<T>(page: Page, get: () => Promise<T>, ready: (value: T) =
     if (ready(last)) return last;
     await page.waitForTimeout(250);
   } while (Date.now() < deadline);
-  throw new Error(`${label}: condition not met within ${timeout}ms`);
+  throw new Error(`${label}: condition not met within ${timeout}ms; last=${JSON.stringify(last)}`);
 }
 
 test(`실제 ${scenario} 복구 시나리오`, async ({ page }) => {
+  test.skip(scenario === "office", "office observation flow uses its dedicated integration case");
   test.setTimeout(scenario === "circuit" ? 180_000 : 60_000);
   const loginResponsePromise = page.waitForResponse((response) =>
     response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
@@ -150,4 +151,43 @@ test(`실제 ${scenario} 복구 시나리오`, async ({ page }) => {
   expect(mobileLayout.sidebarRight, "closed mobile sidebar must leave the viewport").toBeLessThanOrEqual(0);
   expect(mobileLayout.documentWidth, "mobile page must not overflow horizontally").toBeLessThanOrEqual(390);
   await page.screenshot({ path: join(evidence, `phase6e-${scenario}-mobile.png`), style: ".user-chip { visibility: hidden !important; }" });
+});
+
+test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에 반영된다", async ({ page }) => {
+  test.skip(scenario !== "office", "runs only in the isolated office integration scenario");
+  test.setTimeout(150_000);
+  const loginResponsePromise = page.waitForResponse((response) =>
+    response.url().endsWith("/api/v1/auth/login") && response.request().method() === "POST",
+  );
+  await page.goto("/login");
+  await page.locator("#username").fill(username);
+  await page.locator("#password").fill(password);
+  await page.locator(".login-card form button").click();
+  const loginResponse = await loginResponsePromise;
+  expect(loginResponse.status(), "isolated admin login").toBe(200);
+  await expect(page).toHaveURL("/");
+  expect((await page.request.get(`${apiBase}/api/v1/auth/me`)).status(), "protected route session").toBe(200);
+
+  await setFixture(true, true, "IDLE");
+  const service = await api<{ id: string }>(page, "/api/v1/services", "POST", {
+    id: "phase8-office-fixture", name: "격리 Office 상태 fixture", service_type: "APPLICATION",
+    adapter_type: "HTTP", target_url: `http://127.0.0.1:${fixturePort}/health`,
+    check_interval_seconds: 5, timeout_seconds: 1, failure_threshold: 1, recovery_threshold: 1, enabled: true,
+  });
+  const characterStates = () => api<Array<{ service_id: string; state: string }>>(page, "/api/v1/characters/states");
+  const initial = await waitFor(page, characterStates, (items) => items.some((item) => item.service_id === service.id && item.state === "IDLE"), "SQLite-backed initial idle observation");
+  await page.goto("/office");
+  await expect(page.getByTestId("office-canvas")).toBeVisible();
+
+  await setFixture(true, true, "RUNNING");
+  const running = await waitFor(page, characterStates, (items) => items.some((item) => item.service_id === service.id && item.state === "WORKING"), "collector persisted running observation");
+  await expect(page.getByTestId("office-character-state")).toContainText("작업 중", { timeout: 20_000 });
+  await mkdir(evidence, { recursive: true });
+  await page.screenshot({ path: join(evidence, "phase8-live-office-working.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
+
+  await setFixture(true, true, "SUCCESS");
+  const success = await waitFor(page, characterStates, (items) => items.some((item) => item.service_id === service.id && item.state === "SUCCESS"), "collector persisted success observation");
+  await expect(page.getByTestId("office-character-state")).toContainText("작업 완료", { timeout: 20_000 });
+  await page.screenshot({ path: join(evidence, "phase8-live-office-success.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", states: [initial, running, success].map((items) => items.find((item) => item.service_id === service.id)?.state), browser_ui: ["WORKING", "SUCCESS"], external_services: false }, null, 2)}\n`, "utf8");
 });

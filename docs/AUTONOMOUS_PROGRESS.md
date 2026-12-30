@@ -535,3 +535,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - IDLE 회의 방문도 상태별로 캐시된 경로를 사용한다. 책상/의자 아래쪽 이탈 지점에서 회의 좌석까지 이동하고 반대 경로로 복귀한다. 30개 좌석 × 5개 회의 좌석 왕복을 25ms 간격으로 샘플링했고, 전체 Vitest 29개와 데스크톱·모바일 회의 방문 및 상태 복귀 E2E 4개를 통과했다. 사용자 배치·장애물 구성 변경 때 장면이 다시 그려질 때만 경로를 다시 계산한다.
 - 이 변경은 가상 사무실의 모든 캐릭터 이동, ambient 회의 동선, 임의 사용자 배치, 벽/가구 전체 geometry, GPU 및 장시간 브라우저 자원 측정을 완성하지 않는다. 전체 제품 Goal은 계속 미완료다.
 
+### 2026-12-31 실제 FastAPI 관측의 가상 사무실 화면 반영
+
+- `phase8_integration_demo.py office` 격리 시나리오를 추가했다. 테스트 프로세스 한정 관측 fixture가 기존 서비스 수집 loop에 `IDLE` → `RUNNING` → `SUCCESS`를 제공하며, 기존 SQLite observation 저장과 `/api/v1/characters/states`를 거쳐 실제 브라우저 polling 화면까지 전달한다. 운영 adapter, production API, 운영 서비스는 바꾸지 않았다.
+- 로컬 Playwright 실행에서 임시 관리자 로그인, 서비스 등록, 수집기 관측, 실제 상태 API 전환과 사무실 UI 상태 갱신이 성공했다. 요약 JSON은 `artifacts/verification/autonomous/live-office/phase6e-office-browser.json`, 상태 단계 증거는 `phase8-office-state-flow.json`, 화면은 `phase8-live-office-working.png` 및 `phase8-live-office-success.png`에 저장했다. 화면을 열어 실제 API가 반환한 WORKING/SUCCESS 상태와 서비스 세부 정보를 확인했다.
+- 이 브라우저 증거는 loopback 테스트 fixture로 생성한 상태이며 실운영 서비스 데이터가 아니다. 캐릭터의 상태별 위치 이동 자체에 대한 새로운 통과 주장은 하지 않는다. 상태 수집과 API→UI 연동 증거만 추가됐다.
+- 현재 시점 검증은 새 office scenario만 통과했다. 기존 manual/automatic/circuit E2E는 이번 변경 후 재실행하지 않았다. Linux CI, security workflow, 전체 Goal 완료도 아직 확인하지 않았다.
+

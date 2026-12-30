@@ -129,7 +129,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 24종 캐릭터 IDLE 걷기 pose | 부분 완료 | 투명 walking atlas를 이동 중에만 적용하고 정지 시 기존 외형으로 복귀. atlas 요청 실패 시 기존 canvas가 유지되는 부정 테스트 포함, `/demo/office` desktop/mobile E2E 통과. |
 | 30종 전체 고유 걷기·작업 frame animation | 부분 완료 | 이번 변경에서 30종 모두 고유 idle/working 외형과 2프레임 걷기 pose를 연결했다. 첫 6종은 legacy walking sheet, 나머지 24종은 고유 walking A/B atlas를 쓴다. 역할별 working 보조 동작은 기존 기능이다. 팔·손의 반복 working frame animation, 전 캐릭터의 더 풍부한 동작, GPU/실기기 성능 측정은 미완료다. |
 | 가구 충돌 및 공간 상호작용 | 부분 완료 | 고정 식물과 procedural 서비스 workstation 간 배치 간격을 자동·저장·편집 배치에 공통 적용한다. IDLE 회의 왕복 및 WORKING/SUCCESS 복귀는 30개 기본 배치에서 다른 책상/의자 footprint와 식물을 피하는 경로를 표본 검사했다. background furniture, 벽, 임의 저장 배치 및 캐릭터 간 충돌은 미검증이다. |
-| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 캐릭터가 책상으로 복귀한다. 30개 책상×5개 회의 좌석 조합의 상태 복귀 및 IDLE 왕복 경로를 25ms 간격으로 검사했고 fixture desktop/mobile E2E 4개를 통과했다. 실제 FastAPI 기반 상태 변동, 임의 저장 배치와 전체 furniture/wall collision은 미검증이다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. |
+| 실제 관측 상태 기반 작업 이동 | 부분 증거 | `CharacterState`가 `WORKING` 또는 `SUCCESS`로 바뀌면 캐릭터가 책상으로 복귀한다. 30개 책상×5개 회의 좌석 조합의 상태 복귀 및 IDLE 왕복 경로를 25ms 간격으로 검사했고 fixture desktop/mobile E2E 4개를 통과했다. 실제 FastAPI 기반 상태 변동, 임의 저장 배치와 전체 furniture/wall collision은 미검증이다. `UNKNOWN`/`STALE`은 이동이나 복구 성공으로 해석하지 않는다. Actual isolated FastAPI/SQLite browser evidence now confirms collector to persisted observation to `/api/v1/characters/states` to live office UI for IDLE/RUNNING/SUCCESS; see `artifacts/verification/autonomous/live-office/`. The generated statuses are loopback test fixtures, not production observations. |
 | 성능 / GPU | 미완료 | 이 asset 변경 후 5/10/30 동등 조건 성능과 실제 GPU 검증을 수행하지 않음. |
 
 ## 2026-12-30 Phase 9 격리 복원 검증

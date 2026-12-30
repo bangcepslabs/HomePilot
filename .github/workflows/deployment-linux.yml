@@ -200,11 +200,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for scenario in manual automatic circuit; do
+          for scenario in manual automatic circuit office; do
             case "$scenario" in
               manual) api_port=18194; frontend_port=15173 ;;
               automatic) api_port=18195; frontend_port=15174 ;;
               circuit) api_port=18196; frontend_port=15175 ;;
+              office) api_port=18197; frontend_port=15176 ;;
             esac
             export HOMEPILOT_PHASE6_API_PORT="$api_port"
             export HOMEPILOT_PHASE6_FRONTEND_PORT="$frontend_port"

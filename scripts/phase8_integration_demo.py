@@ -9,12 +9,12 @@ from pathlib import Path
 from phase6e_browser_recovery import main
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENARIOS = {"manual", "automatic", "circuit"}
+SCENARIOS = {"manual", "automatic", "circuit", "office"}
 
 
 def run() -> int:
     if len(sys.argv) != 2 or sys.argv[1] not in SCENARIOS:
-        raise SystemExit("usage: phase8_integration_demo.py manual|automatic|circuit")
+        raise SystemExit("usage: phase8_integration_demo.py manual|automatic|circuit|office")
     os.environ["HOMEPILOT_PHASE6_SCENARIO"] = sys.argv[1]
     os.environ.setdefault(
         "HOMEPILOT_PHASE6_EVIDENCE_DIR",

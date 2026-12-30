@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import UTC, datetime
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from secrets import token_urlsafe
@@ -23,6 +24,8 @@ from homepilot.core.auth import hash_password  # noqa: E402
 from homepilot.core.config import Settings  # noqa: E402
 from homepilot.db.models import ActionRequest, Admin, Base  # noqa: E402
 from homepilot.main import create_app  # noqa: E402
+from homepilot.services import engine as service_engine  # noqa: E402
+from homepilot.services.adapters import AdapterObservation  # noqa: E402
 from homepilot.services.executor_boundary import (  # noqa: E402
     ExecutorAllowlist,
     ExecutorRequestGuard,
@@ -39,6 +42,7 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
     token = ""
     healthy = True
     recover = True
+    task_state = "IDLE"
     calls = 0
     lock = threading.Lock()
 
@@ -63,6 +67,12 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
             with type(self).lock:
                 type(self).healthy = bool(payload["healthy"])
                 type(self).recover = bool(payload["recover"])
+                if "task_state" in payload:
+                    if payload["task_state"] not in {"IDLE", "RUNNING", "SUCCESS"}:
+                        self.send_response(422)
+                        self.end_headers()
+                        return
+                    type(self).task_state = payload["task_state"]
             self.send_response(204)
             self.end_headers()
             return
@@ -101,13 +111,14 @@ def main() -> int:
     scenario = os.environ.get("HOMEPILOT_PHASE6_SCENARIO") or (
         sys.argv[1] if len(sys.argv) > 1 else ""
     )
-    if scenario not in {"manual", "automatic", "circuit"}:
-        raise SystemExit("usage: phase6e_browser_recovery.py manual|automatic|circuit")
+    if scenario not in {"manual", "automatic", "circuit", "office"}:
+        raise SystemExit("usage: phase6e_browser_recovery.py manual|automatic|circuit|office")
     require_free(API_PORT)
     require_free(FRONTEND_PORT)
     FixtureHandler.token = token_urlsafe(36)
     FixtureHandler.healthy = True
     FixtureHandler.recover = scenario != "circuit"
+    FixtureHandler.task_state = "IDLE"
     FixtureHandler.calls = 0
     fixture = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
     fixture_thread = threading.Thread(target=fixture.serve_forever, daemon=True)
@@ -158,6 +169,29 @@ def main() -> int:
             approval_verifier=SignedControllerApprovalVerifier(),
         )
         app = create_app(settings, initialize_schema=True)
+        original_observe_service = service_engine.observe_service
+
+        async def observe_test_office_service(service, observe_settings):
+            if service.id != "phase8-office-fixture":
+                return await original_observe_service(service, observe_settings)
+            with FixtureHandler.lock:
+                healthy = FixtureHandler.healthy
+                task_state = FixtureHandler.task_state
+            now = datetime.now(UTC)
+            return AdapterObservation(
+                source="TEST_FIXTURE",
+                quality="TEST_FIXTURE",
+                success=healthy,
+                health_state="HEALTHY" if healthy else "UNHEALTHY",
+                execution_state="RUNNING",
+                task_state=task_state,
+                task_name="격리 상태 전이 검증" if task_state == "RUNNING" else None,
+                task_started_at=now if task_state == "RUNNING" else None,
+                task_completed_at=now if task_state == "SUCCESS" else None,
+            )
+
+        if scenario == "office":
+            service_engine.observe_service = observe_test_office_service
         Base.metadata.create_all(app.state.engine)
         with app.state.session_factory.begin() as session:
             session.add(
