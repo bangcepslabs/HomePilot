@@ -490,3 +490,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `UNKNOWN`, `WARNING`, `ERROR`, `OFFLINE`을 작업 성공으로 취급하지 않으며 이 새 복귀 동작의 트리거로 쓰지 않는다. API 상태 매핑과 서비스 Health 상태 분리는 그대로 유지된다.
 - 검증: model 테스트에서 회의실 출입구·통로 경로 및 책상 도착 확인, Vitest 전체 25개, typecheck, ESLint, production build, desktop/mobile Playwright E2E 2개 통과. 스크린샷: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`.
 - 이 E2E는 합성 `/demo/office` fixture 흐름이다. 실제 FastAPI 응답의 실시간 상태 변경은 검증하지 않았다. 전체 가구/벽 충돌, lounge 및 독립 방 navigation, 여러 캐릭터 경로 충돌, 실제 GPU/장기 성능은 여전히 미완료다.
+
+### 2026-12-31 격리 Docker Gateway 통합 결과
+
+- GitHub-hosted Linux ephemeral Docker daemon에서 SHA `a955e84081fbabc3373591f4281b028cdd483fd7` 통합 workflow run `52808238245` 전체가 성공했다. Gateway·Collector 준비, 인증 없는 Collector 요청 거부, RUNNING/HEALTHY 및 STOPPED 투영, 컨테이너 restart count, 중지 후 시작 복구, Collector 연결 중단/복구, Gateway 중단 시 STALE 및 복구, 삭제 후 미발견, 재생성 후 논리 서비스 ID 유지가 통과했다.
+- 실제 API 요청 p95: 5 컨테이너 6.250ms, 10 컨테이너 6.247ms, 30 컨테이너 6.550ms. 평균은 각각 5.273ms, 5.528ms, 5.513ms였고 수집 누락·논리 ID 중복은 모두 0이다. 이 값은 GitHub runner 격리 부하의 단기 API 측정이다.
+- Collector와 HomePilot API의 안정 projection field가 일치했고 민감 label/environment 값은 API projection에 나타나지 않았다. 동적 CPU/RAM/network/block I/O 숫자 자체를 daemon과 API 간 비교한 검증은 하지 않았다.
+- 보안 job에서 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM이 통과했다. 기본 CI의 backend/frontend, Compose, runtime build 및 Playwright 전체도 같은 SHA에서 통과했다.
+- 정제된 runner 증거: `artifacts/verification/product/docker-integration/docker-integration.json`. 이는 운영 Docker daemon 권한 경계를 검증하지 않으며 운영 Collector는 계속 비활성이다.

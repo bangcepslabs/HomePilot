@@ -184,3 +184,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | Item | Status | Evidence / limitation |
 |---|---|---|
 | State-based return to assigned workstation | Partial evidence | On `CharacterState` transition to `WORKING` or `SUCCESS`, a character on the ambient meeting route returns through the central doorway and aisle to its own workstation. Model path test, 25 Vitest tests, typecheck, ESLint, production build and desktop/mobile demo fixture E2E (2) passed. Screenshots: `artifacts/verification/autonomous/office-movement/working-return-desktop.png`, `working-return-mobile.png`. Actual FastAPI live state transition, complete furniture/wall collision and independent room navigation remain unverified. `UNKNOWN`/`STALE` are not treated as recovery. |
+
+### 2026-12-31 isolated Docker integration evidence
+
+| Item | Status | Evidence / limitation |
+|---|---|---|
+| Isolated Linux Docker Gateway/Collector integration | Passed in CI | Run `52808238245`, source SHA `a955e84081fbabc3373591f4281b028cdd483fd7`: auth denial, running/healthy/stopped, restart count, collector and gateway interruption/recovery, STALE, removal, recreation identity, sensitive projection all passed. API p95 at 5/10/30 targets: 6.250/6.247/6.550ms; missing and duplicate IDs 0. Dynamic metric numeric equality against daemon was not tested. Evidence: `artifacts/verification/product/docker-integration/docker-integration.json`. This is ephemeral runner evidence, not production daemon authorization proof. |
