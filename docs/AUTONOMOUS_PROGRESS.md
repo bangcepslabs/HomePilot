@@ -1,4 +1,4 @@
-﻿# HomePilot 자율 개발 진행 기록
+# HomePilot 자율 개발 진행 기록
 
 ## 현재 기준
 
@@ -794,5 +794,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 서로 다른 시작 시각으로 움직이는 IDLE 캐릭터의 회의실 방문 경로와 API 확인 후 복귀 경로가 교차하는 5서비스 조합을 Vitest에서 재현했다. returner 1과 visitor 0은 동시 시작 시 800ms 프레임에서 60×64 sprite bounds가 겹쳤다.
 - 복귀 scheduler가 기존 복귀 reservation에 더해 각 IDLE 캐릭터의 현재 elapsed phase, 회의실·라운지 경로를 샘플링하도록 연결했다. 지연 중에는 복귀자가 시작 위치에 정지해 있는 상태도 충돌 검사에 포함한다. 후보 경로의 10ms 표본에서 주변 ambient sprite envelope와 겹치면 시작 시각을 다음 안전 지점으로 미룬다. 고정 furniture와 desk obstacle 검사는 기존대로 유지한다.
 - 회귀 테스트는 unscheduled 충돌을 먼저 확인하고 scheduler 적용 후 대기 및 실행 전 구간에서 겹침이 없는지 확인한다. 전체 Vitest 41개, typecheck, ESLint, production build 및 meeting visit/state return Chromium desktop/mobile E2E 4개가 통과했다. E2E는 합성 Demo이며 실제 API 다중 상태전이 테스트가 아니다.
-- 이번 충돌 검증은 5개 고정 장면의 특정 independently-phased 경로 조합이다. 10/30개, 사용자 임의 배치, IDLE 간 서로 다른 phase의 모든 조합 및 Full Soak은 이 변경에서 검증하지 않았다. 목표 행은 부분 완료로 유지한다.
+- 이번 충돌 검증은 고정 5/10/30 장면 각각에서 한 복귀 경로와 모든 IDLE ambient 경로의 표본 phase를 검사한다. 10/30개 모든 반환 조합, 사용자 임의 배치, IDLE 간 phase의 전체 조합 및 Full Soak은 검증하지 않았다. 목표 행은 부분 완료로 유지한다.
 - 직전 코드 SHA `427ed4fb5a0b4198818b579463ffa0699e13d669`의 기본 CI `52924482959` 및 Docker 통합·보안 `52924482957` 전체 성공을 확인했다. 이 CI는 현재 충돌 scheduler 변경을 포함하지 않는다.
+
+#### 2026-12-31 고정 장면 규모별 ambient/복귀 충돌 표본 보강
+
+- scheduler model test를 5/10/30 서비스 장면으로 확장했다. 각 규모에서 하나의 복귀 경로와 나머지 IDLE 캐릭터들의 실제 계획 경로·독립 elapsed phase를 함께 예약에 넣고, 복귀 대기부터 경로 종료까지 50ms 표본에서 전 캐릭터 envelope 충돌이 없는지 확인한다.
+- 5서비스에서는 unscheduled 800ms 충돌 재현 및 scheduler 지연을 요구하고, 10/30서비스에서는 해당 표본의 안전한 시작과 충돌 부재를 확인한다. Vitest 전체 41개 통과. 이 model 표본은 Playwright나 실제 API 상태 전이, 모든 phase 조합 및 임의 사용자 배치의 증거가 아니다.

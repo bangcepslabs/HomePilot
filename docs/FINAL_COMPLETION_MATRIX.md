@@ -322,5 +322,5 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| independently-phased IDLE 방문과 API-confirmed desk return 충돌 | 5서비스 고정 장면의 재현 및 scheduler 보완 통과 | returner 1/visitor 0의 800ms 동시 위치 겹침을 먼저 재현. `scheduleOfficeReturn`가 각 ambient route의 elapsed phase와 경로를 샘플링하고, 복귀 대기 중 source position도 검사하도록 확장. Unit test는 unscheduled overlap 및 지연 후 대기/이동 전구간 비겹침을 확인하고 desktop/mobile 합성 Demo E2E 4개, 전체 Vitest 41개, typecheck, ESLint, build 통과. 임의 배치, 10/30개 전체 조합, 모든 IDLE 간 phase와 실제 FastAPI multi-service transition은 미검증이다. |
+| independently-phased IDLE 방문과 API-confirmed desk return 충돌 | 5서비스 고정 장면의 재현 및 scheduler 보완 통과 | returner 1/visitor 0의 800ms 동시 위치 겹침을 먼저 재현. `scheduleOfficeReturn`가 각 ambient route의 elapsed phase와 경로를 샘플링하고, 복귀 대기 중 source position도 검사하도록 확장. Unit test는 5서비스 unscheduled overlap을 재현하고 5/10/30 서비스별 독립 phase의 모든 IDLE ambient 경로와 복귀 대기/이동 전 구간을 표본 검사한다. Desktop/mobile 합성 Demo E2E 4개, 전체 Vitest 41개, typecheck, ESLint, build 통과. 모든 복귀자 조합, 모든 IDLE phase 조합, 임의 배치와 실제 FastAPI multi-service transition은 미검증이다. |
 | 전체 Goal | 미완료 | 이동 검증은 일부 고정 경로에 한정된다. AI Runner/운영 Docker 권한 경계, Phase 9 남은 기능과 최종 검증도 남아 있다. |

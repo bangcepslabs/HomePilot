@@ -59,44 +59,61 @@ describe("virtual office status mapping", () => {
     expect(frame.walking).toBe(true);
   });
   it("delays API-confirmed return motion until an independently phased ambient visitor clears", () => {
-    const ids = Array.from({ length: 5 }, (_, index) => `crossing-${index}`);
-    const layout = resolveOfficeLayout(ids, {});
-    const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
-    const obstacles = officeCollisionObstacles(layout.height);
-    const returner = 1;
-    const visitor = 0;
-    const returnFrom = officeMeetingSeats[returner]!;
-    const returnRoute = planOfficeReturnRoute(returnFrom, desks[returner]!, desks, obstacles, layout.canvasHeight);
-    const visitorRoute = planOfficeDepartureRoute(
-      desks[visitor]!, officeMeetingSeats[visitor]!, desks, obstacles, layout.canvasHeight,
-    );
-    expect(returnRoute).toBeDefined();
-    expect(visitorRoute).toBeDefined();
-    const ambient = [{
-      index: visitor,
-      home: { x: desks[visitor]!.x, y: desks[visitor]!.y - 45 },
-      serviceCount: 5,
-      elapsedAtRequest: 0,
-      decorations: true,
-      route: visitorRoute,
-    }];
-    const unscheduled = stateReturnFrame(800, returnFrom, desks[returner]!, 1_300, returnRoute);
-    const conflictingAmbient = ambientOfficeFrame(800, visitor, ambient[0]!.home, 5, true, visitorRoute);
-    expect(Math.abs(unscheduled.x - conflictingAmbient.x) < 60
-      && Math.abs(unscheduled.y - conflictingAmbient.y) < 64).toBe(true);
+    for (const count of [5, 10, 30]) {
+      const ids = Array.from({ length: count }, (_, index) => `crossing-${count}-${index}`);
+      const layout = resolveOfficeLayout(ids, {});
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = officeCollisionObstacles(layout.height);
+      const returner = 1;
+      const visitor = 0;
+      const returnFrom = officeMeetingSeats[returner]!;
+      const returnRoute = planOfficeReturnRoute(returnFrom, desks[returner]!, desks, obstacles, layout.canvasHeight);
+      expect(returnRoute, `return route for ${count}`).toBeDefined();
+      const ambient = desks.flatMap((desk, index) => {
+        if (index === returner) return [];
+        const route = planOfficeDepartureRoute(
+          desk, officeMeetingSeats[index % officeMeetingSeats.length]!, desks, obstacles, layout.canvasHeight,
+        );
+        expect(route, `ambient route ${index} for ${count}`).toBeDefined();
+        return [{
+          index,
+          home: { x: desk.x, y: desk.y - 45 },
+          serviceCount: count,
+          elapsedAtRequest: index === visitor ? 0 : (index * 1_379) % 6_000,
+          decorations: true,
+          route,
+        }];
+      });
+      if (count === 5) {
+        const unscheduled = stateReturnFrame(800, returnFrom, desks[returner]!, 1_300, returnRoute);
+        const conflictingAmbient = ambientOfficeFrame(800, visitor, ambient[0]!.home, count, true, ambient[0]!.route);
+        expect(Math.abs(unscheduled.x - conflictingAmbient.x) < 60
+          && Math.abs(unscheduled.y - conflictingAmbient.y) < 64).toBe(true);
+      }
 
-    const startAt = scheduleOfficeReturn(0, {
-      from: returnFrom,
-      workstation: desks[returner]!,
-      route: returnRoute!,
-      durationMs: 1_300,
-    }, [], ambient);
-    expect(startAt).toBeGreaterThan(0);
-    for (let time = 0; time <= startAt + 1_300; time += 50) {
-      const returning = stateReturnFrame(time - startAt, returnFrom, desks[returner]!, 1_300, returnRoute);
-      const visitorFrame = ambientOfficeFrame(time, visitor, ambient[0]!.home, 5, true, visitorRoute);
-      expect(Math.abs(returning.x - visitorFrame.x) >= 60 || Math.abs(returning.y - visitorFrame.y) >= 64,
-        JSON.stringify({ time, startAt, returning, visitorFrame })).toBe(true);
+      const startAt = scheduleOfficeReturn(0, {
+        from: returnFrom,
+        workstation: desks[returner]!,
+        route: returnRoute!,
+        durationMs: 1_300,
+      }, [], ambient);
+      if (count === 5) expect(startAt).toBeGreaterThan(0);
+      else expect(startAt, `safe start for ${count}`).toBeGreaterThanOrEqual(0);
+      for (let time = 0; time <= startAt + 1_300; time += 50) {
+        const returning = stateReturnFrame(time - startAt, returnFrom, desks[returner]!, 1_300, returnRoute);
+        for (const reservation of ambient) {
+          const visitorFrame = ambientOfficeFrame(
+            reservation.elapsedAtRequest + time,
+            reservation.index,
+            reservation.home,
+            reservation.serviceCount,
+            reservation.decorations,
+            reservation.route,
+          );
+          expect(Math.abs(returning.x - visitorFrame.x) >= 60 || Math.abs(returning.y - visitorFrame.y) >= 64,
+            JSON.stringify({ count, time, startAt, returner, visitor: reservation.index, returning, visitorFrame })).toBe(true);
+        }
+      }
     }
   });
   it("routes decorative idle visits to the lounge without changing observed state or overlapping visits", () => {
