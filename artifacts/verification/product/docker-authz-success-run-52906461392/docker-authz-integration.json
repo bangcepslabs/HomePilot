@@ -1,0 +1,28 @@
+{
+  "checks": {
+    "collector_container_list": true,
+    "collector_create_denied_by_daemon_authz": true,
+    "collector_inspect": true,
+    "collector_stats": true,
+    "denied_write_left_no_container": true,
+    "encoded_path_denied": true,
+    "executor_allowlisted_inspect": true,
+    "executor_allowlisted_restart": true,
+    "executor_allowlisted_start": true,
+    "executor_allowlisted_stop": true,
+    "executor_create_denied": true,
+    "executor_unlisted_target_denied": true,
+    "tls_admin_identity_can_manage_disposable_daemon": true,
+    "unknown_tls_identity_denied": true
+  },
+  "daemon_image": "docker:29.5.3-dind",
+  "evidence": {
+    "docker_socket_shared_with_homepilot_api": false,
+    "inspect_response_saved": false,
+    "probe_container_count": 1,
+    "tls_private_keys_saved": false
+  },
+  "runtime_image": "homepilot:authz-ci",
+  "schema_version": 1,
+  "status": "passed"
+}

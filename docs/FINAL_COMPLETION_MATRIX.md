@@ -30,7 +30,7 @@
 | 24 | 백업·복원·롤백·운영 보고 | Linux 격리 lifecycle, online backup, 단일 실행 lock, UTC 명시 백업/보고/복원검증 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 24시간 집계·서비스·incident·worker·backup 요약 보고. Linux runner calendar/service contract run `52813138548` 통과. 관리자 설정에서 Worker heartbeat SQLite 이력을 24시간·7일 원시 표본 또는 30일 48개 집계 버킷으로 조회·시각화 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 30일 실운영 데이터 추세 및 실제 timer 예약 실행 검증 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
-| 27 | 보안·SBOM·공급망 | SHA `5c0f8da12110f62db52822a9be709bcea38709c4`에서 기본 CI 및 Docker 통합·보안 workflow 전체 성공(run `52852215955`, `52852215843`), Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM 통과 | 전체 Git 이력 Gitleaks와 Trivy DB revision 확인, Full Soak은 미실행 |
+| 27 | 보안·SBOM·공급망 | SHA `6f203a3b2dae88bcabc94e5b4807ac9f605ccddf`의 Docker 통합·보안 run `52906461392` 전체 성공: Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon positive/negative 검증 통과 | 같은 Docker workflow의 앞선 run `52905225744`에서 AuthZ daemon startup command exit 125가 한 번 발생했으나 후속 `52906461392`에서 재현되지 않았다. 전체 Git 이력 Gitleaks, Trivy DB revision, Full Soak 미완료 |
 
 ### 2026-12-30 AI Runner OS sandbox 증거
 
