@@ -310,3 +310,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | ambient IDLE 경로 구간별 이동 시간 | 개선, 로컬 검증 통과 | 경유점 개수 비례 대신 전체 경로 거리 비례로 시간을 배분하고 경로 시작·종료에만 easing을 적용했다. 총 100px 경로의 10px/90px 구간 테스트는 중간 프레임이 긴 구간 안쪽에 있음을 검사한다. 전체 Vitest 39, typecheck, ESLint, production build 및 회의실 방문·상태 복귀 desktop/mobile E2E 4개 통과. 합성 `/demo/office` 이동이며 실제 API 기반 이동·전체 collision·GPU 성능 검증은 아니다. |
 | 전체 Goal | 미완료 | 임의 배치 collision, 독립 방·업무 기반 이동, AI Runner OS 격리, 운영 Docker daemon 권한 경계와 나머지 제품 기능 및 최종 통합 검증이 남아 있다. |
+
+### 2026-12-31 사무실 왕복 경로 easing 일관성
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 회의실 복귀 경로 속도 | 개선, 로컬 검증 통과 | total route distance 기준 easing을 한 번 적용해 waypoint별 감속/재가속을 제거했다. 10px/90px 불균등 경로 midpoint 회귀, 전체 Vitest 40개, typecheck, ESLint, production build 및 합성 Demo의 복귀 desktop/mobile E2E 2개가 통과했다. 실제 API multi-service 전환이나 모든 움직이는 캐릭터 간 충돌은 입증하지 않는다. |
+| 전체 Goal | 미완료 | 임의 배치 및 교차 이동 충돌, 업무 의미 방 이동, AI Runner/운영 Docker 권한 경계 및 Phase 9/최종 운영 검증이 남아 있다. |

@@ -51,6 +51,13 @@ describe("virtual office status mapping", () => {
     expect(frame.y).toBeCloseTo(40, 6);
     expect(frame.walking).toBe(true);
   });
+  it("eases a return route across its full length instead of restarting at each waypoint", () => {
+    const route = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 90 }];
+    const frame = stateReturnFrame(650, { x: 0, y: 0 }, { x: 10, y: 90 }, 1_300, route);
+    expect(frame.x).toBe(10);
+    expect(frame.y).toBeCloseTo(40, 5);
+    expect(frame.walking).toBe(true);
+  });
   it("routes decorative idle visits to the lounge without changing observed state or overlapping visits", () => {
     for (const count of [5, 10, 30]) {
       const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `lounge-${count}-${index}`), {});
@@ -178,10 +185,10 @@ describe("virtual office status mapping", () => {
     }
   });
   it("allocates state-return travel time by route distance instead of waypoint count", () => {
-    const frame = stateReturnFrame(400, { x: 470, y: 70 }, { x: 146, y: 405 });
+    const frame = stateReturnFrame(600, { x: 470, y: 70 }, { x: 146, y: 405 });
 
     // The first doorway and aisle legs are much shorter than the long aisle walk.
-    // At 400ms the character should have reached the open aisle.
+    // At this eased progress the character should have reached the open aisle.
     expect(frame.y).toBeGreaterThan(280);
     expect(frame.walking).toBe(true);
   });

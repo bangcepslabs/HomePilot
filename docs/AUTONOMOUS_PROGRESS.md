@@ -781,3 +781,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 회귀 단위 테스트는 10px 수평 구간과 90px 수직 구간을 포함한 경로의 중간 진행 위치를 검사한다. 기존 구현은 첫 waypoint에서 멈추지만 새 구현은 10px 구간을 지나 긴 수직 구간의 약 40% 지점에 위치한다.
 - 전체 Vitest 39개, TypeScript, ESLint, production build가 통과했다. Playwright 회의실 방문 및 작업 상태 전환 후 책상 복귀는 Chromium desktop/mobile 모두 통과(4/4)했다. 이는 `/demo/office` 합성 장식 이동과 fixture 상태 전이 검증이며 실제 FastAPI 상태에 따른 경로 전이나 물리 이동 애니메이션 품질을 증명하지 않는다.
 - 임의 배치 collision, IDLE 방문자와 상태 복귀자의 모든 동시 경로, 방 간 업무 의미 이동 및 실제 GPU 성능은 미완료다. 전체 Goal은 계속 미완료다.
+
+### 2026-12-31 API 확인 상태의 책상 복귀 경로 easing
+
+- 실제 관측값이 `WORKING` 또는 `SUCCESS`로 전환된 캐릭터의 복귀 경로도 경유점마다 easing이 재시작되어 waypoint 수에 따라 속도가 달라질 수 있었다. 총 이동 거리 안에서 전체 시간 진행률에 easing을 적용하고 경유점 내부는 선형 보간하도록 수정했다.
+- TDD 회귀는 10px/90px 불균등 경로의 50% 프레임을 확인한다. 이전 계산은 긴 구간의 easing 때문에 약 37.53px에 머물렀고, 수정 결과는 기대한 40px 지점에 도달한다. 기존 경로 거리 배분 테스트도 새 easing에 맞춰 보존했다.
+- Vitest 40개, TypeScript, ESLint, production build와 합성 Demo에서 회의실 상태 전환 후 책상 복귀 Chromium desktop/mobile Playwright 2개가 통과했다. 기존 move timing 변경은 실제 FastAPI/API 계약을 바꾸지 않았으며, E2E는 fixture 상태 전환이다.
+- 캐릭터 간 모든 동시 경로와 임의 배치 충돌, 실제 API 기반 다중 서비스 이동은 여전히 미검증이다. 전체 Goal은 미완료다.

@@ -212,7 +212,8 @@ export function stateReturnFrame(
     return Math.hypot(point.x - previous.x, point.y - previous.y);
   });
   const totalDistance = segmentLengths.reduce((sum, length) => sum + length, 0);
-  const distance = progress * totalDistance;
+  const easedProgress = progress * progress * (3 - 2 * progress);
+  const distance = easedProgress * totalDistance;
   let traversed = 0;
   let segment = 0;
   for (; segment < segmentLengths.length - 1; segment += 1) {
@@ -223,12 +224,11 @@ export function stateReturnFrame(
   const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
   const start = route[segment]!;
   const end = route[segment + 1]!;
-  const smooth = part * part * (3 - 2 * part);
   const direction: -1 | 1 = end.x < start.x ? -1 : end.x > start.x ? 1 : segment > 0 && route[segment - 1]!.x > start.x ? -1 : 1;
   const stride = Math.abs(Math.sin(progress * Math.PI * 10));
   return {
-    x: start.x + (end.x - start.x) * smooth,
-    y: start.y + (end.y - start.y) * smooth - stride * 2,
+    x: start.x + (end.x - start.x) * part,
+    y: start.y + (end.y - start.y) * part - stride * 2,
     facing: direction,
     walking: true,
   };
