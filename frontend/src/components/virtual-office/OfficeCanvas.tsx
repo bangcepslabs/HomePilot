@@ -96,7 +96,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    const stateJourneys = new Map<string, { state: string; startedAt: number; ambientJoinAt: number; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
+    const stateJourneys = new Map<string, { state: string; startedAt: number; ambientJoinAt: number; ambientAnimationEnabled: boolean; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
     let ambientEpoch: number | null = null;
     let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
@@ -252,22 +252,24 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const slot = slots[index];
         return previous?.current ?? { x: slot?.x ?? 0, y: (slot?.y ?? 0) + 45 };
       });
+      const returnReservationsFor = (excludeIndex: number): OfficeReturnReservation[] => list.flatMap((other, otherIndex) => {
+        if (otherIndex === excludeIndex) return [];
+        const journey = stateJourneys.get(other.service.id);
+        const otherSlot = slots[otherIndex];
+        if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
+        return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
+      });
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const home = { x: pos.x, y: pos.y + 45 }; const previousJourney = stateJourneys.get(id);
+        const ambientAnimationEnabled = preferencesRef.current[id]?.animation !== false;
         if (!previousJourney) {
           const ambientRoute = item.state === "IDLE" ? meetingRouteFor(index) : undefined;
           const loungeRoute = item.state === "IDLE" ? loungeRouteFor(index) : undefined;
-          const activeReturns: OfficeReturnReservation[] = item.state === "IDLE" ? list.flatMap((other, otherIndex) => {
-            if (otherIndex === index) return [];
-            const journey = stateJourneys.get(other.service.id);
-            const otherSlot = slots[otherIndex];
-            if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
-            return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
-          }) : [];
+          const activeReturns = item.state === "IDLE" ? returnReservationsFor(index) : [];
           const ambientJoinAt = item.state === "IDLE" && !initialJourneys
             ? nextAmbientJoinAt(now, epoch, { index, home: { x: pos.x, y: pos.y }, serviceCount: list.length, decorations: decorationsRef.current, route: ambientRoute, loungeRoute }, activeReturns)
             : epoch;
-          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, returnStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute, loungeRoute });
+          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute, loungeRoute });
         }
         else if (previousJourney.state !== item.state) {
           const from = previousJourney.current;
@@ -285,13 +287,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           ];
           const plannedReturn = returnToDesk ? planOfficeReturnRoute(from, home, desks, returnObstacles, layout.canvasHeight) : undefined;
           const returnRoute = plannedReturn ?? (returnToDesk ? [] : undefined);
-          const returnReservations: OfficeReturnReservation[] = list.flatMap((other, otherIndex) => {
-            if (otherIndex === index) return [];
-            const journey = stateJourneys.get(other.service.id);
-            const otherSlot = slots[otherIndex];
-            if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
-            return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
-          });
+          const returnReservations = returnReservationsFor(index);
           const ambientReservations: OfficeAmbientReservation[] = list.flatMap((other, otherIndex) => {
             if (otherIndex === index || other.state !== "IDLE" || preferencesRef.current[other.service.id]?.animation === false) return [];
             const journey = stateJourneys.get(other.service.id);
@@ -316,7 +312,19 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const ambientJoinAt = item.state === "IDLE"
             ? nextAmbientJoinAt(now, epoch, { index, home: { x: pos.x, y: pos.y }, serviceCount: list.length, decorations: decorationsRef.current, route: ambientRoute, loungeRoute }, returnReservations)
             : previousJourney.ambientJoinAt;
-          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute, loungeRoute });
+          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute, loungeRoute });
+        } else if (previousJourney.ambientAnimationEnabled !== ambientAnimationEnabled) {
+          previousJourney.ambientAnimationEnabled = ambientAnimationEnabled;
+          previousJourney.ambientJoinAt = item.state === "IDLE" && ambientAnimationEnabled
+            ? nextAmbientJoinAt(now, epoch, {
+              index,
+              home: { x: pos.x, y: pos.y },
+              serviceCount: list.length,
+              decorations: decorationsRef.current,
+              route: previousJourney.ambientRoute,
+              loungeRoute: previousJourney.loungeRoute,
+            }, returnReservationsFor(index))
+            : item.state === "IDLE" ? Number.POSITIVE_INFINITY : previousJourney.ambientJoinAt;
         }
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
         deskFurniture.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); deskFurniture.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); deskFurniture.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); deskFurniture.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);

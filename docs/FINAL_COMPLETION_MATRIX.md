@@ -330,3 +330,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 독립 IDLE 진입 시각의 회의 경로 겹침 | 재현 및 수정, 로컬 검증 통과 | 인스턴스 단일 epoch로 방문 슬롯을 정렬하고 새 IDLE 서비스는 다음 전역 슬롯에 합류한다. 대기 위치와 ambient route를 복귀 예약과 검사한다. 5/10/30 모델 표본, Vitest 42, typecheck, ESLint, build 및 Demo desktop/mobile 회의·복귀 E2E 4개 통과. 실제 API multi-service 동시 전이, 모든 임의 배치와 실제 GPU 성능은 미검증이다. |
 | 전체 Goal | 미완료 | 가상 사무실의 전체 동적 collision, 업무 의미 방 이동, AI Runner 격리, Docker 운영 권한 경계, Phase 9 기능 및 통합/장기 검증이 남아 있다. |
+
+### 2026-12-31 캐릭터별 모션 재활성화 재합류
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 모션을 켠 IDLE 캐릭터의 동선 재합류 | 로컬 브라우저 검증 통과 | 비활성화 중 desk에 고정하고 재활성화 시 다음 공통 ambient 슬롯에만 합류한다. 5-service 합성 Demo에서 desktop/mobile 각 9초 표본, 걷기·회의·라운지 인원 합계 1 이하, Playwright 2개와 Vitest 42개·typecheck·ESLint·build 통과. 실제 API multi-service 상태 전이와 장기/GPU 성능은 미검증이다. |
+| 전체 Goal | 미완료 | 실제 동적 상태 전이·임의 배치 충돌, AI Runner·Docker 운영 권한 경계, Phase 9/통합 검증이 남아 있다. |

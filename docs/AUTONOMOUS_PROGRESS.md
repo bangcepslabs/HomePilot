@@ -807,3 +807,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 가상 사무실 인스턴스별 단일 epoch를 사용해 회의실·라운지 슬롯을 정렬했다. 뒤늦게 IDLE 상태가 되거나 목록에 추가된 서비스는 다음 자신의 전역 슬롯에서만 방문을 시작하고, 그 전까지는 책상 위치에 머문다. 합류 대기 중 정지 위치와 방문 궤적 모두 진행 중인 API 확인 복귀 경로와 겹치지 않는지 검사한다.
 - 5/10/30 서비스 고정 배치에서 늦은 합류자가 공통 시간표를 따르는지 모델 테스트를 추가했다. 전체 Vitest 42개, TypeScript typecheck, ESLint, production build 통과. 합성 Demo의 회의 방문 desktop/mobile 2개와 회의 방문 후 WORKING 전환·책상 복귀 desktop/mobile 2개 Playwright 통과.
 - 이번 테스트는 브라우저 fixture 기반 Demo 동작이다. 실제 FastAPI 다중 서비스 동시 상태 전이, 임의 사용자 배치, 전체 동적 장애물 충돌, 실제 GPU 및 5/10/30 FPS 재측정은 확인하지 않았다. 전체 제품 Goal은 미완료다.
+#### 캐릭터별 모션 재활성화 슬롯 검증
+
+- 캐릭터별 모션 설정을 끄면 desk에 정지하고, 다시 켤 때 현재 ambient 구간 중간에 튀어들지 않도록 다음 공통 방문 슬롯을 계산한다. 설정 변경으로 인한 방문도 진행 중인 상태 복귀 동선과 교차하지 않도록 같은 return reservation 검사를 사용한다.
+- 5-service 합성 Demo에서 두 번째 IDLE 캐릭터의 모션을 저장 후 비활성/재활성하고, 이후 9초간 desktop/mobile 프레임 계측값을 표본화했다. 걷기·회의·라운지 동시 인원 합계는 모든 표본에서 1 이하였고 실제 이동 표본이 존재했다. 해당 Playwright 2개, Vitest 42개, typecheck, ESLint, production build 통과.
+- fixture Demo 검증이며 실제 FastAPI 다중 서비스 전이, 임의 사용자 배치, 장시간 부하와 GPU는 미측정이다. 전체 Goal은 미완료다.

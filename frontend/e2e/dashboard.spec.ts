@@ -313,6 +313,36 @@ test("idle demo characters visit separate meeting seats without changing their A
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
 });
 
+test("reenabling one idle character joins its next shared ambient slot", async ({ page }) => {
+  test.setTimeout(35_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/office");
+  await page.locator(".demo-scenario select").selectOption("small");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+
+  const preferences = page.getByTestId("office-preferences");
+  await preferences.locator("select").nth(2).selectOption("blogpilot");
+  const characterMotion = preferences.locator('input[type="checkbox"]').last();
+  await characterMotion.uncheck();
+  await preferences.getByRole("button", { name: "저장" }).click();
+  await characterMotion.check();
+  await preferences.getByRole("button", { name: "저장" }).click();
+
+  const overlapSamples: Array<{ walking: number; meetings: number; lounge: number }> = [];
+  for (let sample = 0; sample < 90; sample += 1) {
+    await page.waitForTimeout(100);
+    const frame = {
+      walking: Number(await canvas.getAttribute("data-walking-count")),
+      meetings: Number(await canvas.getAttribute("data-meeting-visitors")),
+      lounge: Number(await canvas.getAttribute("data-lounge-visitors")),
+    };
+    overlapSamples.push(frame);
+    expect(frame.walking + frame.meetings + frame.lounge, JSON.stringify({ sample, frame })).toBeLessThanOrEqual(1);
+  }
+  expect(overlapSamples.some((frame) => frame.walking + frame.meetings + frame.lounge === 1)).toBe(true);
+});
+
 test("idle demo character visits the illustrated lounge as decorative motion", async ({ page }) => {
   test.setTimeout(70_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
