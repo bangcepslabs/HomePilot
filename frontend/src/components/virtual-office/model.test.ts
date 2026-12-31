@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -113,6 +113,38 @@ describe("virtual office status mapping", () => {
           expect(Math.abs(returning.x - visitorFrame.x) >= 60 || Math.abs(returning.y - visitorFrame.y) >= 64,
             JSON.stringify({ count, time, startAt, returner, visitor: reservation.index, returning, visitorFrame })).toBe(true);
         }
+      }
+    }
+  });
+  it("aligns newly idle ambient visitors to the next shared route slot", () => {
+    for (const count of [5, 10, 30]) {
+      const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `ambient-${count}-${index}`), {});
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = officeCollisionObstacles(layout.height);
+      const routes = desks.map((desk, index) => planOfficeDepartureRoute(
+        desk, officeMeetingSeats[index % officeMeetingSeats.length]!, desks, obstacles, layout.height,
+      ));
+      const requestedAt = 5_300;
+      const candidateIndex = Math.min(1, count - 1);
+      const candidateJoinAt = nextAmbientJoinAt(requestedAt, 0, {
+        index: candidateIndex,
+        home: { x: desks[candidateIndex]!.x, y: desks[candidateIndex]!.y - 45 },
+        serviceCount: count,
+        decorations: true,
+        route: routes[candidateIndex],
+      });
+      expect(candidateJoinAt).toBeGreaterThanOrEqual(requestedAt);
+      expect((candidateJoinAt - candidateIndex * 7_000) % 40_000).toBe(0);
+
+      for (let elapsed = 0; elapsed < candidateJoinAt + 8_000; elapsed += 50) {
+        const frames = desks.map((desk, index) => {
+          if (index === candidateIndex && elapsed < candidateJoinAt) {
+            return { x: desk.x, y: desk.y, walking: false, inMeetingRoom: false };
+          }
+          return ambientOfficeFrame(elapsed, index, { x: desk.x, y: desk.y - 45 }, count, true, routes[index]);
+        });
+        const awayFromDesk = frames.filter((frame) => frame.walking || frame.inMeetingRoom);
+        expect(awayFromDesk.length, JSON.stringify({ count, elapsed, awayFromDesk })).toBeLessThanOrEqual(1);
       }
     }
   });

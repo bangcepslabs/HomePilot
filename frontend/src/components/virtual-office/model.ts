@@ -21,6 +21,7 @@ export type OfficeAmbientReservation = {
   home: OfficePosition;
   serviceCount: number;
   elapsedAtRequest: number;
+  joinDelayMs?: number;
   decorations: boolean;
   route?: OfficePosition[];
   loungeRoute?: OfficePosition[];
@@ -195,6 +196,71 @@ export function ambientOfficeFrame(
   return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false, inLoungeRoom: false };
 }
 
+/** Align a newly idle character to the next global visit slot without joining mid-route. */
+export function nextAmbientJoinAt(
+  requestedAt: number,
+  epoch: number,
+  candidate: Pick<OfficeAmbientReservation, "index" | "home" | "serviceCount" | "decorations" | "route" | "loungeRoute">,
+  returns: OfficeReturnReservation[] = [],
+): number {
+  const groupSize = 5;
+  const group = Math.floor(Math.max(0, candidate.index) / groupSize);
+  const slot = Math.max(0, candidate.index) % groupSize;
+  const hasLounge = Boolean(candidate.loungeRoute);
+  const groupGapMs = hasLounge ? 80_000 : 40_000;
+  const cycleMs = Math.max(1, Math.ceil(Math.max(1, candidate.serviceCount) / groupSize)) * groupGapMs;
+  const baseOffset = group * groupGapMs + slot * 7_000;
+  const offsets = hasLounge ? [baseOffset, baseOffset + 40_000] : [baseOffset];
+  const latestReturnEnd = returns.reduce(
+    (latest, reservation) => Math.max(latest, reservation.startAt + reservation.durationMs),
+    requestedAt,
+  );
+  const searchUntil = latestReturnEnd + cycleMs;
+  const elapsedNow = requestedAt - epoch;
+  const slots: number[] = [];
+  for (const offset of offsets) {
+    const cycle = elapsedNow < offset ? 0 : Math.floor((elapsedNow - offset) / cycleMs) + 1;
+    for (let at = epoch + offset + cycle * cycleMs; at <= searchUntil; at += cycleMs) {
+      slots.push(at);
+    }
+  }
+  slots.sort((a, b) => a - b);
+  for (const at of slots) {
+    let safe = true;
+    for (let time = requestedAt; time <= at + 6_000; time += 10) {
+      const candidateFrame = time < at
+        ? { x: candidate.home.x, y: candidate.home.y + 45 }
+        : ambientOfficeFrame(
+          time - epoch,
+          candidate.index,
+          candidate.home,
+          candidate.serviceCount,
+          candidate.decorations,
+          candidate.route,
+          candidate.loungeRoute,
+        );
+      for (const reservation of returns) {
+        if (time < reservation.startAt || time > reservation.startAt + reservation.durationMs) continue;
+        const returnFrame = stateReturnFrame(
+          time - reservation.startAt,
+          reservation.from,
+          reservation.workstation,
+          reservation.durationMs,
+          reservation.route,
+        );
+        if (Math.abs(candidateFrame.x - returnFrame.x) < 60
+            && Math.abs(candidateFrame.y - returnFrame.y) < 64) {
+          safe = false;
+          break;
+        }
+      }
+      if (!safe) break;
+    }
+    if (safe) return at;
+  }
+  return searchUntil;
+}
+
 /** Walk an API-confirmed character back to its own desk through the open central aisle. */
 export function stateReturnFrame(
   elapsedMs: number,
@@ -284,15 +350,17 @@ export function scheduleOfficeReturn(
           candidate.route,
         );
         for (const reservation of ambientReservations) {
-          const ambientFrame = ambientOfficeFrame(
-            reservation.elapsedAtRequest + time - requestedAt,
-            reservation.index,
-            reservation.home,
-            reservation.serviceCount,
-            reservation.decorations,
-            reservation.route,
-            reservation.loungeRoute,
-          );
+          const ambientFrame = time < requestedAt + (reservation.joinDelayMs ?? 0)
+            ? { x: reservation.home.x, y: reservation.home.y + 45 }
+            : ambientOfficeFrame(
+              reservation.elapsedAtRequest + time - requestedAt,
+              reservation.index,
+              reservation.home,
+              reservation.serviceCount,
+              reservation.decorations,
+              reservation.route,
+              reservation.loungeRoute,
+            );
           if (Math.abs(candidateFrame.x - ambientFrame.x) < 60
               && Math.abs(candidateFrame.y - ambientFrame.y) < 64) {
             safe = false;

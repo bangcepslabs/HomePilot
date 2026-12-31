@@ -801,3 +801,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - scheduler model test를 5/10/30 서비스 장면으로 확장했다. 각 규모에서 하나의 복귀 경로와 나머지 IDLE 캐릭터들의 실제 계획 경로·독립 elapsed phase를 함께 예약에 넣고, 복귀 대기부터 경로 종료까지 50ms 표본에서 전 캐릭터 envelope 충돌이 없는지 확인한다.
 - 5서비스에서는 unscheduled 800ms 충돌 재현 및 scheduler 지연을 요구하고, 10/30서비스에서는 해당 표본의 안전한 시작과 충돌 부재를 확인한다. Vitest 전체 41개 통과. 이 model 표본은 Playwright나 실제 API 상태 전이, 모든 phase 조합 및 임의 사용자 배치의 증거가 아니다.
+### 2026-12-31 IDLE 캐릭터 공통 시간표 및 늦은 합류 충돌 보완
+
+- 독립된 IDLE 시작 시각을 각 캐릭터의 ambient animation 기준으로 사용하면 같은 회의 동선에서 방문 구간이 겹치는 결함을 재현했다. 기존 시작 위상 분리 방식은 전체적으로 안전하지 않았다.
+- 가상 사무실 인스턴스별 단일 epoch를 사용해 회의실·라운지 슬롯을 정렬했다. 뒤늦게 IDLE 상태가 되거나 목록에 추가된 서비스는 다음 자신의 전역 슬롯에서만 방문을 시작하고, 그 전까지는 책상 위치에 머문다. 합류 대기 중 정지 위치와 방문 궤적 모두 진행 중인 API 확인 복귀 경로와 겹치지 않는지 검사한다.
+- 5/10/30 서비스 고정 배치에서 늦은 합류자가 공통 시간표를 따르는지 모델 테스트를 추가했다. 전체 Vitest 42개, TypeScript typecheck, ESLint, production build 통과. 합성 Demo의 회의 방문 desktop/mobile 2개와 회의 방문 후 WORKING 전환·책상 복귀 desktop/mobile 2개 Playwright 통과.
+- 이번 테스트는 브라우저 fixture 기반 Demo 동작이다. 실제 FastAPI 다중 서비스 동시 상태 전이, 임의 사용자 배치, 전체 동적 장애물 충돌, 실제 GPU 및 5/10/30 FPS 재측정은 확인하지 않았다. 전체 제품 Goal은 미완료다.
