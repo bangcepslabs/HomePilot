@@ -273,8 +273,23 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
             return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
           });
+          const ambientReservations = list.flatMap((other, otherIndex) => {
+            if (otherIndex === index || other.state !== "IDLE" || preferencesRef.current[other.service.id]?.animation === false) return [];
+            const journey = stateJourneys.get(other.service.id);
+            const otherSlot = slots[otherIndex];
+            if (!journey || !otherSlot) return [];
+            return [{
+              index: otherIndex,
+              home: { x: otherSlot.x, y: otherSlot.y },
+              serviceCount: list.length,
+              elapsedAtRequest: Math.max(0, now - journey.idleStartedAt),
+              decorations: decorationsRef.current,
+              route: journey.ambientRoute,
+              loungeRoute: journey.loungeRoute,
+            }];
+          });
           const returnStartedAt = returnToDesk && plannedReturn?.length
-            ? scheduleOfficeReturn(now, { from, workstation: home, route: plannedReturn, durationMs: 1_300 }, returnReservations)
+            ? scheduleOfficeReturn(now, { from, workstation: home, route: plannedReturn, durationMs: 1_300 }, returnReservations, ambientReservations)
             : now;
           stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
         }

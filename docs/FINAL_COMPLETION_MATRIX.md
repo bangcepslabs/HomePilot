@@ -4,7 +4,7 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 각자 두 가지 작업 frame을 느리게 전환하며 reduced-motion에서는 기본 작업 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 Chromium MOCK 30서비스 장면의 18.8초 영상에서 고유 외형과 IDLE 회의 방문 동작을 확인. 고정 배치 5/10/30 전 이동 주기에서 보행 sprite와 정지 캐릭터의 바운딩 영역 비겹침을 추가 확인. 교차 복귀만 지연하고 분리된 30개 경로는 동시 시작하는 scheduler model test를 추가했다. 부분 완료 | 전신 역할 애니메이션 품질, 임의 배치 및 IDLE/복귀 동시 이동 충돌, 독립 방 상호작용, 배경 정확 polygon, 실제 API multi-service 전이, 실제 GPU와 장기 자원 측정 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 각자 두 가지 작업 frame을 느리게 전환하며 reduced-motion에서는 기본 작업 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 Chromium MOCK 30서비스 장면의 18.8초 영상에서 고유 외형과 IDLE 회의 방문 동작을 확인. 고정 배치 5/10/30 전 이동 주기에서 보행 sprite와 정지 캐릭터의 바운딩 영역 비겹침을 추가 확인. 교차 복귀만 지연하고 분리된 30개 경로는 동시 시작하는 scheduler model test를 추가했다. 부분 완료 | 전신 역할 애니메이션 품질, 임의 배치 및 미검증 위상 조합의 IDLE/복귀 동시 이동 충돌, 독립 방 상호작용, 배경 정확 polygon, 실제 API multi-service 전이, 실제 GPU와 장기 자원 측정 |
 | 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경과 작업/회의/서버실/라운지 장면, 사용자 배치 편집·브라우저 저장/복원, 모바일 pinch zoom을 제공한다. 5개 IDLE fixture의 회의실 왕복 및 라운지 이동을 desktop/mobile 실제 Chromium 캔버스에서 확인했다. 라운지 이동은 시각 장식으로 명시되며 API 상태는 유지된다. 고정 가구·책상 동선은 AABB와 5/10/30개 model 표본 테스트로 확인. 복귀 scheduler가 겹치는 궤적만 지연하고 분리된 경로를 동시에 시작하는지 좌석 10쌍, 교차 경로, 분리된 30개 경로로 단위 검증했다. 부분 완료 | 독립 방 navigation, 실제 업무 의미에 따른 공간 상호작용, 이미지 전역 정확 polygon, 실제 FastAPI 다중 서비스 동시 상태전이와 모든 저장 배치 충돌 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
@@ -317,3 +317,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 회의실 복귀 경로 속도 | 개선, 로컬 검증 통과 | total route distance 기준 easing을 한 번 적용해 waypoint별 감속/재가속을 제거했다. 10px/90px 불균등 경로 midpoint 회귀, 전체 Vitest 40개, typecheck, ESLint, production build 및 합성 Demo의 복귀 desktop/mobile E2E 2개가 통과했다. 실제 API multi-service 전환이나 모든 움직이는 캐릭터 간 충돌은 입증하지 않는다. |
 | 전체 Goal | 미완료 | 임의 배치 및 교차 이동 충돌, 업무 의미 방 이동, AI Runner/운영 Docker 권한 경계 및 Phase 9/최종 운영 검증이 남아 있다. |
+
+### 2026-12-31 IDLE 방문 경로와 API 확인 복귀 경로 충돌 검사
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| independently-phased IDLE 방문과 API-confirmed desk return 충돌 | 5서비스 고정 장면의 재현 및 scheduler 보완 통과 | returner 1/visitor 0의 800ms 동시 위치 겹침을 먼저 재현. `scheduleOfficeReturn`가 각 ambient route의 elapsed phase와 경로를 샘플링하고, 복귀 대기 중 source position도 검사하도록 확장. Unit test는 unscheduled overlap 및 지연 후 대기/이동 전구간 비겹침을 확인하고 desktop/mobile 합성 Demo E2E 4개, 전체 Vitest 41개, typecheck, ESLint, build 통과. 임의 배치, 10/30개 전체 조합, 모든 IDLE 간 phase와 실제 FastAPI multi-service transition은 미검증이다. |
+| 전체 Goal | 미완료 | 이동 검증은 일부 고정 경로에 한정된다. AI Runner/운영 Docker 권한 경계, Phase 9 남은 기능과 최종 검증도 남아 있다. |

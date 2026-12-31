@@ -16,6 +16,15 @@ export type OfficeReturnReservation = {
   route: OfficePosition[];
   durationMs: number;
 };
+export type OfficeAmbientReservation = {
+  index: number;
+  home: OfficePosition;
+  serviceCount: number;
+  elapsedAtRequest: number;
+  decorations: boolean;
+  route?: OfficePosition[];
+  loungeRoute?: OfficePosition[];
+};
 export const officeMeetingSeats: OfficePosition[] = [
   { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
   { x: 500, y: 165 }, { x: 560, y: 165 },
@@ -239,6 +248,7 @@ export function scheduleOfficeReturn(
   requestedAt: number,
   candidate: Omit<OfficeReturnReservation, "startAt">,
   reservations: OfficeReturnReservation[],
+  ambientReservations: OfficeAmbientReservation[] = [],
 ): number {
   const durationMs = Math.max(1, candidate.durationMs);
   const sampleIntervalMs = 10;
@@ -261,6 +271,36 @@ export function scheduleOfficeReturn(
         }
       }
       if (!safe) break;
+    }
+    if (safe && ambientReservations.length) {
+      // Negative elapsed time keeps the candidate at its current position, so
+      // the same bounded sample covers both queue waiting and the actual route.
+      for (let time = requestedAt; time <= startAt + durationMs; time += sampleIntervalMs) {
+        const candidateFrame = stateReturnFrame(
+          time - startAt,
+          candidate.from,
+          candidate.workstation,
+          durationMs,
+          candidate.route,
+        );
+        for (const reservation of ambientReservations) {
+          const ambientFrame = ambientOfficeFrame(
+            reservation.elapsedAtRequest + time - requestedAt,
+            reservation.index,
+            reservation.home,
+            reservation.serviceCount,
+            reservation.decorations,
+            reservation.route,
+            reservation.loungeRoute,
+          );
+          if (Math.abs(candidateFrame.x - ambientFrame.x) < 60
+              && Math.abs(candidateFrame.y - ambientFrame.y) < 64) {
+            safe = false;
+            break;
+          }
+        }
+        if (!safe) break;
+      }
     }
     if (safe) return startAt;
   }
