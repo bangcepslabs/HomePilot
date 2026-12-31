@@ -638,3 +638,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 변경 전 테스트가 회의 테이블을 통과하는 기존 경로를 재현했다. planner가 obstacle의 각 half-width/height를 무시하던 불일치를 고치고, 30개 기본 배치 및 결정적 비정형 저장 배치 5/10/30개에서 outbound/return 경로를 50ms 간격으로 표본 검사했다.
 - Vitest 34개, typecheck, ESLint, production build 통과. 실제 캔버스 회의 이동 desktop/mobile Playwright 2개 통과. 캡처: `artifacts/verification/autonomous/office-movement/walking-pose-desktop.png`, `walking-pose-mobile.png`.
 - 미완료: 이미지 전체 정확 polygon, 모든 가능한 사용자 배치, lounge/다른 방 이동, 여러 캐릭터 동시 경로 교차, 실제 API 기반 고정 가구 행동과 GPU/장기 성능.
+
+### 2026-12-31 가상 사무실 회의 방문 동시성 표본 검증
+
+- 기본 배치 5/10/30 서비스에서 회의 방문 주기 두 회를 100ms 간격으로 표본화했다. 동시에 책상을 떠나 이동하거나 회의 좌석을 방문하는 IDLE 캐릭터는 최대 1명으로 확인했다. 모델 테스트 28개 통과.
+- 엄격한 60×60 전체 sprite 겹침 predicate는 실제 desk 앞뒤 depth layering까지 충돌로 계산하고 일부 기존 route 목적지를 불가능하게 만들었다. 그 planner 변경은 유지하지 않았다. 따라서 이번 증거는 방문자 사이 동시 겹침 cadence만 확인하며 이동 sprite와 책상 대기 sprite의 겹침, 임의 경로의 전체 sprite 충돌은 미완료다.

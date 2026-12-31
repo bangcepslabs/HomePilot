@@ -169,6 +169,33 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("allows at most one idle meeting visitor away from a desk at once", () => {
+    for (const count of [5, 10, 30]) {
+      const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `meeting-${index}`), {});
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = officeCollisionObstacles(layout.height);
+      const routes = desks.map((desk, index) => planOfficeRoute(
+        { x: desk.x, y: desk.y + 72 },
+        officeMeetingSeats[index % officeMeetingSeats.length]!,
+        desks,
+        obstacles,
+        layout.height,
+      ));
+      const cycleMs = Math.max(1, Math.ceil(count / 5)) * 40_000;
+      for (let elapsed = 0; elapsed < cycleMs * 2; elapsed += 100) {
+        const frames = desks.map((desk, index) => ambientOfficeFrame(
+          elapsed,
+          index,
+          { x: desk.x, y: desk.y - 45 },
+          count,
+          true,
+          routes[index],
+        ));
+        const activeVisitors = frames.filter((frame) => frame.walking || frame.inMeetingRoom);
+        expect(activeVisitors.length, JSON.stringify({ count, elapsed, activeVisitors })).toBeLessThanOrEqual(1);
+      }
+    }
+  });
   it("uses only API character state and never infers work from a running service", () => {
     expect(officeState(service({ execution_state: "RUNNING", task_state: "UNKNOWN" }))).toBe("UNKNOWN");
     expect(officeState(service(), character("WORKING"))).toBe("WORKING");
