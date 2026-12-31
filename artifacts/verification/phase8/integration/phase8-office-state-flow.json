@@ -20,6 +20,13 @@
       "state": "MOCK_AI_SUCCEEDED",
       "provider": "MOCK",
       "viewport": "desktop"
+    },
+    {
+      "state": "SERVICE_ADDED_AND_AUTO_PLACED",
+      "service_id": "phase8-office-added-fixture",
+      "service_count": 2,
+      "distinct_appearances": 2,
+      "viewport": "desktop"
     }
   ],
   "mobile_document_width": 390,
