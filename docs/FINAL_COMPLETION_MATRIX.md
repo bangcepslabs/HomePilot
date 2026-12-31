@@ -24,7 +24,7 @@
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | 가상 사무실 Pixi 렌더링 | 신규 legacy 작업 atlas 포함 동일 viewport/DPR/샘플 설정에서 fixture 5/10/30 계측. Desktop 평균 frame 34.00/33.96/34.10ms, mobile 34.00/34.69/34.34ms. SwiftShader이며 ticker 30FPS 상한이라 개선을 입증하지 않음. 30서비스 Chromium MOCK 영상에서도 renderer는 SwiftShader임을 확인했으며 물리 GPU나 성능 개선을 입증하지 않음 | CPU/RAM/heap, 장기 측정, 물리 GPU 및 CPU 경합 통제 비교 |
-| 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현, browser E2E에서 static icon cache와 API 미캐시를 desktop/mobile emulation으로 확인 | 실제 iOS/Android 설치 UX, offline 복구와 네트워크 전환 실기기 검증 |
+| 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현. Production preview desktop Chromium 오프라인 재진입 E2E에서 offline 안내 페이지 복구, API 비캐시 확인 | 실제 iOS/Android 설치 UX, 실기기 네트워크 전환, 오프라인 시 동적 대시보드 asset 지원 미검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
 | 24 | 백업·복원·롤백·운영 보고 | Linux 격리 lifecycle, online backup, 단일 실행 lock, UTC 명시 백업/보고/복원검증 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 24시간 집계·서비스·incident·worker·backup 요약 보고. Linux runner calendar/service contract run `52813138548` 통과. 관리자 설정에서 Worker heartbeat SQLite 이력을 24시간·7일 원시 표본 또는 30일 48개 집계 버킷으로 조회·시각화 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 30일 실운영 데이터 추세 및 실제 timer 예약 실행 검증 |

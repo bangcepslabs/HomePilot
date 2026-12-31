@@ -649,3 +649,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기준 코드 SHA ce4f54538cd031f862ef1ef366977e53d342a037에서 local Vite /demo/office와 Chromium을 사용했다. 30개 fixture 서비스를 고르고 준비 완료 및 회의 방문 상태를 확인한 뒤 약 15초를 녹화했다. 영상 메타데이터는 18.8초, 1440×1300, 25fps, 오디오 없음이다.
 - artifacts/verification/autonomous/office-animations/office-demo-30-services-15s.webm, 메타데이터 JSON과 office-30-meeting-desktop.png를 보존했다. 영상 프레임에서 30개 서비스 화면과 서로 다른 캐릭터 외형, IDLE 캐릭터의 회의실 방문·복귀를 확인했다. 브라우저 화면은 합성 데이터로 표시되며 실제 FastAPI/운영 서비스 결과가 아니다.
 - Chromium renderer string은 ANGLE/Vulkan SwiftShader software renderer다. 물리 GPU, CPU/RAM, JS heap, 30개 실 API 서비스의 성능 증거로 해석하지 않는다. 낮/밤 및 모바일 동영상은 확보하지 않았다.
+
+### 2026-12-31 PWA 오프라인 navigation 복구 보완
+
+- 기존 서비스 워커는 정적 아이콘과 asset을 캐시했지만 오프라인에서 SPA 경로를 새로 열 때 navigation fallback이 없어 복구 화면을 표시하지 못했다. Production preview의 Chromium 실험에서는 index HTML 200 응답 후 JavaScript/CSS가 최초 문서 제어 경계에서 실패하여 빈 페이지가 됐다.
+- 서비스 워커가 same-origin GET navigation에 네트워크 우선 전략을 적용하고 실패 시 self-contained `offline.html`을 반환하도록 했다. 오프라인 안내에는 실시간 상태를 확인하지 못한다는 내용을 명시하며 API 응답은 캐시하거나 제공하지 않는다. 정적 asset cache namespace를 v2로 바꿔 기존 캐시를 교체한다.
+- production build 후 별도 Playwright preview config에서 offline navigation 복구와 API 미캐시를 확인했다. TypeScript, ESLint, Vitest 35개, 기존 개발모드 PWA 검사 desktop/mobile 2개, production preview offline E2E 1개가 통과했다. 이는 Chromium emulation이며 iOS/Android 실기기, 실제 네트워크 전환, 오프라인 동적 대시보드 asset은 아직 미검증이다.
+- CI 기본 frontend workflow에 offline preview E2E를 추가했다. 이 변경 뒤의 원격 CI는 아직 실행되지 않았다. 전체 Goal은 미완료이며 다른 기능 작업을 계속한다.

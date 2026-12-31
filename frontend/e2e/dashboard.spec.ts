@@ -349,11 +349,12 @@ test("PWA keeps API data out of its offline cache", async ({ page, context }) =>
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const cachedPaths = await page.evaluate(async () => {
-    const cache = await caches.open("homepilot-static-v1");
+    const cache = await caches.open("homepilot-static-v2");
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   });
   expect(cachedPaths).toContain("/icons/homepilot-192.svg");
-  expect(cachedPaths.every((path) => path.startsWith("/icons/"))).toBe(true);
+  expect(cachedPaths).toContain("/index.html");
+  expect(cachedPaths.some((path) => path.startsWith("/api/"))).toBe(false);
   await page.evaluate(async () => { try { await fetch("/api/v1/pwa-offline-probe"); } catch { /* the dev API is intentionally absent */ } });
   await context.setOffline(true);
   const offlineApiResult = await page.evaluate(async () => {
