@@ -104,34 +104,36 @@ describe("virtual office status mapping", () => {
     expect(stateReturnFrame(1_300, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
     expect(stateReturnFrame(3_000, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
   });
-  it("keeps simultaneous API-confirmed returns from meeting seats from overlapping one another", () => {
+  it("keeps simultaneous API-confirmed returns from every meeting-seat pair from overlapping", () => {
     const desks = officeLayout(5).map(({ x, y }) => ({ x, y: y + 45 }));
-    const deskIndices = [3, 4];
-    const starts = deskIndices.map((index) => officeMeetingSeats[index]!);
     const obstacles = officeCollisionObstacles(900);
-    let nextAvailableAt = 0;
-    const startTimes = starts.map(() => {
-      const slot = queueOfficeReturn(0, nextAvailableAt, 1_300);
-      nextAvailableAt = slot.nextAvailableAt;
-      return slot.startAt;
-    });
-    const routes = starts.map((start, index) => {
-      const occupiedSeats = starts.flatMap((position, otherIndex) =>
-        otherIndex === index ? [] : [{ ...position, halfWidth: 30, halfHeight: 64 }],
-      );
-      return planOfficeReturnRoute(start, desks[deskIndices[index]!]!, desks, [...obstacles, ...occupiedSeats], 900);
-    });
-    expect(routes.every((route) => (route?.length ?? 0) >= 2), JSON.stringify(routes)).toBe(true);
 
-    for (let elapsed = 0; elapsed <= nextAvailableAt; elapsed += 50) {
-      const frames = starts.map((start, index) =>
-        stateReturnFrame(elapsed - startTimes[index]!, start, desks[deskIndices[index]!]!, 1_300, routes[index]),
-      );
-      for (let left = 0; left < frames.length; left += 1) {
-        for (let right = left + 1; right < frames.length; right += 1) {
-          const dx = Math.abs(frames[left]!.x - frames[right]!.x);
-          const dy = Math.abs(frames[left]!.y - frames[right]!.y);
-          expect(dx >= 60 || dy >= 64, JSON.stringify({ elapsed, left, right, frames })).toBe(true);
+    for (let firstSeat = 0; firstSeat < officeMeetingSeats.length; firstSeat += 1) {
+      for (let secondSeat = firstSeat + 1; secondSeat < officeMeetingSeats.length; secondSeat += 1) {
+        const seatIndices = [firstSeat, secondSeat];
+        const deskIndices = [0, 1];
+        const starts = seatIndices.map((index) => officeMeetingSeats[index]!);
+        let nextAvailableAt = 0;
+        const startTimes = starts.map(() => {
+          const slot = queueOfficeReturn(0, nextAvailableAt, 1_300);
+          nextAvailableAt = slot.nextAvailableAt;
+          return slot.startAt;
+        });
+        const routes = starts.map((start, index) => {
+          const occupiedSeats = starts.flatMap((position, otherIndex) =>
+            otherIndex === index ? [] : [{ ...position, halfWidth: 30, halfHeight: 64 }],
+          );
+          return planOfficeReturnRoute(start, desks[deskIndices[index]!]!, desks, [...obstacles, ...occupiedSeats], 900);
+        });
+        expect(routes.every((route) => (route?.length ?? 0) >= 2), JSON.stringify({ seatIndices, routes })).toBe(true);
+
+        for (let elapsed = 0; elapsed <= nextAvailableAt; elapsed += 50) {
+          const frames = starts.map((start, index) =>
+            stateReturnFrame(elapsed - startTimes[index]!, start, desks[deskIndices[index]!]!, 1_300, routes[index]),
+          );
+          const dx = Math.abs(frames[0]!.x - frames[1]!.x);
+          const dy = Math.abs(frames[0]!.y - frames[1]!.y);
+          expect(dx >= 60 || dy >= 64, JSON.stringify({ seatIndices, elapsed, frames })).toBe(true);
         }
       }
     }
