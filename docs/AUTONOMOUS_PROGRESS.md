@@ -655,4 +655,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 서비스 워커는 정적 아이콘과 asset을 캐시했지만 오프라인에서 SPA 경로를 새로 열 때 navigation fallback이 없어 복구 화면을 표시하지 못했다. Production preview의 Chromium 실험에서는 index HTML 200 응답 후 JavaScript/CSS가 최초 문서 제어 경계에서 실패하여 빈 페이지가 됐다.
 - 서비스 워커가 same-origin GET navigation에 네트워크 우선 전략을 적용하고 실패 시 self-contained `offline.html`을 반환하도록 했다. 오프라인 안내에는 실시간 상태를 확인하지 못한다는 내용을 명시하며 API 응답은 캐시하거나 제공하지 않는다. 정적 asset cache namespace를 v2로 바꿔 기존 캐시를 교체한다.
 - production build 후 별도 Playwright preview config에서 offline navigation 복구와 API 미캐시를 확인했다. TypeScript, ESLint, Vitest 35개, 기존 개발모드 PWA 검사 desktop/mobile 2개, production preview offline E2E desktop/mobile 2개가 통과했다. 모바일 viewport 수평 넘침은 없었다. 이는 Chromium emulation이며 iOS/Android 실기기, 실제 네트워크 전환, 오프라인 동적 대시보드 asset은 아직 미검증이다.
-- CI 기본 frontend workflow에 offline preview E2E를 추가했다. 이 변경 뒤의 원격 CI는 아직 실행되지 않았다. 전체 Goal은 미완료이며 다른 기능 작업을 계속한다.
+- CI 기본 frontend workflow에 offline preview E2E를 추가했다. SHA `c29a0f5f96f6ffebd7f5de8e939bad9217249c58`에서 기본 CI run `52871692604`와 Docker integration/security run `52871692476`가 모두 전체 성공했다. frontend production preview 오프라인 desktop/mobile E2E, Backend 회귀, Docker daemon/AuthZ 통합, Gitleaks checkout, runtime/dev pip-audit, image security/Trivy 및 SBOM job이 통과했다. Full Soak은 수동 조건으로 skip됐고 이번에는 실행하지 않았다. 전체 Goal은 미완료이며 다른 기능 작업을 계속한다.
+
+### 2026-12-31 가상 사무실 라운지 장면과 장식 이동
+
+- 투명 pixel-art 라운지 에셋 `frontend/src/assets/office-lounge-v1.png`를 추가하고, desk 작업 영역과 라운지 캔버스 높이를 분리했다. 기존 저장 책상 위치와 배치 편집 범위는 그대로 작업 영역 안에 유지한다. 새 장면은 5/10/30 서비스에서 900/1024/1528px 높이다.
+- IDLE 캐릭터만 그룹별 cadence에 따라 회의실과 라운지를 오가며, 방문자를 한 번에 한 명으로 제한한다. 경로는 desk와 고정 라운지 가구의 AABB를 고려한다. API에서 온 서비스/작업 상태는 변경하지 않으며, UI에 회의실·라운지 이동이 장식 애니메이션이라고 표시한다. 프레임 루프에 lounge visitor 계측 속성을 추가했다.
+- 모델 테스트 29개 및 전체 Frontend Vitest 36개, TypeScript typecheck, ESLint, production build가 통과했다. targeted Chromium Playwright에서 5/10/30 장면 데스크톱/모바일, 기존 회의 방문, 실제 5개 IDLE fixture의 40초 후 라운지 방문을 확인했다. 관련 브라우저 E2E는 로컬 WebGL context 경쟁으로 실패한 병렬 실행 이후 단일 worker에서 각각 재실행해 통과했다. 로컬 Gitleaks 실행 파일이 PATH에 없어 이 diff의 로컬 secret scan은 실행하지 못했다. 최신 커밋 CI 검사 결과로 확인해야 한다.
+- 캡처는 로컬 제외 경로 `artifacts/verification/autonomous/office-lounge/lounge-visit-desktop.png`, `lounge-visit-mobile.png`, `office-30-desktop.png`, `office-30-mobile.png`에 보존했다. 기존 추적 30서비스 캡처는 원본을 복원했다.
+- 라운지 추가 뒤 Pixi 성능 5/10/30을 재측정하지 않았다. 이전 SwiftShader 표본을 새 구성 성능으로 재사용하지 않으며, Full Soak 및 원격 CI도 이번 변경에서는 아직 실행하지 않았다. 독립 방 navigation, 물리 GPU, CPU/RAM 및 장기 안정성, 이미지 전역 정밀 collision은 미완료다. 전체 Goal은 계속 미완료다.

@@ -10,8 +10,9 @@ const uniqueWalkingCharacterAtlasUrl = new URL("../../assets/office-characters-u
 const uniqueWalkingAlternateCharacterAtlasUrl = new URL("../../assets/office-characters-unique-walking-alt-v1.webp", import.meta.url).href;
 const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", import.meta.url).href;
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
+const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeMeetingSeats, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -66,7 +67,7 @@ function drawPlant(g: Graphics, x: number, y: number, scale = 1) {
   }
 }
 
-function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number, decorations: boolean) {
+function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: number, decorations: boolean, decorationHeight = height) {
   const dark = theme === "dark";
   const floorStart = 190;
   const plank = dark ? [0x3b344d, 0x433852] : [0xb97749, 0xc28050];
@@ -79,7 +80,7 @@ function drawRoom(g: Graphics, theme: "light" | "dark", width: number, height: n
     g.rect(0, y + 16, width, 2).fill(seam);
   }
   if (decorations) {
-    for (let y = floorStart + 32; y < height; y += 180) {
+    for (let y = floorStart + 32; y < decorationHeight; y += 180) {
       drawPlant(g, 68, y, 0.42);
       drawPlant(g, width - 68, y + 72, 0.42);
     }
@@ -95,8 +96,8 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[] }>();
-    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
+    const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
+    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -189,7 +190,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     mount.addEventListener("keydown", keydown);
     const draw = () => {
       if (!app) return;
-      const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current, decorationsRef.current); const height = layout.height; currentSceneHeight = height; app.renderer.resize(1020, height); mount.style.aspectRatio = `1020 / ${height}`; mount.dataset.sceneHeight = String(height);
+      const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current, decorationsRef.current); const height = layout.canvasHeight; currentSceneHeight = layout.height; app.renderer.resize(1020, height); mount.style.aspectRatio = `1020 / ${height}`; mount.dataset.sceneHeight = String(height);
       const dark = themeRef.current === "dark";
       mount.style.backgroundImage = `url("${dark ? nightBackdropUrl : dayBackdropUrl}")`;
       mount.style.backgroundRepeat = "no-repeat"; mount.style.backgroundPosition = "top center"; mount.style.backgroundSize = "100% auto";
@@ -197,7 +198,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const nextSignature = `${themeRef.current}|${decorationsRef.current}|${editingRef.current}|${JSON.stringify(positionsRef.current)}|${list.map((item) => `${item.service.id}:${item.service.name}:${item.state}:${item.character?.recovery_status ?? ""}:${JSON.stringify(preferencesRef.current[item.service.id] ?? {})}`).join("/")}|${selectedRef.current ?? ""}`;
       if (nextSignature === signature) { scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render(); return; }
       signature = nextSignature; scene.removeChildren().forEach((child) => child.destroy({ children: true, texture: false, textureSource: false })); characters = [];
-      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current); background.cacheAsTexture(true); scene.addChild(background);
+      const background = new Graphics(); drawRoom(background, themeRef.current, 1020, height, decorationsRef.current, layout.height); background.cacheAsTexture(true); scene.addChild(background);
+      if (loungeTexture) {
+        const lounge = new Sprite(loungeTexture); lounge.x = 150; lounge.y = layout.height + 8; lounge.width = 720; lounge.height = 360; scene.addChild(lounge);
+        const loungeTitle = new Text({ text: "LOUNGE · 장식 연출", style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 }) }); loungeTitle.x = 444; loungeTitle.y = layout.height + 8; scene.addChild(loungeTitle);
+      }
       const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
       for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
       // Batch unchanged desk furniture into one Graphics object. A cache texture
@@ -213,6 +218,15 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         if (!home || !seat) return [];
         const exit = { x: home.x, y: home.y + 72 };
         const route = planOfficeRoute(exit, seat, desks, officeCollisionObstacles(layout.height, decorationsRef.current), layout.height);
+        return route ? [home, ...route] : [];
+      };
+      const loungeRouteFor = (index: number) => {
+        const home = desks[index];
+        if (!home) return [];
+        const exit = { x: home.x, y: home.y + 72 };
+        const target = { x: 510, y: layout.height + 342 };
+        const obstacles = [...officeCollisionObstacles(layout.height, decorationsRef.current), ...officeLoungeObstacles(layout.height)];
+        const route = planOfficeRoute(exit, target, desks, obstacles, layout.canvasHeight);
         return route ? [home, ...route] : [];
       };
       const activeServiceIds = new Set(list.map((item) => item.service.id));
@@ -232,15 +246,16 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       }).length);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const home = { x: pos.x, y: pos.y + 45 }; const previousJourney = stateJourneys.get(id); const now = app?.ticker.lastTime ?? 0;
-        if (!previousJourney) stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined });
+        if (!previousJourney) stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
         else if (previousJourney.state !== item.state) {
           const from = previousJourney.current;
           const confirmedTaskState = item.state === "WORKING" || item.state === "SUCCESS";
           const returnToDesk = confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8;
           const entry = { x: home.x, y: home.y + 72 };
-          const plannedReturn = returnToDesk ? planOfficeRoute(from, entry, desks, officeCollisionObstacles(layout.height, decorationsRef.current), layout.height) : undefined;
+          const returnObstacles = [...officeCollisionObstacles(layout.height, decorationsRef.current), ...officeLoungeObstacles(layout.height)];
+          const plannedReturn = returnToDesk ? planOfficeRoute(from, entry, desks, returnObstacles, layout.canvasHeight) : undefined;
           const returnRoute = plannedReturn ? [...plannedReturn, home] : returnToDesk ? [] : undefined;
-          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined });
+          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
         }
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
         deskFurniture.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); deskFurniture.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); deskFurniture.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); deskFurniture.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);
@@ -283,7 +298,8 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     };
     redrawRef.current = draw;
     void (async () => { try {
-      const [atlas, legacyWalkingAtlas, legacyWorkingAlternateAtlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWorkingAlternateAtlas, uniqueWalkingAtlas, uniqueWalkingAlternateAtlas] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(legacyWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(legacyWorkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingAlternateCharacterAtlasUrl).catch(() => null)]);
+      const [atlas, legacyWalkingAtlas, legacyWorkingAlternateAtlas, uniqueAtlas, uniqueWorkingAtlas, uniqueWorkingAlternateAtlas, uniqueWalkingAtlas, uniqueWalkingAlternateAtlas, loadedLounge] = await Promise.all([Assets.load<Texture>(characterAtlasUrl), Assets.load<Texture>(legacyWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(legacyWorkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingCharacterAtlasUrl), Assets.load<Texture>(uniqueWorkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(uniqueWalkingAlternateCharacterAtlasUrl).catch(() => null), Assets.load<Texture>(loungeUrl).catch(() => null)]);
+      loungeTexture = loadedLounge;
       characterFrames = makeCharacterFrames(atlas);
       legacyWalkingCharacterFrames = legacyWalkingAtlas ? makeLegacyWalkingCharacterFrames(legacyWalkingAtlas) : [];
       legacyWorkingAlternateCharacterFrames = legacyWorkingAlternateAtlas ? makeLegacyWorkingAlternateFrames(legacyWorkingAlternateAtlas) : [];
@@ -303,7 +319,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
         }
         if (motionRef.current || editingRef.current) return;
-        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0;
+        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let loungeVisitors = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0;
         for (const item of characters) {
           const journey = stateJourneys.get(item.id);
           if (preferencesRef.current[item.id]?.animation === false) {
@@ -315,7 +331,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const phase = ticker.lastTime / 440 + item.index;
           if (item.state === "IDLE") {
             const idleElapsed = Math.max(0, ticker.lastTime - (journey?.idleStartedAt ?? 0));
-            const frame = ambientOfficeFrame(idleElapsed, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length, decorationsRef.current, journey?.ambientRoute);
+            const frame = ambientOfficeFrame(idleElapsed, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length, decorationsRef.current, journey?.ambientRoute, journey?.loungeRoute);
             const walkingTexture = walkingCharacterFrame(idleElapsed, item.index) ? item.alternateWalkingTexture ?? item.walkingTexture : item.walkingTexture;
             const desiredTexture = frame.walking ? walkingTexture : item.idleTexture;
             if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;
@@ -335,6 +351,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (frame.walking) walking += 1;
             if (frame.walking && item.walkingTexture) uniqueWalking += 1;
             if (frame.inMeetingRoom) meetingVisitors += 1;
+            if (frame.inLoungeRoom) loungeVisitors += 1;
           } else {
             if (journey?.returnToDesk) {
               const frame = stateReturnFrame(ticker.lastTime - journey.startedAt, journey.from, { x: item.baseX, y: item.baseY }, 1_300, journey.returnRoute);
@@ -369,7 +386,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
           }
         }
-        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers);
+        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers);
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);

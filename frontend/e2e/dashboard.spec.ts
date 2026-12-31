@@ -153,7 +153,7 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await expect(page.getByTestId("office-character-state")).toHaveText("상태 확인 중");
   await expect(page.getByText("오래된 관측").first()).toBeVisible();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-stale-count", "1");
-  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-scene-height", "510");
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-scene-height", "900");
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("aria-label", /오래된 관측 1건/);
   await expect(page.getByText("확인된 작업 중")).toHaveCount(0);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
@@ -193,7 +193,7 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
-  for (const [value, height] of [["small", "510"], ["ten", "634"], ["thirty", "1138"]]) {
+  for (const [value, height] of [["small", "900"], ["ten", "1024"], ["thirty", "1528"]]) {
     await scenario.selectOption(value);
     await expect(canvas).toHaveAttribute("data-scene-height", height);
   }
@@ -224,7 +224,7 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
   });
   const scenarios = [];
-  for (const [value, services, height] of [["small", 5, "510"], ["ten", 10, "634"], ["thirty", 30, "1138"]] as const) {
+  for (const [value, services, height] of [["small", 5, "900"], ["ten", 10, "1024"], ["thirty", 30, "1528"]] as const) {
     await scenario.selectOption(value);
     await expect(mount).toHaveAttribute("data-scene-height", height, { timeout: 10000 });
     await page.waitForTimeout(2000);
@@ -269,8 +269,21 @@ test("idle demo characters visit separate meeting seats without changing their A
   mkdirSync("../artifacts/verification/autonomous/office-movement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/walking-pose-${test.info().project.name}.png`, fullPage: true });
   await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
-  await expect(page.getByText("IDLE 캐릭터의 회의 공간 왕복은 장식 애니메이션입니다. 서비스 상태와 작업 결과는 바뀌지 않습니다.")).toBeVisible();
+  await expect(page.getByText("IDLE 캐릭터의 회의실·라운지 이동은 장식 애니메이션입니다. 서비스 상태와 작업 결과는 바뀌지 않습니다.")).toBeVisible();
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
+});
+
+test("idle demo character visits the illustrated lounge as decorative motion", async ({ page }) => {
+  test.setTimeout(70_000);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo/office");
+  await page.getByLabel("시나리오").selectOption("small");
+  const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect.poll(async () => Number(await canvas.getAttribute("data-lounge-visitors")), { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect(page.getByText(/서비스 상태와 작업 결과는 바뀌지 않습니다/)).toBeVisible();
+  mkdirSync("../artifacts/verification/autonomous/office-lounge", { recursive: true });
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-lounge/lounge-visit-${test.info().project.name}.png`, fullPage: true });
 });
 
 test("API-confirmed work state returns an idle character from the meeting room to its workstation", async ({ page }) => {

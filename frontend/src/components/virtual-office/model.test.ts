@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeMeetingSeats, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -43,6 +43,46 @@ describe("virtual office status mapping", () => {
     expect(ambientOfficeFrame(6_000, 0, home, 5)).toMatchObject({ x: 146, y: 405, walking: false, inMeetingRoom: false });
     expect(ambientOfficeFrame(0, 1, { x: 328, y: 360 }, 5).x).toBe(328);
     expect(ambientOfficeFrame(40_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
+  });
+  it("routes decorative idle visits to the lounge without changing observed state or overlapping visits", () => {
+    for (const count of [5, 10, 30]) {
+      const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `lounge-${count}-${index}`), {});
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = [...officeCollisionObstacles(layout.height), ...officeLoungeObstacles(layout.height)];
+      const target = { x: 510, y: layout.height + 342 };
+      const routes = desks.map((desk) => {
+        const route = planOfficeRoute({ x: desk.x, y: desk.y + 72 }, target, desks, obstacles, layout.canvasHeight);
+        expect(route).toBeDefined();
+        return route ? [{ x: desk.x, y: desk.y }, ...route] : [];
+      });
+      for (const [index, route] of routes.entries()) {
+        const group = Math.floor(index / 5);
+        const slot = index % 5;
+        const visitStart = group * 80_000 + slot * 7_000 + 40_000;
+        for (let offset = 0; offset <= 6_000; offset += 50) {
+          const frame = ambientOfficeFrame(visitStart + offset, index, { x: desks[index]!.x, y: desks[index]!.y - 45 }, count, true, route, route);
+          expect(frame.inLoungeRoom).toBe(offset >= 1_500 && offset < 4_500);
+          expect(frame.inMeetingRoom).toBe(false);
+          expect(officeState(service({ task_state: "IDLE" }), character("IDLE"))).toBe("IDLE");
+          expect(isOfficePositionAvailable(frame, [], obstacles)).toBe(true);
+        }
+      }
+
+      const cycleMs = Math.max(1, Math.ceil(count / 5)) * 80_000;
+      for (let elapsed = 0; elapsed < cycleMs; elapsed += 100) {
+        const frames = desks.map((desk, index) => ambientOfficeFrame(
+          elapsed,
+          index,
+          { x: desk.x, y: desk.y - 45 },
+          count,
+          true,
+          routes[index],
+          routes[index],
+        ));
+        const awayFromDesk = frames.filter((frame) => frame.walking || frame.inMeetingRoom || frame.inLoungeRoom);
+        expect(awayFromDesk.length, JSON.stringify({ count, elapsed, awayFromDesk })).toBeLessThanOrEqual(1);
+      }
+    }
   });
   it("returns an API-confirmed active character from the meeting route to its assigned workstation", () => {
     const meetingPosition = { x: 470, y: 70 };

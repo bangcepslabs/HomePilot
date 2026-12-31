@@ -5,7 +5,7 @@
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
 | 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 각자 두 가지 작업 frame을 느리게 전환하며 reduced-motion에서는 기본 작업 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 Chromium MOCK 30서비스 장면의 18.8초 영상에서 고유 외형과 IDLE 회의 방문 동작을 확인. 부분 완료 | 자연스러운 전신 역할 애니메이션, 방 상호작용, 캐릭터 간 충돌, 실제 GPU 및 장기 자원 측정 |
-| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경, 상단 작업/회의/서버실 장면, 사용자 배치 편집·브라우저 저장/복원, 마우스/키보드 이동, 모바일 pinch zoom 및 확대율·camera pan 저장 구현. control desk, conference table, server racks, room partitions의 canvas 좌표 AABB를 배치·경로 충돌에 적용. 30개 기본 배치와 결정적 비정형 저장 배치 5/10/30개에서 회의 왕복·상태 복귀 경로를 표본 검사. idle 회의 방문자 cadence를 5/10/30개 서비스에서 두 주기 동안 100ms 간격으로 확인했으며 동시에 desk를 떠난 방문자는 최대 1명이다. 부분 완료 | 독립 방 navigation, lounge/interaction, 이미지 전역 정확 polygon 및 모든 사용자 배치 충돌, 이동 sprite와 desk 대기 sprite의 시각적 겹침 검증, 역할 기반 공간 이동 |
+| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경과 작업/회의/서버실/라운지 장면, 사용자 배치 편집·브라우저 저장/복원, 모바일 pinch zoom을 제공한다. 5개 IDLE fixture의 회의실 왕복 및 라운지 이동을 desktop/mobile 실제 Chromium 캔버스에서 확인했다. 라운지 이동은 시각 장식으로 명시되며 API 상태는 유지된다. 고정 가구·책상 동선은 AABB와 5/10/30개 model 표본 테스트로 확인. 부분 완료 | 독립 방 navigation, 실제 업무 의미에 따른 공간 상호작용, 이미지 전역 정확 polygon, 모든 저장 배치 충돌과 여러 이동 캐릭터 겹침 검증 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | 신규 legacy 작업 atlas 포함 동일 viewport/DPR/샘플 설정에서 fixture 5/10/30 계측. Desktop 평균 frame 34.00/33.96/34.10ms, mobile 34.00/34.69/34.34ms. SwiftShader이며 ticker 30FPS 상한이라 개선을 입증하지 않음. 30서비스 Chromium MOCK 영상에서도 renderer는 SwiftShader임을 확인했으며 물리 GPU나 성능 개선을 입증하지 않음 | CPU/RAM/heap, 장기 측정, 물리 GPU 및 CPU 경합 통제 비교 |
+| 20 | 가상 사무실 Pixi 렌더링 | 이전 구성의 동일 viewport/DPR/샘플 설정 fixture 5/10/30 계측은 Desktop 평균 frame 34.00/33.96/34.10ms, mobile 34.00/34.69/34.34ms. 이번 라운지 추가 후에는 성능 재측정을 하지 않았으므로 이 수치를 새 구성에 적용하지 않는다. SwiftShader 및 ticker 30FPS 상한 결과이며 물리 GPU나 개선을 입증하지 않는다. | 라운지 포함 5/10/30 동일 조건 재측정, CPU/RAM/heap, 장기 측정, 물리 GPU 및 CPU 경합 통제 비교 |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현. Production preview desktop/mobile Chromium 오프라인 재진입 E2E에서 offline 안내 페이지 복구, API 비캐시 및 모바일 가로 넘침 없음 확인 | 실제 iOS/Android 설치 UX, 실기기 네트워크 전환, 오프라인 시 동적 대시보드 asset 지원 미검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |

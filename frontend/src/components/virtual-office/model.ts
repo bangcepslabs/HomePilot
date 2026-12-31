@@ -7,7 +7,7 @@ export type OfficeService = { service: Service; character: CharacterState | unde
 export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boolean };
 export type OfficePosition = { x: number; y: number };
 export type OfficeObstacle = OfficePosition & { halfWidth?: number; halfHeight?: number };
-export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean };
+export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean; inLoungeRoom?: boolean };
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
 export const officeMeetingSeats: OfficePosition[] = [
   { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
@@ -104,6 +104,7 @@ export function ambientOfficeFrame(
   serviceCount: number,
   decorations = true,
   plannedRoute?: OfficePosition[],
+  plannedLoungeRoute?: OfficePosition[],
 ): AmbientOfficeFrame {
   const groupSize = 5;
   const group = Math.floor(Math.max(0, index) / groupSize);
@@ -114,10 +115,19 @@ export function ambientOfficeFrame(
   const memberGapMs = 7_000;
   const groupGapMs = 40_000;
   const groups = Math.max(1, Math.ceil(Math.max(1, serviceCount) / groupSize));
-  const cycleMs = groups * groupGapMs;
-  const offset = (group * groupGapMs + slot * memberGapMs) % cycleMs;
+  const cycleMs = groups * (plannedLoungeRoute ? groupGapMs * 2 : groupGapMs);
+  const groupGap = plannedLoungeRoute ? groupGapMs * 2 : groupGapMs;
+  const offset = (group * groupGap + slot * memberGapMs) % cycleMs;
   const time = ((elapsedMs - offset) % cycleMs + cycleMs) % cycleMs;
-  const target = officeMeetingSeats[slot]!;
+  const loungeStartMs = groupGapMs;
+  const isLoungeVisit = Boolean(plannedLoungeRoute)
+    && time >= loungeStartMs && time < loungeStartMs + routeMs + visitMs + travelMs;
+  const isMeetingVisit = time < routeMs + visitMs + travelMs;
+  if (!isLoungeVisit && !isMeetingVisit) {
+    return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false, inLoungeRoom: false };
+  }
+  const visitTime = isLoungeVisit ? time - loungeStartMs : time;
+  const target = isLoungeVisit ? plannedLoungeRoute?.at(-1) : officeMeetingSeats[slot]!;
   const aisleY = 300;
   const doorX = 530;
   const approachX = decorations
@@ -125,17 +135,18 @@ export function ambientOfficeFrame(
     : home.x;
   const smooth = (value: number) => value * value * (3 - 2 * value);
   const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
-  if (plannedRoute !== undefined && plannedRoute.length < 2) {
+  const activeRoute = isLoungeVisit ? plannedLoungeRoute : plannedRoute;
+  if (activeRoute !== undefined && activeRoute.length < 2) {
     return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
   }
-  const route = plannedRoute ?? [
+  const route = activeRoute ?? [
     { x: home.x, y: home.y + 45 },
     { x: approachX, y: home.y + 45 },
     { x: approachX, y: aisleY },
     { x: doorX, y: aisleY },
     { x: doorX, y: 190 },
-    { x: target.x, y: 190 },
-    target,
+    { x: target!.x, y: 190 },
+    target!,
   ];
   const frameAt = (progress: number): AmbientOfficeFrame => {
     const segments = route.length - 1;
@@ -153,13 +164,13 @@ export function ambientOfficeFrame(
     };
   };
 
-  if (time < routeMs) return frameAt(time / routeMs);
-  if (time < routeMs + visitMs) return { ...target, facing: 1, walking: false, inMeetingRoom: true };
-  if (time < routeMs + visitMs + travelMs) {
-    const reverse = frameAt(1 - (time - routeMs - visitMs) / travelMs);
-    return { ...reverse, facing: reverse.facing === 1 ? -1 : 1 };
+  if (visitTime < routeMs) return { ...frameAt(visitTime / routeMs), inLoungeRoom: false };
+  if (visitTime < routeMs + visitMs) return { ...target!, facing: 1, walking: false, inMeetingRoom: !isLoungeVisit, inLoungeRoom: isLoungeVisit };
+  if (visitTime < routeMs + visitMs + travelMs) {
+    const reverse = frameAt(1 - (visitTime - routeMs - visitMs) / travelMs);
+    return { ...reverse, facing: reverse.facing === 1 ? -1 : 1, inLoungeRoom: false };
   }
-  return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
+  return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false, inLoungeRoom: false };
 }
 
 /** Walk an API-confirmed character back to its own desk through the open central aisle. */
@@ -400,8 +411,8 @@ export function resolveOfficeLayout(
   saved: Record<string, OfficePosition>,
   columns = 5,
   decorations = true,
-): { positions: OfficePosition[]; height: number } {
-  const baseHeight = officeSceneHeight(ids.length, columns);
+): { positions: OfficePosition[]; height: number; canvasHeight: number } {
+  const baseHeight = officeWorkAreaHeight(ids.length, columns);
   const savedHeight = ids.reduce((maxHeight, id) => {
     const position = saved[id];
     if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)
@@ -461,6 +472,7 @@ export function resolveOfficeLayout(
   return {
     positions: ids.map((_id, index) => placed.get(index) ?? defaults[index] ?? { x: 510, y: OFFICE_MIN_Y }),
     height,
+    canvasHeight: height + OFFICE_LOUNGE_HEIGHT,
   };
 }
 
@@ -479,10 +491,31 @@ export function automaticCharacterAppearances(ids: string[]): Map<string, number
   return appearances;
 }
 
-export function officeSceneHeight(count: number, columns = 5): number {
+const OFFICE_LOUNGE_HEIGHT = 390;
+
+export function officeWorkAreaHeight(count: number, columns = 5): number {
   const rows = Math.ceil(Math.max(0, count) / Math.max(1, columns));
   // Leave space after the last desk for both the service name and state label.
   return Math.max(510, 342 + rows * 126 + 40);
+}
+
+export function officeSceneHeight(count: number, columns = 5): number {
+  return officeWorkAreaHeight(count, columns);
+}
+
+export function officeCanvasHeight(count: number, columns = 5): number {
+  return officeSceneHeight(count, columns) + OFFICE_LOUNGE_HEIGHT;
+}
+
+export function officeLoungeObstacles(workAreaHeight: number): OfficeObstacle[] {
+  const top = workAreaHeight + 34;
+  return [
+    { x: 380, y: top + 92, halfWidth: 112, halfHeight: 38 },
+    { x: 640, y: top + 92, halfWidth: 112, halfHeight: 38 },
+    { x: 510, y: top + 190, halfWidth: 56, halfHeight: 36 },
+    { x: 315, y: top + 190, halfWidth: 46, halfHeight: 36 },
+    { x: 705, y: top + 190, halfWidth: 46, halfHeight: 36 },
+  ];
 }
 
 export function combineOfficeServices(services: Service[], characters: CharacterState[]): OfficeService[] {
