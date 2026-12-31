@@ -51,6 +51,7 @@ def gateway_process(token: str, port: int) -> subprocess.Popen:
         DOCKER_GATEWAY_BIND_HOST="127.0.0.1",
         DOCKER_GATEWAY_BIND_PORT=str(port),
         DOCKER_SOCKET_PATH="/var/run/docker.sock",
+        DOCKER_GATEWAY_ALLOW_UNIX_SOCKET_FOR_TESTS="1",
     )
     return subprocess.Popen(
         [sys.executable, "-m", "homepilot.services.docker_gateway"],

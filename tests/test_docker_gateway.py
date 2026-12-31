@@ -111,9 +111,80 @@ def test_gateway_readiness_requires_usable_socket(monkeypatch, tmp_path):
     socket_path = tmp_path / "missing.sock"
     monkeypatch.setattr(docker_gateway, "SOCKET_PATH", str(socket_path))
     assert docker_gateway.socket_ready() is False
-
     socket_path.touch()
     assert docker_gateway.socket_ready() is False
+
+
+def test_daemon_tls_configuration_is_all_or_nothing(monkeypatch):
+    monkeypatch.setattr(docker_gateway, "DAEMON_ENDPOINT", "https://127.0.0.1:2376")
+    monkeypatch.setattr(docker_gateway, "DAEMON_CA_FILE", "")
+    monkeypatch.setattr(docker_gateway, "DAEMON_CERT_FILE", "")
+    monkeypatch.setattr(docker_gateway, "DAEMON_KEY_FILE", "")
+
+    with pytest.raises(ValueError, match="configuration is incomplete"):
+        docker_gateway.daemon_tls_context()
+
+
+def test_gateway_startup_fails_closed_without_mtls_outside_ci(monkeypatch):
+    monkeypatch.setattr(docker_gateway, "GATEWAY_TOKEN", TOKEN)
+    monkeypatch.setattr(docker_gateway, "DAEMON_ENDPOINT", "")
+    monkeypatch.setattr(docker_gateway, "DAEMON_CA_FILE", "")
+    monkeypatch.setattr(docker_gateway, "DAEMON_CERT_FILE", "")
+    monkeypatch.setattr(docker_gateway, "DAEMON_KEY_FILE", "")
+    monkeypatch.setenv("DOCKER_GATEWAY_ALLOW_UNIX_SOCKET_FOR_TESTS", "1")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+
+    with pytest.raises(RuntimeError, match="requires daemon mTLS"):
+        docker_gateway.main()
+
+
+@pytest.mark.parametrize("authz_enforced", [True, False])
+def test_mtls_gateway_readiness_requires_daemon_authz(monkeypatch, authz_enforced):
+    monkeypatch.setattr(
+        docker_gateway,
+        "daemon_tls_context",
+        lambda: ("daemon.example", 2376, object()),
+    )
+    monkeypatch.setattr(docker_gateway, "docker_get", lambda _path: b"[]")
+    monkeypatch.setattr(
+        docker_gateway,
+        "daemon_authz_enforced",
+        lambda _tls: authz_enforced,
+    )
+
+    assert docker_gateway.daemon_ready() is authz_enforced
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://127.0.0.1:2376",
+        "https://user@127.0.0.1:2376",
+        "https://127.0.0.1:2376/path",
+        "https://127.0.0.1:2376?query=1",
+    ],
+)
+def test_daemon_tls_requires_https_origin(endpoint, tmp_path):
+    material = tmp_path / "material.pem"
+    material.write_text("invalid test data", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="HTTPS origin"):
+        docker_gateway.daemon_tls_context(endpoint, str(material), str(material), str(material))
+
+
+def test_daemon_tls_rejects_symlinked_material(tmp_path):
+    source = tmp_path / "source.pem"
+    source.write_text("invalid test data", encoding="utf-8")
+    alias = tmp_path / "alias.pem"
+    try:
+        alias.symlink_to(source)
+    except OSError:
+        pytest.skip("symlink creation is unavailable")
+
+    with pytest.raises(ValueError, match="permissions are invalid"):
+        docker_gateway.daemon_tls_context(
+            "https://127.0.0.1:2376", str(source), str(source), str(alias)
+        )
 
 
 def test_gateway_response_projection_removes_inspect_secrets_and_paths():

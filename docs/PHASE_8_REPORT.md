@@ -189,3 +189,13 @@ HMAC signature는 `ExecutorRequestGuard`에서 lowercase 64자 hex로 검증한 
 Linux bubblewrap 안에서 `prlimit`이 CLI와 모든 자식 프로세스에 address space 2 GiB, CPU 180초, file size 32 MiB, open files 64, core dump 0을 설정한다. 이 제한은 기존 120초 wall-clock timeout과 출력 byte cap에 추가된다. 필요한 OS 도구를 찾지 못하면 AI provider 실행은 fail-closed다. 격리 Linux runner의 probe가 자식 프로세스 내부 `getrlimit` 값을 확인한다. 실제 AI CLI/provider 및 credentials는 실행하지 않으며 운영 설정도 활성화하지 않는다.
 
 검증 결과: 전체 Windows backend pytest 223 passed/1 Linux-only skipped, Ruff 및 compileall 통과. 코드 SHA `7b819cd2fe423fac5a0dd3c76c253974293da38c`에서 [CI 52832199734](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199734), [Linux Deployment Checks 52832199624](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199624), [Docker integration/security 52832199733](https://github.com/bangcepslabs/HomePilot/actions/runs/52832199733)가 모두 성공했다. Linux deployment의 실제 resource-limit probe와 Docker job의 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM 및 격리 daemon 검증도 통과했다. push-triggered Full Soak은 skip되었고 수행하지 않았다.
+
+## Docker Gateway mTLS/AuthZ 경로 연결 (Linux 검증 대기)
+
+Compose의 opt-in `docker-collector` profile은 이제 Gateway container에 Docker Socket을 mount하지 않는다. Gateway는 HTTPS origin, hostname-verified CA와 Collector certificate/key를 사용하며 TLS material directory는 read-only로 전달한다. TLS 설정 누락·불완전, 잘못된 endpoint, symlink 또는 permissive private-key mode는 거부한다. Unix socket mode는 `GITHUB_ACTIONS=true`인 격리 runner integration 과정에서만 명시적으로 허용한다.
+
+Gateway readiness는 allowlisted GET list가 성공하는 것 외에도 Collector TLS identity의 bodyless container-create request를 daemon authorization plugin이 403으로 거부하는지 검사한다. 이 요청은 Docker image/body를 포함하지 않아 container 생성이나 기존 상태 변경을 일으키지 않는다. 이 probe가 실패하면 readiness는 false다.
+
+Disposable AuthZ daemon workflow에 실제 HomePilot Gateway mTLS subprocess를 추가해 list/inspect DTO projection, 환경변수와 비 Compose label 제거, 잘못된 Gateway token과 쓰기 method 거부를 검증하도록 바꿨다. 코드 수정 후 새 Linux run은 아직 시작 전이므로 실daemon 경로 성공으로 기록하지 않는다. 이번 Windows 전체 Backend 248 passed/4 Linux-only skips, Ruff, compileall, 전체 Compose profile 검사는 통과했다. 기존 expired-session test의 SQLAlchemy rowcount warning 1개가 관찰됐다.
+
+이 변경은 운영 권한 승인이 아니다. daemon AuthZ plugin의 native gRPC/Upgrade 한계, admin TLS identity의 daemon 전권, Gateway 침해 위험과 Ubuntu endpoint·certificate 배포는 남아 있다. Docker Collector profile은 계속 기본 비활성화한다.

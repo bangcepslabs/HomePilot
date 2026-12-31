@@ -83,15 +83,20 @@ services:
     profiles: [docker-collector]
     command: ["python", "-m", "homepilot.services.docker_gateway"]
     environment:
-      DOCKER_SOCKET_PATH: /run/docker.sock
       DOCKER_GATEWAY_TOKEN: ${HOMEPILOT_DOCKER_GATEWAY_TOKEN:-}
       DOCKER_GATEWAY_BIND_HOST: 0.0.0.0
       DOCKER_GATEWAY_BIND_PORT: 8766
+      DOCKER_GATEWAY_DAEMON_ENDPOINT: ${HOMEPILOT_DOCKER_DAEMON_ENDPOINT:-}
+      DOCKER_GATEWAY_DAEMON_CA_FILE: /run/docker-daemon-tls/ca.pem
+      DOCKER_GATEWAY_DAEMON_CERT_FILE: /run/docker-daemon-tls/collector-cert.pem
+      DOCKER_GATEWAY_DAEMON_KEY_FILE: /run/docker-daemon-tls/collector-key.pem
     volumes:
       - type: bind
-        source: ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}
-        target: /run/docker.sock
+        source: ${HOMEPILOT_DOCKER_DAEMON_TLS_DIR:-./.secrets/docker-daemon}
+        target: /run/docker-daemon-tls
         read_only: true
+        bind:
+          create_host_path: false
     networks:
       - observer
     restart: unless-stopped
@@ -100,8 +105,6 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=8m
     user: "10001:10001"
-    group_add:
-      - ${DOCKER_SOCKET_GID:-0}
     cap_drop:
       - ALL
     security_opt:

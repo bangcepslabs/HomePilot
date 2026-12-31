@@ -747,3 +747,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 두 runner에서 같은 isolated AuthZ test가 연속 성공/실패해 failure artifact의 exit 125는 재현되지 않았다. 이전 실패의 구체적 Docker daemon 원인은 여전히 알 수 없으므로 일시적인 runner/daemon 시작 실패로만 분류하며, 보안 경계 검증은 후속 성공 run에서 통과했다. 진단 개선은 오류 정보를 마스킹 후 보존하고 generic help 줄을 제거하는 것뿐이다.
 - SHA `6f203a3b2dae88bcabc94e5b4807ac9f605ccddf`의 기본 CI run `52906461440` 및 Docker integration/security run `52906461392`가 모두 workflow 전체 성공했다. 기본 CI backend/frontend test, Ruff, compileall, pip-audit, npm audit, Playwright 및 production build가 통과했고, Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 AuthZ daemon test도 통과했다. Full Soak은 일반 push에서 skip이며 실행하지 않았다.
 - 위 CI는 코드 SHA `6f203a3`을 검증한다. 이 단락과 완료 매트릭스만 갱신하는 후속 commit에는 소스 변경이 포함되지 않는다.
+
+### 2026-12-31 Docker Gateway mTLS/AuthZ 실행 경로 연결
+
+- 기존 Compose의 Docker Gateway는 Unix socket을 마운트해 사용했지만, AuthZ plugin은 TLS 인증 주체만 Collector로 승인한다. 따라서 기존 disposable-daemon 테스트에서 plugin 정책과 Gateway 실제 transport의 조합은 검증되지 않았다.
+- Gateway에 HTTPS daemon transport를 추가했다. HTTPS origin, hostname-verified CA, client certificate/key, regular non-symlink files 및 private key mode를 검증하고 mTLS 자료가 불완전하거나 잘못됐으면 fail-closed 한다. opt-in Compose profile에서 Gateway socket bind와 socket GID 권한을 제거하고, 무시되는 `.secrets/docker-daemon` read-only directory에서 TLS 자료만 받도록 바꿨다. Unix socket transport는 GitHub-hosted Docker integration test flag 아래에서만 허용한다.
+- mTLS readiness는 허용된 container list가 응답하는 것 외에 Collector identity의 bodyless container-create 요청이 daemon AuthZ에서 403으로 거부되는지 검사한다. image가 없는 이 요청은 Docker container를 만들지 못하며, AuthZ enforcement가 확인되지 않으면 Gateway는 ready가 되지 않는다.
+- disposable Docker AuthZ runner가 HomePilot Gateway subprocess를 실제 mTLS로 호출하도록 확장했다. marker container의 inspect DTO에서 environment 및 비 Compose label 제거, Gateway token·쓰기 method 거부도 검증하도록 한다. 실제 runner 실행 결과는 새 코드 커밋 CI에서 확인해야 하므로 아직 통과 증거로 표기하지 않는다.
+- 로컬 전체 Backend는 248 passed, Linux-only 4 skipped, warning 1개(기존 expired session delete rowcount SAWarning)로 통과했다. 전체 Ruff, compileall, 모든 Compose profile config와 `git diff --check`도 통과했다. Windows에서는 disposable Docker AuthZ/Gateway mTLS 실행을 하지 않았다.
+- Docker profile은 운영에서 계속 비활성화한다. daemon TLS endpoint와 AuthZ를 Ubuntu에서 구성·검증하지 않았고 AuthZ native gRPC/Upgrade coverage, admin identity 전권 및 Gateway compromise 잔여 위험도 해결한 것으로 표시하지 않는다.

@@ -20,6 +20,8 @@ import time
 import urllib.parse
 from http.client import HTTPSConnection
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 DOCKER_DIND_IMAGE = "docker:29.5.3-dind"
 RUNTIME_IMAGE = "homepilot:authz-ci"
@@ -222,6 +224,75 @@ def create_client_certificate(
     return cert_path, key_path
 
 
+def free_loopback_port() -> int:
+    import socket
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return int(listener.getsockname()[1])
+
+
+def start_mtls_gateway(
+    endpoint: str,
+    ca: Path,
+    cert: Path,
+    key: Path,
+    *,
+    token: str,
+) -> tuple[subprocess.Popen, int]:
+    port = free_loopback_port()
+    env = os.environ.copy()
+    env.update(
+        DOCKER_GATEWAY_TOKEN=token,
+        DOCKER_GATEWAY_BIND_HOST="127.0.0.1",
+        DOCKER_GATEWAY_BIND_PORT=str(port),
+        DOCKER_GATEWAY_DAEMON_ENDPOINT=endpoint,
+        DOCKER_GATEWAY_DAEMON_CA_FILE=str(ca),
+        DOCKER_GATEWAY_DAEMON_CERT_FILE=str(cert),
+        DOCKER_GATEWAY_DAEMON_KEY_FILE=str(key),
+        # The mTLS path must work with no Unix socket mounted into the Gateway.
+        DOCKER_SOCKET_PATH="/run/homepilot-test-no-daemon-socket.sock",
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-m", "homepilot.services.docker_gateway"],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return process, port
+
+
+def gateway_request(
+    port: int, path: str, *, token: str, method: str = "GET"
+) -> tuple[int, bytes]:
+    request = Request(
+        f"http://127.0.0.1:{port}{path}",
+        headers={"Authorization": f"Bearer {token}"},
+        method=method,
+    )
+    try:
+        with urlopen(request, timeout=5) as response:
+            return response.status, response.read(256 * 1024 + 1)
+    except HTTPError as exc:
+        return exc.code, exc.read(4096)
+
+
+def wait_for_gateway(port: int, process: subprocess.Popen, *, token: str) -> None:
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise IntegrationFailure("mtls_gateway_exited_before_ready")
+        try:
+            status, body = gateway_request(port, "/ready", token=token)
+            if status == 200 and json.loads(body).get("status") == "ready":
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.1)
+    raise IntegrationFailure("mtls_gateway_readiness_failed")
+
+
 def run_integration() -> dict:
     if sys.platform != "linux" or os.getenv("GITHUB_ACTIONS") != "true":
         raise IntegrationFailure("github_hosted_linux_runner_required")
@@ -241,6 +312,7 @@ def run_integration() -> dict:
         "checks": {},
     }
     plugin_process: subprocess.Popen | None = None
+    gateway: subprocess.Popen | None = None
     with tempfile.TemporaryDirectory(prefix="homepilot-authz-") as temporary:
         root = Path(temporary)
         authz_socket = root / "authz.sock"
@@ -313,7 +385,9 @@ def run_integration() -> dict:
             admin_cert, admin_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "homepilot-admin"
             )
-            endpoint, _ = wait_for_daemon(container_name, root / "ca.pem", admin_cert, admin_key)
+            endpoint, admin_context = wait_for_daemon(
+                container_name, root / "ca.pem", admin_cert, admin_key
+            )
             admin = (root / "ca.pem", admin_cert, admin_key)
             collector_cert, collector_key = create_client_certificate(
                 root, root / "ca.pem", root / "ca-key.pem", "homepilot-collector"
@@ -328,6 +402,27 @@ def run_integration() -> dict:
             unknown_context = tls_context(root / "ca.pem", unknown_cert, unknown_key)
             executor_context = tls_context(root / "ca.pem", executor_cert, executor_key)
 
+            gateway_token = "homepilot-ci-gateway-" + os.urandom(32).hex()
+            gateway, gateway_port = start_mtls_gateway(
+                endpoint,
+                root / "ca.pem",
+                collector_cert,
+                collector_key,
+                token=gateway_token,
+            )
+            wait_for_gateway(gateway_port, gateway, token=gateway_token)
+            probe_status, probe_body = api_request(
+                endpoint,
+                admin_context,
+                "GET",
+                "/v1.41/containers/json?all=1&limit=200",
+            )
+            if probe_status != 200 or any(
+                "/homepilot-authz-boundary-probe" in item.get("Names", [])
+                for item in json.loads(probe_body)
+            ):
+                raise IntegrationFailure("gateway_authz_probe_changed_daemon_state")
+
             run(
                 docker_cli(endpoint, *admin, "load", "--input", str(root / image_archive.name)),
                 timeout=120,
@@ -340,6 +435,14 @@ def run_integration() -> dict:
                     "--detach",
                     "--name",
                     "homepilot-authz-probe",
+                    "--label",
+                    "com.docker.compose.project=fixture-lab",
+                    "--label",
+                    "com.docker.compose.service=web",
+                    "--label",
+                    "private.fixture=redaction-marker",
+                    "--env",
+                    "HP_TEST_SECRET=redaction-marker",
                     RUNTIME_IMAGE,
                     "python",
                     "-c",
@@ -389,6 +492,49 @@ def run_integration() -> dict:
             )
             if inspect_status != 200 or stats_status != 200 or not stats_body:
                 raise IntegrationFailure("collector_inspect_or_stats_denied")
+
+            gateway_list_status, gateway_list_body = gateway_request(
+                gateway_port,
+                "/v1.41/containers/json?all=1&limit=200",
+                token=gateway_token,
+            )
+            gateway_inspect_status, gateway_inspect_body = gateway_request(
+                gateway_port,
+                f"/v1.41/containers/{container_id}/json",
+                token=gateway_token,
+            )
+            gateway_write_status, _ = gateway_request(
+                gateway_port,
+                f"/v1.41/containers/{container_id}/restart?t=10",
+                token=gateway_token,
+                method="POST",
+            )
+            gateway_bad_token_status, _ = gateway_request(
+                gateway_port,
+                "/v1.41/containers/json?all=1&limit=200",
+                token="wrong-token",
+            )
+            projected_list = json.loads(gateway_list_body)
+            projected_inspect = json.loads(gateway_inspect_body)
+            inspect_serialized = json.dumps(projected_inspect)
+            if (
+                gateway_list_status != 200
+                or not any(item.get("Id") == container_id for item in projected_list)
+                or any("Names" in item or "Labels" in item for item in projected_list)
+                or gateway_inspect_status != 200
+                or projected_inspect.get("Id") != container_id
+                or "Env" in projected_inspect.get("Config", {})
+                or projected_inspect.get("Config", {}).get("Labels")
+                != {
+                    "com.docker.compose.project": "fixture-lab",
+                    "com.docker.compose.service": "web",
+                }
+                or "Binds" in projected_inspect.get("HostConfig", {})
+                or "redaction-marker" in inspect_serialized
+                or gateway_write_status != 405
+                or gateway_bad_token_status != 401
+            ):
+                raise IntegrationFailure("mtls_gateway_projection_or_denial_failed")
 
             executor_inspect_status, _ = api_request(
                 endpoint, executor_context, "GET", f"/v1.41/containers/{container_id}/json"
@@ -485,6 +631,11 @@ def run_integration() -> dict:
                 "collector_container_list": list_status == 200,
                 "collector_inspect": inspect_status == 200,
                 "collector_stats": stats_status == 200,
+                "gateway_mtls_daemon_list": gateway_list_status == 200,
+                "gateway_mtls_inspect_projection": gateway_inspect_status == 200,
+                "gateway_authz_readiness_probe_left_no_container": True,
+                "gateway_write_method_denied": gateway_write_status == 405,
+                "gateway_bad_token_denied": gateway_bad_token_status == 401,
                 "executor_allowlisted_inspect": executor_inspect_status == 200,
                 "executor_allowlisted_stop": executor_stop_status == 204,
                 "executor_allowlisted_start": executor_start_status == 204,
@@ -501,9 +652,17 @@ def run_integration() -> dict:
                 "inspect_response_saved": False,
                 "tls_private_keys_saved": False,
                 "docker_socket_shared_with_homepilot_api": False,
+                "gateway_daemon_socket_mounted": False,
             }
             return evidence
         finally:
+            if gateway is not None and gateway.poll() is None:
+                gateway.terminate()
+                try:
+                    gateway.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    gateway.kill()
+                    gateway.wait(timeout=5)
             run(["docker", "rm", "--force", container_name], timeout=60, check=False)
             if plugin_process is not None and plugin_process.poll() is None:
                 plugin_process.terminate()

@@ -119,6 +119,7 @@ def main() -> None:
             DOCKER_COLLECTOR_BIND_HOST="127.0.0.1",
             DOCKER_COLLECTOR_BIND_PORT=str(port),
             DOCKER_SOCKET_PATH="/var/run/docker.sock",
+            DOCKER_GATEWAY_ALLOW_UNIX_SOCKET_FOR_TESTS="1",
         )
         collector_started = time.perf_counter()
         collector = subprocess.Popen(

@@ -10,7 +10,7 @@
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
-| 7 | Docker 관제 | API/Collector 미소켓, opt-in Gateway 요청 allowlist와 민감 응답 DTO projection 구현. TLS subject 기반 daemon AuthZ HTTP prototype의 disposable-daemon CI positive/negative 검증 통과 (run `52840903285`) | Gateway 침해 시 daemon-wide 권한, AuthZ native gRPC/Upgrade stream 미보호, admin TLS identity daemon 전권, Ubuntu 운영 검증 미완료 |
+| 7 | Docker 관제 | API/Collector 미소켓. opt-in Compose profile에서 Gateway Socket mount를 제거하고 hostname-verified mTLS daemon transport 및 AuthZ deny readiness probe를 구현했다. 기존 AuthZ daemon integration을 HomePilot Gateway mTLS 요청·projection 검사로 확장했으나 새 commit의 Linux 실행 결과는 대기 중이다. | 최신 disposable-daemon mTLS workflow 결과, Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, admin TLS identity daemon 전권, Ubuntu 운영 검증 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
 | 9 | 서비스 adapter | 구조 및 일부 격리 검증 | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
@@ -291,3 +291,13 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | Pixi 그래픽 초기화 실패 시 합성 Demo 서비스 목록 제공 | 통과 | desktop/mobile Playwright 2개에서 그래픽 context 및 WebGPU 차단을 재현하고 12개 fixture, 선택 상태, mobile 가로 넘침을 확인했다. 캡처 `artifacts/verification/product/office-rendering/graphics-fallback-desktop.png`, `graphics-fallback-mobile.png`. fallback UI 경로 검증이며 운영 API·GPU 성능 증거가 아니다. |
+
+### 2026-12-31 Docker Gateway mTLS/AuthZ wiring (Linux CI pending)
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| Compose Gateway daemon transport | 구현, 로컬 검증 | opt-in profile에서 Docker Socket 및 socket GID를 제거했다. HTTPS origin, CA, client cert/key를 읽기 전용 ignored local directory에서 불러오며 invalid/incomplete TLS는 fail-closed 한다. Compose 전체 profile config 통과. |
+| daemon AuthZ readiness | 구현, Linux CI pending | Gateway mTLS Collector identity로 read allowlist 조회 후 bodyless container-create가 AuthZ 403인지 검사한다. plugin 미설치/미적용/allow 시 ready false. container create body/image는 보내지 않는다. disposable daemon에서 새 positive/negative 결과는 아직 미확인이다. |
+| Gateway mTLS projection | Linux CI pending | AuthZ disposable-daemon workflow에 실제 Gateway subprocess 요청, inspect secret projection, bearer token/method denial 검사를 추가했다. 최신 코드 SHA에서 workflow가 끝나기 전까지 성공으로 표시하지 않는다. |
+| Local regression | 통과 | Backend 248 passed/4 Linux-only skips, Ruff 전체, compileall 전체, Compose 모든 profile config. Windows에는 Docker AuthZ disposable daemon이 없어 실제 mTLS transport는 미측정. |
+| 운영 상태 | 비활성·미검증 | Ubuntu daemon TLS endpoint/AuthZ 설정, gRPC/Upgrade 경계, admin identity 전권 및 Gateway compromise 잔여 위험은 남아 있다. |

@@ -12,9 +12,10 @@ import json
 import os
 import re
 import socket
+import ssl
 import stat
 import threading
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlsplit
 
@@ -23,6 +24,10 @@ API_PREFIX = "/v1.41"
 GATEWAY_TOKEN = os.environ.get("DOCKER_GATEWAY_TOKEN", "")
 GATEWAY_BIND_HOST = os.environ.get("DOCKER_GATEWAY_BIND_HOST", "0.0.0.0")
 GATEWAY_BIND_PORT = int(os.environ.get("DOCKER_GATEWAY_BIND_PORT", "8766"))
+DAEMON_ENDPOINT = os.environ.get("DOCKER_GATEWAY_DAEMON_ENDPOINT", "")
+DAEMON_CA_FILE = os.environ.get("DOCKER_GATEWAY_DAEMON_CA_FILE", "")
+DAEMON_CERT_FILE = os.environ.get("DOCKER_GATEWAY_DAEMON_CERT_FILE", "")
+DAEMON_KEY_FILE = os.environ.get("DOCKER_GATEWAY_DAEMON_KEY_FILE", "")
 MAX_DOCKER_RESPONSE_BYTES = 8 * 1024 * 1024
 CONTAINER_ID = re.compile(r"^[a-fA-F0-9]{12,64}$")
 COMPOSE_PROJECT_LABEL = "com.docker.compose.project"
@@ -35,6 +40,59 @@ class DockerSocketConnection(HTTPConnection):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(5)
         self.sock.connect(SOCKET_PATH)
+
+
+def daemon_tls_context(
+    endpoint: str | None = None,
+    ca_file: str | None = None,
+    cert_file: str | None = None,
+    key_file: str | None = None,
+) -> tuple[str, int, ssl.SSLContext] | None:
+    """Load a hostname-verified mTLS client for an explicitly configured daemon."""
+    endpoint = DAEMON_ENDPOINT if endpoint is None else endpoint
+    ca_file = DAEMON_CA_FILE if ca_file is None else ca_file
+    cert_file = DAEMON_CERT_FILE if cert_file is None else cert_file
+    key_file = DAEMON_KEY_FILE if key_file is None else key_file
+    configured = (endpoint, ca_file, cert_file, key_file)
+    if not any(configured):
+        return None
+    if not all(configured):
+        raise ValueError("Docker daemon mTLS configuration is incomplete")
+    try:
+        parsed = urlsplit(endpoint)
+        port = parsed.port or 443
+    except ValueError as exc:
+        raise ValueError("Docker daemon mTLS endpoint is invalid") from exc
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+        or not 1 <= port <= 65535
+    ):
+        raise ValueError("Docker daemon endpoint must be an HTTPS origin")
+    for value, private in ((ca_file, False), (cert_file, False), (key_file, True)):
+        try:
+            info = os.lstat(value)
+        except OSError as exc:
+            raise ValueError("Docker daemon TLS material is unavailable") from exc
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or stat.S_ISLNK(info.st_mode)
+            or info.st_size > 1_048_576
+            or (private and os.name != "nt" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO))
+            or (os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
+        ):
+            raise ValueError("Docker daemon TLS material permissions are invalid")
+    try:
+        context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_file)
+        context.load_cert_chain(certfile=cert_file, keyfile=key_file)
+    except (OSError, ssl.SSLError) as exc:
+        raise ValueError("Docker daemon TLS material could not be loaded") from exc
+    return parsed.hostname, port, context
 
 
 def allowed_path(raw_path: str) -> str | None:
@@ -63,7 +121,12 @@ def allowed_path(raw_path: str) -> str | None:
 
 
 def docker_get(path: str) -> bytes:
-    connection = DockerSocketConnection("localhost", timeout=5)
+    tls = daemon_tls_context()
+    if tls is None:
+        connection: HTTPConnection = DockerSocketConnection("localhost", timeout=5)
+    else:
+        host, port, context = tls
+        connection = HTTPSConnection(host, port, context=context, timeout=5)
     try:
         connection.request("GET", API_PREFIX + path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -213,6 +276,42 @@ def socket_ready() -> bool:
     return stat.S_ISSOCK(details.st_mode) and os.access(SOCKET_PATH, os.R_OK | os.W_OK)
 
 
+def daemon_ready() -> bool:
+    """Check the configured daemon path without exposing daemon response details."""
+    tls = daemon_tls_context()
+    if tls is None:
+        return socket_ready()
+    try:
+        payload = json.loads(docker_get("/containers/json?all=1&limit=200"))
+    except (OSError, RuntimeError, ValueError, ssl.SSLError):
+        return False
+    return isinstance(payload, list) and daemon_authz_enforced(tls)
+
+
+def daemon_authz_enforced(tls: tuple[str, int, ssl.SSLContext]) -> bool:
+    """Require daemon AuthZ to reject a bodyless create request from this identity.
+
+    Docker cannot create a container without an image in this request. If the AuthZ
+    plugin is missing or permits the Collector subject, the daemon returns a
+    different status and the Gateway stays unready.
+    """
+    host, port, context = tls
+    connection = HTTPSConnection(host, port, context=context, timeout=5)
+    try:
+        connection.request(
+            "POST",
+            API_PREFIX + "/containers/create?name=homepilot-authz-boundary-probe",
+            headers={"Accept": "application/json"},
+        )
+        response = connection.getresponse()
+        body = response.read(8_192)
+        return response.status == 403 and b"authorization" in body.lower()
+    except (OSError, TimeoutError, HTTPException, ssl.SSLError):
+        return False
+    finally:
+        connection.close()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "HomePilotDockerGateway/1"
 
@@ -221,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
             self._respond(200, b'{"status":"ok"}')
             return
         if self.path == "/ready":
-            ready = len(GATEWAY_TOKEN) >= 32 and socket_ready()
+            ready = len(GATEWAY_TOKEN) >= 32 and daemon_ready()
             body = (
                 b'{"status":"ready"}'
                 if ready
@@ -317,6 +416,12 @@ class BoundedGatewayServer(ThreadingHTTPServer):
 def main() -> None:
     if len(GATEWAY_TOKEN) < 32:
         raise RuntimeError("docker gateway token must contain at least 32 characters")
+    # Validate all configured TLS files before the profile accepts requests.
+    if daemon_tls_context() is None and not (
+        os.getenv("DOCKER_GATEWAY_ALLOW_UNIX_SOCKET_FOR_TESTS") == "1"
+        and os.getenv("GITHUB_ACTIONS") == "true"
+    ):
+        raise RuntimeError("Docker Gateway requires daemon mTLS outside GitHub integration tests")
     server = BoundedGatewayServer((GATEWAY_BIND_HOST, GATEWAY_BIND_PORT), Handler)
     try:
         server.serve_forever()
