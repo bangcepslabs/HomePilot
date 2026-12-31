@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from http.server import ThreadingHTTPServer
 from threading import Event, Lock, Thread
 from time import sleep
+from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 from homepilot.api.recovery_routes import _fingerprint
@@ -700,3 +701,178 @@ def test_lease_renewal_requires_current_worker_ownership(tmp_path):
         server.shutdown()
         thread.join(timeout=2)
         engine.dispose()
+
+
+def test_worker_executes_through_guard_and_mutual_tls_docker_transport(tmp_path):
+    import shutil
+    import ssl
+    import subprocess
+    from http.server import BaseHTTPRequestHandler
+    from pathlib import Path
+
+    from homepilot.services.docker_executor import DockerTLSExecutor
+    from homepilot.services.executor_boundary import SQLiteReplayStore
+
+    if shutil.which("openssl") is None:
+        pytest.skip("OpenSSL is required to create isolated mutual-TLS certificates")
+
+    def openssl(*args):
+        subprocess.run(
+            ["openssl", *args], check=True, capture_output=True, timeout=15
+        )
+
+    ca_key = tmp_path / "executor-ca.key"
+    ca_cert = tmp_path / "executor-ca.pem"
+    openssl(
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-keyout",
+        str(ca_key),
+        "-out",
+        str(ca_cert),
+        "-days",
+        "1",
+        "-subj",
+        "/CN=HomePilot isolated executor test CA",
+        "-addext",
+        "keyUsage=critical,keyCertSign,cRLSign",
+        "-addext",
+        "basicConstraints=critical,CA:TRUE",
+    )
+
+    def issue_certificate(name: str, extensions: str) -> tuple[Path, Path]:
+        key = tmp_path / f"{name}.key"
+        request = tmp_path / f"{name}.csr"
+        cert = tmp_path / f"{name}.pem"
+        extension_file = tmp_path / f"{name}.ext"
+        extension_file.write_text(extensions, encoding="utf-8")
+        openssl(
+            "req",
+            "-new",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-keyout",
+            str(key),
+            "-out",
+            str(request),
+            "-subj",
+            f"/CN={name}",
+        )
+        openssl(
+            "x509",
+            "-req",
+            "-in",
+            str(request),
+            "-CA",
+            str(ca_cert),
+            "-CAkey",
+            str(ca_key),
+            "-CAcreateserial",
+            "-out",
+            str(cert),
+            "-days",
+            "1",
+            "-extfile",
+            str(extension_file),
+        )
+        return cert, key
+
+    server_cert, server_key = issue_certificate(
+        "docker-daemon",
+        "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n"
+        "keyUsage=digitalSignature,keyEncipherment\n",
+    )
+    client_cert, client_key = issue_certificate(
+        "homepilot-executor",
+        "extendedKeyUsage=clientAuth\nkeyUsage=digitalSignature,keyEncipherment\n",
+    )
+
+    class DockerHandler(BaseHTTPRequestHandler):
+        requests = []
+
+        def do_POST(self):
+            type(self).requests.append((self.command, self.path))
+            status = (
+                204
+                if self.path == "/v1.41/containers/abcdef0123456789/restart?t=10"
+                else 403
+            )
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, _format, *_args):
+            return
+
+    DockerHandler.requests = []
+    docker_server = ThreadingHTTPServer(("127.0.0.1", 0), DockerHandler)
+    tls_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    tls_context.load_cert_chain(certfile=server_cert, keyfile=server_key)
+    tls_context.load_verify_locations(cafile=ca_cert)
+    tls_context.verify_mode = ssl.CERT_REQUIRED
+    docker_server.socket = tls_context.wrap_socket(docker_server.socket, server_side=True)
+    docker_thread = Thread(target=docker_server.serve_forever, daemon=True)
+    docker_thread.start()
+
+    reset_fixture_handler()
+    executor_server, executor_thread = running_fixture(FixtureHandler)
+    engine = None
+    try:
+        engine, factory, settings = setup_action(tmp_path, executor_server.server_port)
+        with factory() as session:
+            action = session.get(ActionRequest, "worker-action")
+            target_fingerprint = action.target_snapshot
+
+        allowlist_path = tmp_path / "executor-allowlist.json"
+        allowlist_path.write_text(
+            json.dumps(
+                [
+                    {
+                        "compose_project": settings.recovery_fixture_compose_project,
+                        "service_id": "phase6-fixture",
+                        "container_id": "abcdef0123456789",
+                        "target_fingerprint": target_fingerprint,
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        adapter = DockerTLSExecutor.from_files(
+            f"https://127.0.0.1:{docker_server.server_port}",
+            ca_file=str(ca_cert),
+            client_cert_file=str(client_cert),
+            client_key_file=str(client_key),
+            allowlist_file=str(allowlist_path),
+            timeout_seconds=2,
+        )
+        executor_server.executor_operation = adapter.execute
+
+        assert process_next_action(factory, settings) is True
+        assert DockerHandler.requests == [
+            ("POST", "/v1.41/containers/abcdef0123456789/restart?t=10")
+        ]
+        with factory() as session:
+            action = session.get(ActionRequest, "worker-action")
+            assert action.status == "VERIFYING"
+            assert action.result_code == "fixture_execution_accepted"
+            assert action.execution_result == "SUCCESS"
+
+        replay_store = SQLiteReplayStore(str(tmp_path / "executor-replay.db"))
+        replay_id = uuid5(NAMESPACE_URL, "homepilot-action:worker-action")
+        assert replay_store.claim(
+            str(replay_id), datetime.now(UTC) + timedelta(minutes=1)
+        ) is False
+        assert process_next_action(factory, settings) is False
+        assert len(DockerHandler.requests) == 1
+    finally:
+        executor_server.shutdown()
+        executor_thread.join(timeout=2)
+        docker_server.shutdown()
+        docker_server.server_close()
+        docker_thread.join(timeout=2)
+        if engine is not None:
+            engine.dispose()

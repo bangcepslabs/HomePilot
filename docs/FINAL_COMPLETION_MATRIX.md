@@ -248,3 +248,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 30서비스 desktop/mobile 장면 evidence 캡처 | 검증됨 | 30초 내 full-page screenshot 처리 timeout을 실제 Pixi canvas 단독 캡처로 줄였다. 관련 E2E desktop/mobile 2개가 로컬 19.5초에 통과했고 PNG를 `artifacts/verification/product/office-30/`에 갱신했다. 변경은 assertion이나 시간 상한을 완화하지 않았다. SHA `7d01755`의 기본 CI [52879238108](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238108)와 Docker/security [52879238119](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238119)는 전체 성공했으나 canvas 캡처 수정은 해당 SHA 이후 변경이므로 다음 SHA CI가 필요하다. Fixture-only evidence이며 실 API/실 GPU/장시간 성능은 입증하지 않는다. |
 | 전체 Goal 완료 상태 | 미완료 | 고유 캐릭터 애니메이션과 이동 상호작용, AI Runner OS 격리, Docker daemon 권한경계 및 운영 Executor, Phase 9 장기 검증 등이 남아 있다. |
+
+### 2026-12-31 Recovery Worker → guarded Executor → Docker mTLS fixture
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| TEST Worker에서 durable replay 및 Docker mTLS route 통합 | 통과 | `tests/test_recovery_worker.py`의 새 격리 통합 테스트에서 Worker action claim → signed loopback envelope → SQLite replay guard → mTLS Docker API fixture exact restart route를 검증했다. Worker는 command acceptance 뒤 `VERIFYING`이며, replay 거부와 단일 daemon 요청을 확인했다. 테스트 모듈 24개/Ruff/compileall 통과. 운영 설정/runtime wiring/daemon 권한이 활성화된다는 증거는 아니다. |
+| 운영 Executor 및 자동 복구 | 미완료/비활성 | 통합 검증은 test-only loopback settings와 임시 fixture를 사용했다. Production mode는 계속 `DISABLED`; 실제 운영 Docker 권한경계와 daemon-side authorization은 별도 검증 전까지 보류한다. |

@@ -670,3 +670,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - SHA `7d0175551d266ef44a0eb34842c46c885203203f`의 기본 CI [52879238108](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238108) 및 Docker 통합·보안 [52879238119](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238119)가 모두 전체 성공했다. 기본 CI의 backend pytest, Ruff, compileall, frontend typecheck/ESLint/Vitest/build, 전체 Playwright와 offline preview E2E가 통과했다. Docker workflow의 AuthZ daemon, Docker integration, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy 및 CycloneDX SBOM도 통과했으며 Full Soak은 수동 실행 조건으로 skip됐다.
 - 이전 30서비스 장면 E2E는 테스트 상한 30초 안에서 full-page screenshot 처리 중 timeout됐다. assertion과 캡처에 필요한 실제 Pixi canvas는 정상 준비된 것을 확인해 캡처 대상을 canvas로 한정했다. 전체 장면과 30개 서비스 라벨을 담은 데스크톱·모바일 PNG를 갱신했고, 로컬 해당 E2E 2개는 19.5초에 통과했다. timeout 상한이나 검증 assertion은 완화하지 않았다.
 - 테스트 변경은 기존 추적 evidence `artifacts/verification/product/office-30/desktop.png`, `mobile.png`만 갱신한다. 이 수정 자체는 `7d01755` CI checkout에 포함되지 않았으므로 다음 수정 SHA CI에서 검증한다. 이 캡처는 fixture 장면이며 실 API, 물리 GPU나 30서비스 장기 성능 증거가 아니다. 전체 Goal은 미완료다.
+
+### 2026-12-31 Worker에서 Docker mTLS transport까지 격리 실행 경로 검증
+
+- `tests/test_recovery_worker.py`에 한 개의 end-to-end 경로를 추가했다. TEST loopback Recovery Worker가 action을 claim하고, signed envelope를 guarded Executor에 전송하며, durable SQLite replay claim 이후 client-certificate를 요구하는 TLS Docker API fixture의 exact restart route가 호출된다. action은 실제 Docker command acceptance 뒤 `VERIFYING`으로 남고, 같은 replay ID를 다시 claim할 수 없으며, Docker route 호출은 1회다.
+- 기존 운영 모드, Compose 설정 및 runtime wiring은 변경하지 않았다. 테스트는 임시 SQLite와 테스트 CA/인증서, loopback fixture만 쓰며 운영 Docker daemon과 서비스에 연결하지 않는다. TEST mode에 한정된 통합 증거이고 production Executor 활성화 증거가 아니다.
+- 전체 `tests/test_recovery_worker.py` 24개, 해당 파일 Ruff 및 compileall 통과. `openssl`은 이 Windows 테스트 프로세스에 한해 Git for Windows의 binary 경로를 PATH에 추가해 사용했다. 전체 Backend 회귀는 재실행하지 않았고 CI가 최신 커밋에서 확인할 항목이다.
