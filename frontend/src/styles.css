@@ -29,6 +29,12 @@
 .office-canvas:active { cursor: grabbing; }
 .office-canvas canvas { display: block; image-rendering: pixelated; }
 .office-canvas-loading, .office-canvas-fallback { min-height: 220px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); }
+.demo-canvas-fallback { display: block; max-height: min(68vh, 760px); overflow: auto; padding: 14px; text-align: left; }
+.demo-canvas-fallback p { margin: 0 0 12px; line-height: 1.5; }
+.demo-canvas-fallback ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.demo-canvas-fallback li button { display: grid; gap: 4px; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.demo-canvas-fallback li button[aria-pressed="true"] { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent); }
+.demo-canvas-fallback li span { color: var(--muted); font-size: 11px; }
 .office-canvas-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .office-character-state { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
 .office-character-state > div { min-width: 0; flex: 1; display: grid; gap: 4px; }

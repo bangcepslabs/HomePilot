@@ -316,6 +316,33 @@ test("virtual office remains available when optional walking atlases fail to loa
   await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
 });
 
+test("demo office exposes an interactive service list when graphics contexts are unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", { configurable: true, value: undefined });
+    const denyGraphicsContext = function () {
+      return null;
+    };
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { configurable: true, value: denyGraphicsContext });
+    if (typeof OffscreenCanvas !== "undefined") {
+      Object.defineProperty(OffscreenCanvas.prototype, "getContext", { configurable: true, value: denyGraphicsContext });
+    }
+  });
+  await page.goto("/demo/office");
+  const fallback = page.getByTestId("office-canvas-fallback");
+  await expect(fallback).toBeVisible();
+  await expect(fallback.getByRole("listitem")).toHaveCount(12);
+  const firstService = fallback.getByRole("button").first();
+  const serviceName = await firstService.locator("strong").innerText();
+  await firstService.click();
+  await expect(firstService).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".demo-state-note").last()).toContainText(`선택 서비스: ${serviceName}`);
+  mkdirSync("../artifacts/verification/product/office-rendering", { recursive: true });
+  await fallback.screenshot({ path: `../artifacts/verification/product/office-rendering/graphics-fallback-${test.info().project.name}.png` });
+  if (test.info().project.name === "mobile") {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test("mobile virtual office pinch zoom updates the saved zoom setting", async ({ page, context }) => {
   test.skip(test.info().project.name !== "mobile", "Pinch interaction is a mobile-only behavior");
   await page.goto("/demo/office");

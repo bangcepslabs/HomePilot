@@ -285,3 +285,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 30서비스 성능 목표 | 미완료 | SwiftShader 표본: desktop ticker FPS 평균 25(20–30), mobile emulation 평균 30. desktop 30 FPS 목표 미달이며 물리 GPU, 브라우저 CPU/RAM은 측정하지 않음. 새 evidence JSON은 `artifacts/verification/product/office-performance/`에 보존. |
 | 수정 SHA 원격 CI | 전체 성공 | SHA `799687e0897f1f627ea5b1808c7653252805ed2f`: 기본 CI [52893716253](https://github.com/bangcepslabs/HomePilot/actions/runs/52893716253), Docker 통합·보안 [52893716372](https://github.com/bangcepslabs/HomePilot/actions/runs/52893716372) 전체 성공. pytest 240/1 OS-only skip, Playwright 43/3 conditional skip, offline 2 passed. Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy gate, CycloneDX SBOM 및 disposable Docker AuthZ/integration 성공. Full Soak은 수동 조건으로 skip. 전체 Git 이력 Gitleaks는 별도 미검증. |
 | 전체 Goal | 미완료 | AI Runner OS 격리, Docker daemon 권한 경계 및 운영 Executor, 장기 Full Soak, 기타 제품 완성 항목이 남음. |
+
+### 2026-12-31 합성 Demo graphics fallback
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| Pixi 그래픽 초기화 실패 시 합성 Demo 서비스 목록 제공 | 통과 | desktop/mobile Playwright 2개에서 그래픽 context 및 WebGPU 차단을 재현하고 12개 fixture, 선택 상태, mobile 가로 넘침을 확인했다. 캡처 `artifacts/verification/product/office-rendering/graphics-fallback-desktop.png`, `graphics-fallback-mobile.png`. fallback UI 경로 검증이며 운영 API·GPU 성능 증거가 아니다. |
