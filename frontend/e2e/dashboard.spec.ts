@@ -200,7 +200,7 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await expect(canvas).toHaveAttribute("data-appearance-count", "30");
   await expect(page.getByLabel("캐릭터 외형").locator("option")).toHaveCount(31);
   mkdirSync("../artifacts/verification/product/office-30", { recursive: true });
-  await page.screenshot({ path: `../artifacts/verification/product/office-30/${test.info().project.name}.png`, fullPage: true });
+  await canvas.screenshot({ path: `../artifacts/verification/product/office-30/${test.info().project.name}.png` });
   await page.getByLabel("캐릭터 외형").selectOption("29");
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await page.reload();

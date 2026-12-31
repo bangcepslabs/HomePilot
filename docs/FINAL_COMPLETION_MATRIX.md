@@ -241,3 +241,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 최신 기본 CI 및 Docker 통합·보안 | 성공 | SHA `7c2515b09f08ffc56de9cc7e920a5a30e9685f4b`; 기본 CI run `52860740443`, Docker integration/security run `52860740493` 전체 성공. Backend 239 passed/1 Linux 전용 skip, frontend 전체 통과, Gitleaks/security audit/image security 및 Docker 통합 성공. |
 | Full Soak 및 운영 적용 | 미완료 | `full-soak-once`는 skip. 운영 Docker Authorization Plugin/Executor, Ubuntu daemon 권한, 실제 운영 서비스 제어는 비활성·미검증 상태다. |
 | Windows 회귀 범위 | 통과 | 전체 backend pytest 238 passed/2 Linux 전용 skip, Ruff 및 compileall 통과. upgrade 거부 probe와 request body 거부를 분리해 Windows TCP RST 민감도를 없앴다. |
+
+### 2026-12-31 30서비스 장면 screenshot timeout 수정
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 30서비스 desktop/mobile 장면 evidence 캡처 | 검증됨 | 30초 내 full-page screenshot 처리 timeout을 실제 Pixi canvas 단독 캡처로 줄였다. 관련 E2E desktop/mobile 2개가 로컬 19.5초에 통과했고 PNG를 `artifacts/verification/product/office-30/`에 갱신했다. 변경은 assertion이나 시간 상한을 완화하지 않았다. SHA `7d01755`의 기본 CI [52879238108](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238108)와 Docker/security [52879238119](https://github.com/bangcepslabs/HomePilot/actions/runs/52879238119)는 전체 성공했으나 canvas 캡처 수정은 해당 SHA 이후 변경이므로 다음 SHA CI가 필요하다. Fixture-only evidence이며 실 API/실 GPU/장시간 성능은 입증하지 않는다. |
+| 전체 Goal 완료 상태 | 미완료 | 고유 캐릭터 애니메이션과 이동 상호작용, AI Runner OS 격리, Docker daemon 권한경계 및 운영 Executor, Phase 9 장기 검증 등이 남아 있다. |
