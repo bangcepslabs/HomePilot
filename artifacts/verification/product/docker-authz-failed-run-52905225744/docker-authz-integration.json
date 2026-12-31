@@ -1,0 +1,6 @@
+{
+  "failure_code": "command_failed:docker:125:Run ?docker run --help? for more information",
+  "failure_type": "IntegrationFailure",
+  "schema_version": 1,
+  "status": "failed"
+}

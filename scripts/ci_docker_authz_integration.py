@@ -30,6 +30,27 @@ class IntegrationFailure(RuntimeError):
     pass
 
 
+def safe_command_failure_detail(result: subprocess.CompletedProcess) -> str:
+    lines = (result.stderr.strip() or result.stdout.strip()).splitlines()
+    useful_lines = [
+        line.strip()
+        for line in lines
+        if line.strip()
+        and not re.fullmatch(
+            r'Run ["`]?docker [^\n]* --help["`]? for more information',
+            line.strip(),
+            re.IGNORECASE,
+        )
+    ]
+    detail = " | ".join(useful_lines[-3:] or lines[-1:]) or "no_diagnostic"
+    detail = re.sub(
+        r"(?i)\b(token|password|secret|private[_ -]?key)\b\s*[:=]\s*\S+",
+        r"\1=[redacted]",
+        detail,
+    )
+    return re.sub(r"[^A-Za-z0-9 _./:=()\[\]-]", "?", detail)[:240]
+
+
 def run(
     command: list[str], *, timeout: int = 60, check: bool = True
 ) -> subprocess.CompletedProcess:
@@ -41,14 +62,7 @@ def run(
         check=False,
     )
     if check and result.returncode != 0:
-        output = (result.stderr.strip() or result.stdout.strip()).splitlines()
-        detail = output[-1] if output else "no_diagnostic"
-        detail = re.sub(
-            r"(?i)\b(token|password|secret|private[_ -]?key)\b\s*[:=]\s*\S+",
-            r"\1=[redacted]",
-            detail,
-        )
-        detail = re.sub(r"[^A-Za-z0-9 _./:=()\[\]-]", "?", detail)[:240]
+        detail = safe_command_failure_detail(result)
         raise IntegrationFailure(
             f"command_failed:{Path(command[0]).name}:{result.returncode}:{detail}"
         )

@@ -736,3 +736,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 변경되지 않는 책상·모니터 Graphics를 Pixi cache texture로 합성하는 실험은 첫 표본에서 FPS 향상을 보였지만 반복 실행에서 desktop/mobile 26.25/23.75FPS로 낮아졌고 browser/GPU CPU 이득도 일관되지 않았다. 현재 source에서 cache 변경을 제거했다. 실험 JSON은 `artifacts/verification/product/office-performance/experiments/desk-layer-cache-desktop-repeat.json`, `desk-layer-cache-mobile-repeat.json`으로 보존했다.
 - 렌더 E2E가 mobile 실행에서도 `*-desktop.png`를 덮어쓰던 경로를 project 이름 기준으로 분리했다. JSON method에는 실제 DPR이 기록된다. 최신 no-cache 30서비스 표본은 desktop DPR 1에서 28.75FPS/frame 37.01ms, mobile profile DPR 3에서 27.5FPS/frame 38.94ms였다. 두 profile은 같은 viewport지만 DPR은 같지 않아 GPU 작업량의 직접 동등 비교로 보지 않는다.
 - Browser process CPU는 795.4/748.1%/core, GPU process CPU 778.0/734.6%/core, JavaScript heap 20.09/20.84MiB였다. 5/10/30 desktop 및 mobile 캡처를 서로 다른 PNG로 저장했고, renderer sample Playwright 2개가 통과했다. 이 수치는 SwiftShader 단일 기계 측정이며 host CPU/RAM/RSS와 실제 GPU는 미측정, 30FPS 지속 목표도 미달이다.
+
+### 2026-12-31 AuthZ integration failure diagnosis
+
+- SHA `081e02b6f1557048b89bd6765c5c5a4b80ec434c` 기본 CI run `52904135850` 및 Docker integration/security run `52904135824` 전체 성공.
+- SHA `5a09da3ce4bab36eadf8a00498814f46ee85a5a1` 기본 CI run `52905225782` 전체 성공. Docker run `52905225744`에서 Gitleaks, runtime/dev pip-audit, runtime·Collector Trivy, 이미지 CycloneDX SBOM, 일반 Docker integration은 성공했으나 `docker-authz-daemon-integration` 단계가 실패했다. 격리 runner artifact `artifacts/verification/product/docker-authz-failed-run-52905225744/docker-authz-integration.json`은 Docker exit 125와 generic help line만 기록한다.
+- 실패 출력은 실제 Docker error를 버리고 마지막 generic help line만 선택해 원인을 확정할 수 없었다. 다음 최소 수정에서 bounded/redacted Docker command detail을 보존하고 단위 검사를 추가한다. 이건 실패 조건이나 보안 경계를 바꾸지 않는다. 원인을 환경 이슈로 간주하지 않으며 새 Linux runner 검증 전까지 daemon integration은 미완료다.
+- 프로젝트 `.venv`에서 Backend pytest 239 passed, Linux/Unix-only 4 skipped, Ruff, compileall이 통과했다. system Python은 backend 의존성이 부족해 전체 pytest 수집이 불가능했다. Frontend typecheck, ESLint, Vitest 36, production build 및 desktop/mobile renderer evidence test 2개가 통과했다.
