@@ -292,12 +292,14 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | Pixi 그래픽 초기화 실패 시 합성 Demo 서비스 목록 제공 | 통과 | desktop/mobile Playwright 2개에서 그래픽 context 및 WebGPU 차단을 재현하고 12개 fixture, 선택 상태, mobile 가로 넘침을 확인했다. 캡처 `artifacts/verification/product/office-rendering/graphics-fallback-desktop.png`, `graphics-fallback-mobile.png`. fallback UI 경로 검증이며 운영 API·GPU 성능 증거가 아니다. |
 
-### 2026-12-31 Docker Gateway mTLS/AuthZ wiring (Linux CI pending)
+### 2026-12-31 Docker Gateway mTLS/AuthZ wiring (latest Linux CI passed)
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | Compose Gateway daemon transport | 구현, 로컬 검증 | opt-in profile에서 Docker Socket 및 socket GID를 제거했다. HTTPS origin, CA, client cert/key를 읽기 전용 ignored local directory에서 불러오며 invalid/incomplete TLS는 fail-closed 한다. Compose 전체 profile config 통과. |
-| daemon AuthZ readiness | 구현, Linux CI pending | Gateway mTLS Collector identity로 read allowlist 조회 후 bodyless container-create가 AuthZ 403인지 검사한다. plugin 미설치/미적용/allow 시 ready false. container create body/image는 보내지 않는다. disposable daemon에서 새 positive/negative 결과는 아직 미확인이다. |
-| Gateway mTLS projection | Linux CI pending | AuthZ disposable-daemon workflow에 실제 Gateway subprocess 요청, inspect secret projection, bearer token/method denial 검사를 추가했다. 최신 코드 SHA에서 workflow가 끝나기 전까지 성공으로 표시하지 않는다. |
+| daemon AuthZ readiness | 격리 daemon CI 통과 | Gateway mTLS Collector identity로 read allowlist 조회 후 bodyless container-create가 AuthZ 403인지 검사한다. plugin 미설치/미적용/allow 시 ready false. container create body/image는 보내지 않는다. Docker integration/security run [52910792633](https://github.com/bangcepslabs/HomePilot/actions/runs/52910792633)에서 성공했으며 정제된 JSON evidence를 보존했다. |
+| Gateway mTLS projection | 최신 workflow 통과 | disposable-daemon job에서 실제 Gateway subprocess mTLS list/inspect projection, 민감정보 제거, bearer token 거부 및 write method 거부를 확인했다. 최종 SHA `351d4f3be64d58289ce644597f7a2529bbbb16fd` 기본 CI [52911558510](https://github.com/bangcepslabs/HomePilot/actions/runs/52911558510), Docker 통합·보안 [52911558446](https://github.com/bangcepslabs/HomePilot/actions/runs/52911558446), Linux Deployment Checks [52911558448](https://github.com/bangcepslabs/HomePilot/actions/runs/52911558448) workflow가 모두 전체 성공했다. |
 | Local regression | 통과 | Backend 248 passed/4 Linux-only skips, Ruff 전체, compileall 전체, Compose 모든 profile config. Windows에는 Docker AuthZ disposable daemon이 없어 실제 mTLS transport는 미측정. |
 | 운영 상태 | 비활성·미검증 | Ubuntu daemon TLS endpoint/AuthZ 설정, gRPC/Upgrade 경계, admin identity 전권 및 Gateway compromise 잔여 위험은 남아 있다. |
+
+최종 SHA의 Full Soak은 수동 job으로 skip되었고 이번에 실행하지 않았다. 전체 Git 이력 Gitleaks, Ubuntu 운영 daemon 설정 및 AuthZ, 물리 GPU 성능은 미검증이다. 이 결과는 Docker 관측 Gateway 보안 경계의 격리 통합 검증이지 운영 활성화 승인이 아니다.
