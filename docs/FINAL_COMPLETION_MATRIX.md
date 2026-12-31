@@ -283,5 +283,5 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | E2E 실행 동시성 | 수정 및 로컬 검증 | Playwright workers를 1로 고정해 긴 software-renderer sampling과 다른 scene interaction을 직렬화했다. 전체 46개 중 43 passed, 3 conditional skip; 4.6분. timeout/assertion 완화 없음. |
 | Frontend 정적 및 unit 검사 | 통과 | typecheck, ESLint, Vitest 36, production build. |
 | 30서비스 성능 목표 | 미완료 | SwiftShader 표본: desktop ticker FPS 평균 25(20–30), mobile emulation 평균 30. desktop 30 FPS 목표 미달이며 물리 GPU, 브라우저 CPU/RAM은 측정하지 않음. 새 evidence JSON은 `artifacts/verification/product/office-performance/`에 보존. |
-| 수정 SHA 원격 CI | 대기 | 현 변경의 Linux/GitHub Actions 결과는 아직 없음. 기존 Docker/security 성공 run `52891700567`과 수정 SHA 결과를 혼동하지 않음. |
+| 수정 SHA 원격 CI | 전체 성공 | SHA `799687e0897f1f627ea5b1808c7653252805ed2f`: 기본 CI [52893716253](https://github.com/bangcepslabs/HomePilot/actions/runs/52893716253), Docker 통합·보안 [52893716372](https://github.com/bangcepslabs/HomePilot/actions/runs/52893716372) 전체 성공. pytest 240/1 OS-only skip, Playwright 43/3 conditional skip, offline 2 passed. Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy gate, CycloneDX SBOM 및 disposable Docker AuthZ/integration 성공. Full Soak은 수동 조건으로 skip. 전체 Git 이력 Gitleaks는 별도 미검증. |
 | 전체 Goal | 미완료 | AI Runner OS 격리, Docker daemon 권한 경계 및 운영 Executor, 장기 Full Soak, 기타 제품 완성 항목이 남음. |
