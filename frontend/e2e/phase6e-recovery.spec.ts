@@ -192,5 +192,22 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   const success = await waitFor(page, characterStates, (items) => items.some((item) => item.service_id === service.id && item.state === "SUCCESS"), "collector persisted success observation");
   await expect(page.getByTestId("office-character-state")).toContainText("작업 완료", { timeout: 20_000 });
   await page.screenshot({ path: join(evidence, "phase8-live-office-success-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
-  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", states: [initial, running, success].map((items) => items.find((item) => item.service_id === service.id)?.state), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }], mobile_document_width: 390, external_services: false }, null, 2)}\n`, "utf8");
+
+  const periodEnd = new Date();
+  const periodStart = new Date(periodEnd.getTime() - 60 * 60 * 1000);
+  const queuedAnalysis = await api<{ job: { id: string; provider: string; status: string } }>(page, "/api/v1/ai/jobs", "POST", {
+    analysis_type: "ANOMALY_ANALYSIS",
+    target_key: service.id,
+    period_start: periodStart.toISOString(),
+    period_end: periodEnd.toISOString(),
+    provider: "MOCK",
+  });
+  expect(queuedAnalysis.job.provider).toBe("MOCK");
+  const completedAnalysis = await waitFor(page, () => api<{ id: string; provider: string; status: string; result: { summary: string } | null }>(page, `/api/v1/ai/jobs/${queuedAnalysis.job.id}`), (job) => job.status === "SUCCEEDED" && job.result !== null, "isolated Mock AI analysis", 30_000);
+  expect(completedAnalysis.provider).toBe("MOCK");
+  await page.goto("/analysis");
+  await expect(page.getByRole("heading", { name: "종합 분석 관제" })).toBeVisible();
+  await expect(page.locator(".ai-job-list").first()).toContainText("MOCK");
+  await expect(page.locator(".ai-job-list").first()).toContainText("SUCCEEDED");
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", states: [initial, running, success].map((items) => items.find((item) => item.service_id === service.id)?.state), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
 });

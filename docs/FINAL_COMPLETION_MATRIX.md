@@ -19,7 +19,7 @@
 | 13 | 자동 복구 Worker | TEST loopback transport, durable replay/allowlist/fingerprint 재검증, callback 제한시간 후 `UNKNOWN_OUTCOME`, 완료까지 잠금 유지, Windows 프로세스 종료 잠금 회수 검증 | 영구 정지 callback은 프로세스 종료 전까지 슬롯 점유, 운영 Executor transport와 daemon 권한 경계 미완료 |
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
-| 16 | AI provider 추상화 | 구현 | 외부 provider 및 비용 설정 미검증 |
+| 16 | AI provider 추상화 | Rule/Mock provider 경로 구현, test-only Mock AI job을 실제 Backend Integration Demo에서 UI까지 검증 | 실제 Codex CLI/provider 연동, 외부 provider 및 비용 설정 미검증. Demo 증거 `artifacts/verification/phase8/integration/phase8-office-state-flow.json`은 별도 캐릭터 AI 상태 계약을 뜻하지 않음 |
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
@@ -268,3 +268,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | IDLE meeting/lounge 이동과 API-confirmed desk return의 정지 캐릭터 간격 | 결정적 5/10/30 배치 검증 통과 | 60px sprite와 walking bob 여유를 포함한 64px symmetric route clearance를 적용하고 desk side exit를 선택한다. 전체 model test 29개 및 desktop/mobile meeting·lounge·return E2E 8개 통과. 동시 이동 캐릭터, 임의 사용자 polygon 배치와 실제 30개 API 상태는 미검증이다. |
 | desk 출구 경로 helper 후속 회귀 | 통과 | SHA `02af4ebceb3d175f1613b98db7bbfdaeb5805b14`의 기본 CI [52886055672](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055672) 및 Docker·보안 workflow [52886055660](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055660) 전체 성공. 수정 후 lounge desktop/mobile E2E 각 1건도 통과. Full Soak은 skip. |
+
+### 2026-12-31 office Integration Demo의 test-only Mock AI
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| FastAPI/SQLite browser Demo에서 Mock AI job과 UI | 격리 E2E 통과 | 브라우저는 실제 `/api/v1/ai/jobs`를 호출하고 provider `MOCK` job이 `SUCCEEDED`로 완료된 뒤 `/analysis`에 표시되는 것을 확인했다. `scripts/phase8_integration_demo.py office` 결과 action 0, Executor 호출 0, 예상치 못한 Worker 오류 0. Mock Provider만 사용, 외부 AI 호출 없음. 신규 코드 SHA의 CI 재확인은 아직 필요하다. |

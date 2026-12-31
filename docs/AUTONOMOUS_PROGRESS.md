@@ -691,3 +691,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증은 고정된 서비스 배치와 결정적 이동 주기에서 한 명의 움직이는 캐릭터와 정지한 desk characters 간 겹침을 확인한다. 두 캐릭터가 동시에 걷는 사용자 정의 경로, 배경 이미지 polygon, 실제 API 30개와 물리 GPU는 검증하지 않았다. 이 범위는 부분 완료이며 전체 Goal도 미완료다.
 - 최종 코드 SHA `02af4ebceb3d175f1613b98db7bbfdaeb5805b14`에서 기본 CI [52886055672](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055672) 전체 성공(frontend 전체 및 backend jobs), Docker 통합·보안 [52886055660](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055660) 전체 성공(Docker integration, disposable-daemon AuthZ, security audit, image security). `full-soak-once`는 수동 조건으로 skip되어 실행되지 않았다.
 - helper 후보 순회가 포함된 현재 코드 SHA에서 라운지 이동 E2E를 다시 실행했다. Chromium desktop/mobile 각 1건이 42.9/43.2초에 통과했고 `artifacts/verification/autonomous/office-lounge/lounge-visit-desktop.png`, `lounge-visit-mobile.png`를 보존했다. 수정 SHA에서 실행한 CI도 모두 성공했다. 작업 트리는 원격과 SHA가 일치하며 clean이다.
+
+### 2026-12-31 실제 Backend Integration Demo의 Mock AI 경로
+
+- `/demo/office` 통합 검증은 실제 FastAPI와 격리 SQLite, loopback 수집 fixture, 실제 브라우저 polling으로 IDLE → WORKING → SUCCESS 상태를 확인했지만 분석 Provider를 호출하지 않았다. 기존 운영 설정이나 실제 AI Provider는 바꾸지 않고 `frontend/e2e/phase6e-recovery.spec.ts`의 격리 office 시나리오에 test-only `provider=MOCK` 분석 요청을 연결했다.
+- 실제 브라우저 세션에서 `/api/v1/ai/jobs`가 202로 수락한 작업을 `/api/v1/ai/jobs/{id}`로 polling하여 `MOCK:SUCCEEDED` 및 결과 존재를 확인하고, `/analysis` UI의 최근 작업에 Provider와 완료 상태가 표시되는지 확인한다. Mock 분석은 환경 `test`의 결정적 `MockProvider` 경로이며 외부 네트워크/AI 호출은 없다.
+- `python scripts/phase8_integration_demo.py office`에서 브라우저 E2E 1개 통과(기존 recovery case는 해당 시나리오에서 skip), 테스트 종료 후 action 0건·Executor 호출 0건·예상치 못한 Worker 오류 0건. JSON 증거는 `artifacts/verification/phase8/integration/phase8-office-state-flow.json`에 있으며 운영 데이터나 인증정보는 포함하지 않는다. Frontend typecheck와 ESLint도 통과했다.
+- 이 증거는 AI 분석 job과 화면 표시를 실제 API로 연동한 격리 통합 Demo 증거다. 대시보드 캐릭터가 AI 분석 job state를 독립된 실제 상태로 표시하는 계약은 구현/검증하지 않았으며, 운영 AI Provider, 서비스 API, GPU 및 장기 동작을 검증하지 않는다. 최신 코드 변경 이후 CI 재확인이 필요하다.
