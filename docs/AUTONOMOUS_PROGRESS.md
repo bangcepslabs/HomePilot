@@ -731,8 +731,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 동일 Chromium/viewport/DPR/scene warmup·8×1초 표본의 단일 후속 run에서는 30서비스 desktop 25FPS/frame 40.49ms, mobile 26.25FPS/frame 40.03ms였다. 이전 기준은 desktop 26.25FPS/38.21ms, mobile 25FPS/39.17ms였다. 브라우저/GPU CPU도 desktop 756.2/738.3%/core, mobile 766.8/753.7%/core였으며 이전과 일관된 감소가 없고 모바일 측정은 악화됐다. 표본 변동을 고려해 효과가 입증되지 않은 atlas 렌더 변경은 되돌렸다.
 - 실험 원시 JSON은 `artifacts/verification/product/office-performance/experiments/shared-label-atlas-desktop.json`, `shared-label-atlas-mobile.json`에 별도 보존했다. 현재 앱 renderer와 기준 JSON/캡처는 SHA `13c9285`의 버전으로 복원했다. 30FPS 목표는 미달이다. 다음에는 SwiftShader GPU composition 병목을 profiling하거나 하드웨어 가속 환경에서 비교해야 한다.
 
-### 2026-12-31 정적 책상 레이어 cache 비교
+### 2026-12-31 정적 책상 레이어 cache 실험 철회 및 증거 생성기 보완
 
-- `OfficeCanvas`에서 변경되지 않는 책상·모니터 Graphics만 하나의 Pixi container로 묶고 scene 재구성 뒤 cache texture로 합성했다. 배경, 인물, 상태 라벨과 동작 레이어는 캐시 범위에 넣지 않았다. 이 cache는 scene을 다시 그릴 때 재생성되며 부모 scene 폐기 때 Pixi render group도 해제된다.
-- 동일 1440×1000, DPR 1 조건에서 desk-layer cache 적용 후 두 번째 desktop/mobile 비교 실행의 30서비스 FPS는 28.75/28.75였고 frame 평균은 39.04/40.76ms였다. 이전 기준 26.25/25 FPS보다 표본상 향상됐고 browser process CPU는 최신 표본 736.2/707.2%/core, GPU process는 719.0/695.1%/core였다. 5·10·30서비스 label/layout 및 8×1초 renderer sampling E2E 4개가 통과했다.
-- 이 비교는 단일 실행 표본이며 이전 결과와의 차이가 장치·브라우저 부하 변동을 완전히 배제하지 않는다. OS RSS, host CPU/RAM, 물리 GPU는 측정하지 않았다. 현재 렌더 JSON 및 scene 캡처는 `artifacts/verification/product/office-performance/`에 갱신했다. SwiftShader에서 30FPS 목표는 미달이라 하드웨어 가속 장치의 비교가 남아 있다.
+- 변경되지 않는 책상·모니터 Graphics를 Pixi cache texture로 합성하는 실험은 첫 표본에서 FPS 향상을 보였지만 반복 실행에서 desktop/mobile 26.25/23.75FPS로 낮아졌고 browser/GPU CPU 이득도 일관되지 않았다. 현재 source에서 cache 변경을 제거했다. 실험 JSON은 `artifacts/verification/product/office-performance/experiments/desk-layer-cache-desktop-repeat.json`, `desk-layer-cache-mobile-repeat.json`으로 보존했다.
+- 렌더 E2E가 mobile 실행에서도 `*-desktop.png`를 덮어쓰던 경로를 project 이름 기준으로 분리했다. JSON method에는 실제 DPR이 기록된다. 최신 no-cache 30서비스 표본은 desktop DPR 1에서 28.75FPS/frame 37.01ms, mobile profile DPR 3에서 27.5FPS/frame 38.94ms였다. 두 profile은 같은 viewport지만 DPR은 같지 않아 GPU 작업량의 직접 동등 비교로 보지 않는다.
+- Browser process CPU는 795.4/748.1%/core, GPU process CPU 778.0/734.6%/core, JavaScript heap 20.09/20.84MiB였다. 5/10/30 desktop 및 mobile 캡처를 서로 다른 PNG로 저장했고, renderer sample Playwright 2개가 통과했다. 이 수치는 SwiftShader 단일 기계 측정이며 host CPU/RAM/RSS와 실제 GPU는 미측정, 30FPS 지속 목표도 미달이다.
