@@ -22,7 +22,6 @@ API_VERSION = "v1.41"
 MAX_PLUGIN_REQUEST_BYTES = 128 * 1024
 COLLECTOR_SUBJECT = "homepilot-collector"
 EXECUTOR_SUBJECT = "homepilot-executor"
-ADMIN_SUBJECT = "homepilot-admin"
 CONTAINER_ID_PATTERN = re.compile(r"[a-f0-9]{12,64}\Z")
 
 
@@ -213,7 +212,7 @@ def authorize_request(
     *,
     collector_subject: str = COLLECTOR_SUBJECT,
     executor_subject: str = EXECUTOR_SUBJECT,
-    admin_subject: str = ADMIN_SUBJECT,
+    admin_subject: str | None = None,
     executor_target_ids: set[str] | None = None,
 ) -> tuple[bool, str]:
     """Authorize one Docker daemon HTTP request; unknown shapes deny by default."""
@@ -237,7 +236,7 @@ def authorize_request(
     # them as the Collector or administrator.
     if auth_method != "TLS":
         return False, "authenticated_tls_identity_required"
-    if user == admin_subject:
+    if admin_subject and user == admin_subject:
         return True, ""
     if user == executor_subject:
         if _request_body_is_empty(body) and _executor_route_allowed(
@@ -288,7 +287,7 @@ class AuthorizationPluginHandler(BaseHTTPRequestHandler):
                 "HOMEPILOT_DOCKER_AUTHZ_COLLECTOR_SUBJECT", COLLECTOR_SUBJECT
             ),
             executor_subject=os.getenv("HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_SUBJECT", EXECUTOR_SUBJECT),
-            admin_subject=os.getenv("HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT", ADMIN_SUBJECT),
+            admin_subject=os.getenv("HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT", "").strip() or None,
             executor_target_ids=_load_executor_target_ids(
                 os.getenv("HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_TARGETS_FILE")
             ),

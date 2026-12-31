@@ -73,13 +73,13 @@ def test_collector_denies_noncanonical_paths_and_upgrade_requests():
     assert all(not authorize_request(item)[0] for item in requests)
 
 
-def test_unix_or_unknown_identity_is_denied_and_admin_is_explicit_tls_identity():
+def test_unix_unknown_and_unconfigured_admin_identity_are_denied():
     assert not authorize_request(request(auth_method=""))[0]
     assert not authorize_request(request(user="", auth_method=""))[0]
     assert not authorize_request(request(user="another-client"))[0]
-    assert authorize_request(
-        request(user="homepilot-admin", method="POST", uri="/v1.41/containers/create")
-    )[0]
+    admin_request = request(user="homepilot-admin", method="POST", uri="/v1.41/containers/create")
+    assert not authorize_request(admin_request)[0]
+    assert authorize_request(admin_request, admin_subject="homepilot-admin")[0]
     assert not authorize_request(request(user="homepilot-admin", auth_method="", method="POST"))[0]
 
 

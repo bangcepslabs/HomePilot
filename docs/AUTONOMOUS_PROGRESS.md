@@ -767,3 +767,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 변경 후 전체 Vitest 38개, TypeScript, ESLint, production build와 합성 office return desktop/mobile E2E 2개 통과. `frontend/e2e/dashboard.spec.ts`의 E2E는 `/demo/office`의 메모리 내 합성 전환(5개 IDLE에서 8개 WORKING)이다. 다중 서비스 API 상태 전이 검증으로 간주하지 않으며 실제 FastAPI 통합 증거와 별개다.
 - 격리 model test는 고정 회의 좌석에서 두 캐릭터가 복귀하는 10개 조합과 떨어진 30개 궤적을 다룬다. 임의 사용자 배치, 동시에 움직이는 IDLE 방문자와 상태 복귀자의 교차 경로, 실제 API의 여러 서비스가 같은 polling cycle에서 바뀌는 경우 및 전체 5/10/30 공간 충돌은 미검증이다. 가상 사무실 이동 충돌 항목은 부분 완료로 남긴다.
 - 문서 직전 SHA `44d6987775844298fec306a368d66d1a2f76443f`의 기본 CI `52918176143` 및 Docker integration/security `52918176092`는 전체 성공했다. 아래 source/test 변경은 그 다음 로컬 변경이므로 해당 CI run이 검증한 것으로 표시하지 않는다.
+
+### 2026-12-31 Docker AuthZ 관리자 기본 거부
+
+- `docker_authz_plugin.py`의 `homepilot-admin` 기본 관리자 identity를 제거했다. 기본 설정에서 admin처럼 보이는 subject와 미설정 subject는 거부된다. 전체 HTTP API 허용은 `HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT`를 의도적으로 지정한 경우에만 생기며, 해당 설정은 daemon 전권이므로 운영에는 사용하지 않는다.
+- Docker-in-Docker 통합 workflow의 fixture 이미지와 marker container 준비를 위해 CI 프로세스에만 `homepilot-ci-admin` subject를 명시했다. 운영 Compose 및 systemd 설정은 이 변수를 설정하지 않는다. 회귀 테스트는 unconfigured admin denial과 명시적 CI-style opt-in을 확인한다.
+- Windows 로컬 focused pytest: 8 passed, 1 Linux Unix-socket test skipped. 전체 Backend pytest 248 passed, 4 Linux/OpenSSL 전용 skipped; Ruff, compileall 및 production env-file을 사용한 Compose 전체 profile config도 통과했다. 테스트가 갱신한 기존 Phase 6 JSON 증거 파일은 원본 tracked 상태로 복원했다. 로컬 Gitleaks 실행 파일은 없으며 최신 커밋 CI 검사가 필요하다. 최신 선행 SHA `d46c6a9003af684db0136ea79aaabadb8961c264`의 기본 CI run `52919869927`과 Docker integration/security run `52919869929`는 전체 성공했으며, 두 run은 본 변경을 포함하지 않는다.
+- 운영 Docker 관측과 Executor는 계속 비활성이다. AuthZ plugin의 native gRPC/Upgrade 한계, 운영 Ubuntu 구성 및 daemon 경계는 미검증으로 유지한다.

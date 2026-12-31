@@ -326,6 +326,9 @@ def run_integration() -> dict:
         env = os.environ.copy()
         env["HOMEPILOT_DOCKER_AUTHZ_SOCKET"] = str(authz_socket)
         env["HOMEPILOT_DOCKER_AUTHZ_EXECUTOR_TARGETS_FILE"] = str(executor_targets_path)
+        # Only this disposable Docker-in-Docker fixture needs an administrator
+        # identity to load its test image and create marker containers.
+        env["HOMEPILOT_DOCKER_AUTHZ_ADMIN_SUBJECT"] = "homepilot-ci-admin"
         plugin_process = subprocess.Popen(
             [sys.executable, "-m", "homepilot.services.docker_authz_plugin"],
             env=env,
@@ -383,7 +386,7 @@ def run_integration() -> dict:
                     raise IntegrationFailure("dind_tls_material_not_ready")
 
             admin_cert, admin_key = create_client_certificate(
-                root, root / "ca.pem", root / "ca-key.pem", "homepilot-admin"
+                root, root / "ca.pem", root / "ca-key.pem", "homepilot-ci-admin"
             )
             endpoint, admin_context = wait_for_daemon(
                 container_name, root / "ca.pem", admin_cert, admin_key
