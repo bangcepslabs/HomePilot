@@ -182,6 +182,7 @@ export function stateReturnFrame(
   plannedRoute?: OfficePosition[],
 ): IdleWalkFrame {
   const duration = Math.max(1, durationMs);
+  if (elapsedMs < 0) return { ...from, facing: from.x <= workstation.x ? 1 : -1, walking: false };
   const progress = Math.max(0, Math.min(1, elapsedMs / duration));
   if (plannedRoute !== undefined && plannedRoute.length < 2) {
     return { ...from, facing: from.x <= workstation.x ? 1 : -1, walking: false };
@@ -218,6 +219,16 @@ export function stateReturnFrame(
     facing: direction,
     walking: true,
   };
+}
+
+/** Reserve a non-overlapping return window for a character moving through shared aisles. */
+export function queueOfficeReturn(
+  requestedAt: number,
+  nextAvailableAt: number,
+  durationMs: number,
+): { startAt: number; nextAvailableAt: number } {
+  const startAt = Math.max(requestedAt, nextAvailableAt);
+  return { startAt, nextAvailableAt: startAt + Math.max(1, durationMs) };
 }
 
 /** Plan once at a state transition, avoiding other desks and fixed decor. */

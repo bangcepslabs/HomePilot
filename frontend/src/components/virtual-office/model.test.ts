@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, queueOfficeReturn, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -103,6 +103,38 @@ describe("virtual office status mapping", () => {
     expect(midpoint.x).not.toBe(meetingPosition.x);
     expect(stateReturnFrame(1_300, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
     expect(stateReturnFrame(3_000, meetingPosition, workstation)).toMatchObject({ x: 146, y: 405, walking: false });
+  });
+  it("keeps simultaneous API-confirmed returns from meeting seats from overlapping one another", () => {
+    const desks = officeLayout(5).map(({ x, y }) => ({ x, y: y + 45 }));
+    const deskIndices = [3, 4];
+    const starts = deskIndices.map((index) => officeMeetingSeats[index]!);
+    const obstacles = officeCollisionObstacles(900);
+    let nextAvailableAt = 0;
+    const startTimes = starts.map(() => {
+      const slot = queueOfficeReturn(0, nextAvailableAt, 1_300);
+      nextAvailableAt = slot.nextAvailableAt;
+      return slot.startAt;
+    });
+    const routes = starts.map((start, index) => {
+      const occupiedSeats = starts.flatMap((position, otherIndex) =>
+        otherIndex === index ? [] : [{ ...position, halfWidth: 30, halfHeight: 64 }],
+      );
+      return planOfficeReturnRoute(start, desks[deskIndices[index]!]!, desks, [...obstacles, ...occupiedSeats], 900);
+    });
+    expect(routes.every((route) => (route?.length ?? 0) >= 2), JSON.stringify(routes)).toBe(true);
+
+    for (let elapsed = 0; elapsed <= nextAvailableAt; elapsed += 50) {
+      const frames = starts.map((start, index) =>
+        stateReturnFrame(elapsed - startTimes[index]!, start, desks[deskIndices[index]!]!, 1_300, routes[index]),
+      );
+      for (let left = 0; left < frames.length; left += 1) {
+        for (let right = left + 1; right < frames.length; right += 1) {
+          const dx = Math.abs(frames[left]!.x - frames[right]!.x);
+          const dy = Math.abs(frames[left]!.y - frames[right]!.y);
+          expect(dx >= 60 || dy >= 64, JSON.stringify({ elapsed, left, right, frames })).toBe(true);
+        }
+      }
+    }
   });
   it("allocates state-return travel time by route distance instead of waypoint count", () => {
     const frame = stateReturnFrame(400, { x: 470, y: 70 }, { x: 146, y: 405 });

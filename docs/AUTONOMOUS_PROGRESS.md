@@ -759,3 +759,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Linux Deployment Checks `52910792632`는 Compose 검사에 과거 socket 전제가 남아 실패했다. 이를 Gateway 및 Collector에 socket volume 없음, Gateway에 read-only TLS directory, 내부 네트워크 공유를 확인하도록 바꿨다. 다음 run `52911277861`에서는 Compose env key assertion의 명칭 오류가 드러나 다시 실패했다. 실제 설정 key를 바로잡은 SHA `351d4f3be64d58289ce644597f7a2529bbbb16fd`의 run `52911558448`에서는 Linux Deployment Checks 전체가 성공했다.
 - 최종 SHA `351d4f3be64d58289ce644597f7a2529bbbb16fd`의 기본 CI `52911558510` 및 Docker integration/security `52911558446`도 전체 성공했다. Backend/frontend 회귀, Playwright, Docker daemon integration, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM이 각 workflow에서 통과했다. Full Soak job은 수동 실행 조건 때문에 skip되었고, 전체 Git 이력 Gitleaks 및 Ubuntu 운영 AuthZ는 확인하지 않았다.
 - Docker AuthZ JSON은 인증서, token, inspect 원문을 저장하지 않는다. collector list/inspect/stats와 실제 Gateway mTLS list/projection, create 및 비 allowlisted operation 거부, 잘못된 Gateway bearer token과 write method 거부를 기록한다. 이 disposable daemon 결과는 Ubuntu 운영 daemon 설정 또는 native gRPC/upgrade, admin TLS identity 권한 축소, Gateway 침해 후 daemon 권한을 증명하지 않는다.
+
+### 2026-12-31 회의실 동시 복귀 캐릭터 충돌 보완
+
+- 고정된 두 회의실 좌석에서 동시에 API-confirmed 복귀가 시작되는 상황을 model test에 추가했다. 기존 독립 경로는 한 캐릭터가 대기 중인 다른 캐릭터의 60×60 sprite 영역을 통과해 test가 실제 겹침에서 실패했다.
+- Canvas가 상태 전환 시 다른 캐릭터의 현재 위치를 60px sprite 높이와 보행 여유를 포함한 obstacle로 복귀 경로 계산에 제공하도록 했다. 안전한 복귀 경로가 있는 요청은 1.3초 이동 slot을 순서대로 배정하고, slot 전 대기 중에는 캐릭터를 idle pose로 유지한다. 모델 테스트는 50ms 간격으로 두 복귀 전체 구간을 표본화해 좌표 footprint가 겹치지 않는지 검사한다.
+- Vitest 37개, TypeScript, ESLint, production build 통과. 기존 API-confirmed desk return browser E2E는 desktop/mobile 2개 통과했다. 이 E2E는 한 캐릭터의 실제 화면 흐름이며 다중 API 서비스 장애/복구 시나리오를 검증한 것은 아니다.
+- 격리 model test는 두 lower meeting seat 복귀만 다룬다. 임의 사용자 배치, 동시에 움직이는 IDLE 방문자와 상태 복귀자의 교차 경로, 실제 API의 여러 서비스가 같은 polling cycle에서 바뀌는 경우 및 전체 5/10/30 공간 충돌은 미검증이다. 가상 사무실 이동 충돌 항목은 부분 완료로 남긴다.
