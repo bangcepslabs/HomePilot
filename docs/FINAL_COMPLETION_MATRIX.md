@@ -255,3 +255,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | TEST Worker에서 durable replay 및 Docker mTLS route 통합 | 통과 | `tests/test_recovery_worker.py`의 새 격리 통합 테스트에서 Worker action claim → signed loopback envelope → SQLite replay guard → mTLS Docker API fixture exact restart route를 검증했다. Worker는 command acceptance 뒤 `VERIFYING`이며, replay 거부와 단일 daemon 요청을 확인했다. 테스트 모듈 24개/Ruff/compileall 통과. 운영 설정/runtime wiring/daemon 권한이 활성화된다는 증거는 아니다. |
 | 운영 Executor 및 자동 복구 | 미완료/비활성 | 통합 검증은 test-only loopback settings와 임시 fixture를 사용했다. Production mode는 계속 `DISABLED`; 실제 운영 Docker 권한경계와 daemon-side authorization은 별도 검증 전까지 보류한다. |
+
+### 2026-12-31 office scene reload locator 회귀
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 5/10/30 office scene 저장 후 복원 E2E | 수정 및 로컬 검증 | CI `52881454712`에서 reload 뒤 accessible-label locator가 대기 만료된 원인을 trace로 확인했다. 같은 페이지 E2E에서 통과한 `.demo-scenario select` locator를 사용하도록 통일했으며, desktop 및 mobile 테스트 2개가 단일 worker에서 통과했다. 수정 SHA의 전체 CI는 아직 실행하지 않았다. Fixture 전용이다. |

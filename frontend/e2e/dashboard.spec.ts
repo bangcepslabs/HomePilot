@@ -189,7 +189,7 @@ test("virtual office shows registered services, keeps stale separate, and provid
 
 test("virtual office keeps the final service labels inside 5, 10 and 30 service scenes", async ({ page }) => {
   await page.goto("/demo/office");
-  const scenario = page.getByLabel("시나리오");
+  const scenario = page.locator(".demo-scenario select");
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
@@ -205,7 +205,7 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
-  await page.getByLabel("시나리오").selectOption("thirty");
+  await scenario.selectOption("thirty");
   await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
 });
 

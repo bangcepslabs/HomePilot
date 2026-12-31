@@ -676,3 +676,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `tests/test_recovery_worker.py`에 한 개의 end-to-end 경로를 추가했다. TEST loopback Recovery Worker가 action을 claim하고, signed envelope를 guarded Executor에 전송하며, durable SQLite replay claim 이후 client-certificate를 요구하는 TLS Docker API fixture의 exact restart route가 호출된다. action은 실제 Docker command acceptance 뒤 `VERIFYING`으로 남고, 같은 replay ID를 다시 claim할 수 없으며, Docker route 호출은 1회다.
 - 기존 운영 모드, Compose 설정 및 runtime wiring은 변경하지 않았다. 테스트는 임시 SQLite와 테스트 CA/인증서, loopback fixture만 쓰며 운영 Docker daemon과 서비스에 연결하지 않는다. TEST mode에 한정된 통합 증거이고 production Executor 활성화 증거가 아니다.
 - 전체 `tests/test_recovery_worker.py` 24개, 해당 파일 Ruff 및 compileall 통과. `openssl`은 이 Windows 테스트 프로세스에 한해 Git for Windows의 binary 경로를 PATH에 추가해 사용했다. 전체 Backend 회귀는 재실행하지 않았고 CI가 최신 커밋에서 확인할 항목이다.
+
+### 2026-12-31 office scene locator CI 회귀 수정
+
+- 기본 CI `52881454712`는 backend job을 통과했지만 desktop Playwright 1건이 실패했다. 5/10/30 장면 및 외형 저장까지 통과한 뒤 `page.reload()` 후 시나리오를 다시 선택하는 단계에서 `getByLabel("시나리오")`가 30초 동안 locator를 찾지 못했다. trace상 실패 위치는 reload 뒤 재선택이었다. 응답 시간 한도나 assertion은 변경하지 않았다.
+- 같은 파일의 통과 중인 office E2E가 사용하는 `.demo-scenario select` locator로 통일했다. 수정 테스트 desktop 단독 및 desktop/mobile 2개가 `--workers=1`에서 통과했다. 이는 합성 Demo의 배치 설정 저장/복원 검증이다.
+- 테스트가 갱신한 `artifacts/verification/product/office-30/desktop.png` 및 `mobile.png` 증거를 보존한다. 전체 frontend 검사와 수정 SHA CI는 미실행이며 다음 검증 대상으로 남는다. 전체 Goal은 계속 미완료다.
