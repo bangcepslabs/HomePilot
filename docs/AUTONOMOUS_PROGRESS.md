@@ -654,5 +654,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 기존 서비스 워커는 정적 아이콘과 asset을 캐시했지만 오프라인에서 SPA 경로를 새로 열 때 navigation fallback이 없어 복구 화면을 표시하지 못했다. Production preview의 Chromium 실험에서는 index HTML 200 응답 후 JavaScript/CSS가 최초 문서 제어 경계에서 실패하여 빈 페이지가 됐다.
 - 서비스 워커가 same-origin GET navigation에 네트워크 우선 전략을 적용하고 실패 시 self-contained `offline.html`을 반환하도록 했다. 오프라인 안내에는 실시간 상태를 확인하지 못한다는 내용을 명시하며 API 응답은 캐시하거나 제공하지 않는다. 정적 asset cache namespace를 v2로 바꿔 기존 캐시를 교체한다.
-- production build 후 별도 Playwright preview config에서 offline navigation 복구와 API 미캐시를 확인했다. TypeScript, ESLint, Vitest 35개, 기존 개발모드 PWA 검사 desktop/mobile 2개, production preview offline E2E 1개가 통과했다. 이는 Chromium emulation이며 iOS/Android 실기기, 실제 네트워크 전환, 오프라인 동적 대시보드 asset은 아직 미검증이다.
+- production build 후 별도 Playwright preview config에서 offline navigation 복구와 API 미캐시를 확인했다. TypeScript, ESLint, Vitest 35개, 기존 개발모드 PWA 검사 desktop/mobile 2개, production preview offline E2E desktop/mobile 2개가 통과했다. 모바일 viewport 수평 넘침은 없었다. 이는 Chromium emulation이며 iOS/Android 실기기, 실제 네트워크 전환, 오프라인 동적 대시보드 asset은 아직 미검증이다.
 - CI 기본 frontend workflow에 offline preview E2E를 추가했다. 이 변경 뒤의 원격 CI는 아직 실행되지 않았다. 전체 Goal은 미완료이며 다른 기능 작업을 계속한다.

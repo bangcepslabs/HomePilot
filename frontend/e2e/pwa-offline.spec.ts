@@ -28,6 +28,7 @@ test("production PWA shows an offline notice without serving cached API state", 
   expect(navigationResponses.at(-1)).toBe(200);
   await expect(page.getByRole("heading", { name: "연결이 끊겼습니다" })).toBeVisible();
   await expect(page.getByText("실시간 상태를 확인하지 못했습니다")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   const cachedApiResponse = await page.evaluate(async () => {
     try {

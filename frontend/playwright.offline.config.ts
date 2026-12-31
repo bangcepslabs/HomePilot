@@ -8,9 +8,12 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
-    ...devices["Desktop Chrome"],
     trace: "retain-on-failure",
   },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" } },
+  ],
   webServer: {
     command: "npm run preview -- --port 4173 --strictPort",
     url: "http://127.0.0.1:4173/login",
