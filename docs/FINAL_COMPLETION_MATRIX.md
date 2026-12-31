@@ -303,3 +303,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 운영 상태 | 비활성·미검증 | Ubuntu daemon TLS endpoint/AuthZ 설정, gRPC/Upgrade 경계, admin identity 전권 및 Gateway compromise 잔여 위험은 남아 있다. |
 
 최종 SHA의 Full Soak은 수동 job으로 skip되었고 이번에 실행하지 않았다. 전체 Git 이력 Gitleaks, Ubuntu 운영 daemon 설정 및 AuthZ, 물리 GPU 성능은 미검증이다. 이 결과는 Docker 관측 Gateway 보안 경계의 격리 통합 검증이지 운영 활성화 승인이 아니다.
+
+### 2026-12-31 가상 사무실 경로 이동 속도 일관성
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| ambient IDLE 경로 구간별 이동 시간 | 개선, 로컬 검증 통과 | 경유점 개수 비례 대신 전체 경로 거리 비례로 시간을 배분하고 경로 시작·종료에만 easing을 적용했다. 총 100px 경로의 10px/90px 구간 테스트는 중간 프레임이 긴 구간 안쪽에 있음을 검사한다. 전체 Vitest 39, typecheck, ESLint, production build 및 회의실 방문·상태 복귀 desktop/mobile E2E 4개 통과. 합성 `/demo/office` 이동이며 실제 API 기반 이동·전체 collision·GPU 성능 검증은 아니다. |
+| 전체 Goal | 미완료 | 임의 배치 collision, 독립 방·업무 기반 이동, AI Runner OS 격리, 운영 Docker daemon 권한 경계와 나머지 제품 기능 및 최종 통합 검증이 남아 있다. |

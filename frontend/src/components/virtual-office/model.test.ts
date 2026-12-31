@@ -44,6 +44,13 @@ describe("virtual office status mapping", () => {
     expect(ambientOfficeFrame(0, 1, { x: 328, y: 360 }, 5).x).toBe(328);
     expect(ambientOfficeFrame(40_000, 5, { x: 146, y: 486 }, 10).walking).toBe(true);
   });
+  it("distributes ambient route time by distance instead of waypoint count", () => {
+    const route = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 90 }];
+    const frame = ambientOfficeFrame(750, 0, { x: 0, y: 0 }, 1, false, route);
+    expect(frame.x).toBe(10);
+    expect(frame.y).toBeCloseTo(40, 6);
+    expect(frame.walking).toBe(true);
+  });
   it("routes decorative idle visits to the lounge without changing observed state or overlapping visits", () => {
     for (const count of [5, 10, 30]) {
       const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `lounge-${count}-${index}`), {});

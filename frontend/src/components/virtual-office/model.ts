@@ -141,7 +141,6 @@ export function ambientOfficeFrame(
     ? home.x < 120 ? 140 : home.x > 900 ? 880 : home.x
     : home.x;
   const smooth = (value: number) => value * value * (3 - 2 * value);
-  const interpolate = (from: number, to: number, progress: number) => from + (to - from) * smooth(progress);
   const activeRoute = isLoungeVisit ? plannedLoungeRoute : plannedRoute;
   if (activeRoute !== undefined && activeRoute.length < 2) {
     return { x: home.x, y: home.y + 45, facing: 1, walking: false, inMeetingRoom: false };
@@ -156,15 +155,22 @@ export function ambientOfficeFrame(
     target!,
   ];
   const frameAt = (progress: number): AmbientOfficeFrame => {
-    const segments = route.length - 1;
-    const scaled = Math.max(0, Math.min(segments, progress * segments));
-    const segment = Math.min(segments - 1, Math.floor(scaled));
-    const part = scaled >= segments ? 1 : scaled - segment;
+    const segmentLengths = route.slice(1).map((point, index) => Math.hypot(point.x - route[index]!.x, point.y - route[index]!.y));
+    const totalDistance = segmentLengths.reduce((sum, length) => sum + length, 0);
+    const distance = smooth(Math.max(0, Math.min(1, progress))) * totalDistance;
+    let traversed = 0;
+    let segment = 0;
+    for (; segment < segmentLengths.length - 1; segment += 1) {
+      if (distance <= traversed + segmentLengths[segment]!) break;
+      traversed += segmentLengths[segment]!;
+    }
+    const segmentLength = segmentLengths[segment] ?? 0;
+    const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
     const from = route[segment]!;
     const to = route[segment + 1]!;
     return {
-      x: interpolate(from.x, to.x, part),
-      y: interpolate(from.y, to.y, part),
+      x: from.x + (to.x - from.x) * part,
+      y: from.y + (to.y - from.y) * part,
       facing: to.x < from.x ? -1 : 1,
       walking: true,
       inMeetingRoom: false,

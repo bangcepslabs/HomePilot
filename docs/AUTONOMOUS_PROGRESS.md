@@ -774,3 +774,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Docker-in-Docker 통합 workflow의 fixture 이미지와 marker container 준비를 위해 CI 프로세스에만 `homepilot-ci-admin` subject를 명시했다. 운영 Compose 및 systemd 설정은 이 변수를 설정하지 않는다. 회귀 테스트는 unconfigured admin denial과 명시적 CI-style opt-in을 확인한다.
 - Windows 로컬 focused pytest: 8 passed, 1 Linux Unix-socket test skipped. 전체 Backend pytest 248 passed, 4 Linux/OpenSSL 전용 skipped; Ruff, compileall 및 production env-file을 사용한 Compose 전체 profile config도 통과했다. 테스트가 갱신한 기존 Phase 6 JSON 증거 파일은 원본 tracked 상태로 복원했다. 로컬 Gitleaks 실행 파일은 없으며 최신 커밋 CI 검사가 필요하다. 최신 선행 SHA `d46c6a9003af684db0136ea79aaabadb8961c264`의 기본 CI run `52919869927`과 Docker integration/security run `52919869929`는 전체 성공했으며, 두 run은 본 변경을 포함하지 않는다.
 - 운영 Docker 관측과 Executor는 계속 비활성이다. AuthZ plugin의 native gRPC/Upgrade 한계, 운영 Ubuntu 구성 및 daemon 경계는 미검증으로 유지한다.
+
+### 2026-12-31 가상 사무실 ambient 경로 시간 분배
+
+- IDLE 데모 캐릭터의 회의실·라운지 왕복 경로는 이전에 각 경유 구간에 waypoint 개수 기준으로 시간을 배분해, 짧은 구간과 긴 구간에서 속도가 달라지고 중간 정지가 발생할 수 있었다. 경로 총 길이 기준으로 진행 거리를 계산하고 시작·종료에서만 easing을 적용하도록 바꿨다. 서비스 작업 상태와 상태 API는 변경하지 않았다.
+- 회귀 단위 테스트는 10px 수평 구간과 90px 수직 구간을 포함한 경로의 중간 진행 위치를 검사한다. 기존 구현은 첫 waypoint에서 멈추지만 새 구현은 10px 구간을 지나 긴 수직 구간의 약 40% 지점에 위치한다.
+- 전체 Vitest 39개, TypeScript, ESLint, production build가 통과했다. Playwright 회의실 방문 및 작업 상태 전환 후 책상 복귀는 Chromium desktop/mobile 모두 통과(4/4)했다. 이는 `/demo/office` 합성 장식 이동과 fixture 상태 전이 검증이며 실제 FastAPI 상태에 따른 경로 전이나 물리 이동 애니메이션 품질을 증명하지 않는다.
+- 임의 배치 collision, IDLE 방문자와 상태 복귀자의 모든 동시 경로, 방 간 업무 의미 이동 및 실제 GPU 성능은 미완료다. 전체 Goal은 계속 미완료다.
