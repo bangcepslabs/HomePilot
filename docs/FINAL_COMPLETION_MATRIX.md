@@ -10,13 +10,13 @@
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
-| 7 | Docker 관제 | API/Collector 미소켓. opt-in Compose profile에서 Gateway Socket mount를 제거하고 hostname-verified mTLS daemon transport 및 AuthZ deny readiness probe를 구현했다. 기존 AuthZ daemon integration을 HomePilot Gateway mTLS 요청·projection 검사로 확장했으나 새 commit의 Linux 실행 결과는 대기 중이다. | 최신 disposable-daemon mTLS workflow 결과, Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, admin TLS identity daemon 전권, Ubuntu 운영 검증 |
+| 7 | Docker 관제 | API/Collector/Gateway에 Docker Socket 미마운트. opt-in Compose profile의 Gateway가 hostname-verified mTLS와 daemon AuthZ deny readiness probe를 사용한다. 실제 Gateway mTLS list/inspect projection 및 부정 검사가 최종 SHA `351d4f3` Docker workflow `52911558446`에서 통과했고, 문서 SHA `f7c4908` workflow `52912738025`도 전체 성공했다. | Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, admin TLS identity daemon 전권, Ubuntu 운영 검증 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
 | 9 | 서비스 adapter | 구조 및 일부 격리 검증 | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
 | 11 | 규칙 기반 알림 | 구현, 격리 검증 | 외부 채널 계정 검증은 운영 보류 |
 | 12 | Telegram/ntfy 채널 | 비활성 및 Mock 범위 | 실제 계정 연동 별도 승인 |
-| 13 | 자동 복구 Worker | TEST loopback transport, durable replay/allowlist/fingerprint 재검증, callback 제한시간 후 `UNKNOWN_OUTCOME`, 완료까지 잠금 유지, Windows 프로세스 종료 잠금 회수 검증 | 영구 정지 callback은 프로세스 종료 전까지 슬롯 점유, 운영 Executor transport와 daemon 권한 경계 미완료 |
+| 13 | 자동 복구 Worker | TEST Worker의 실제 loopback HTTP transport가 guard에서 signature, independent allowlist, target/dependency fingerprint 및 durable replay를 검사하고 주입된 `DockerTLSExecutor`가 격리 HTTPS/mTLS daemon에 fixed lifecycle request를 보낸다. 이를 함께 검증하는 `test_worker_executes_through_guard_and_mutual_tls_docker_transport`는 Linux CI `52912738025`의 전체 pytest에서 통과했다. | Production Worker/Executor mode는 계속 비활성. 영구 정지 callback은 프로세스 종료 전까지 슬롯 점유하며, 운영 daemon 권한 경계·Ubuntu 검증은 미완료 |
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | Rule/Mock provider 경로 구현, test-only Mock AI job을 실제 Backend Integration Demo에서 UI까지 검증 | 실제 Codex CLI/provider 연동, 외부 provider 및 비용 설정 미검증. Demo 증거 `artifacts/verification/phase8/integration/phase8-office-state-flow.json`은 별도 캐릭터 AI 상태 계약을 뜻하지 않음 |
@@ -30,7 +30,7 @@
 | 24 | 백업·복원·롤백·운영 보고 | Linux 격리 lifecycle, online backup, 단일 실행 lock, UTC 명시 백업/보고/복원검증 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 24시간 집계·서비스·incident·worker·backup 요약 보고. Linux runner calendar/service contract run `52813138548` 통과. 관리자 설정에서 Worker heartbeat SQLite 이력을 24시간·7일 원시 표본 또는 30일 48개 집계 버킷으로 조회·시각화 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 30일 실운영 데이터 추세 및 실제 timer 예약 실행 검증 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
-| 27 | 보안·SBOM·공급망 | SHA `6f203a3b2dae88bcabc94e5b4807ac9f605ccddf`의 Docker 통합·보안 run `52906461392` 전체 성공: Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon positive/negative 검증 통과 | 같은 Docker workflow의 앞선 run `52905225744`에서 AuthZ daemon startup command exit 125가 한 번 발생했으나 후속 `52906461392`에서 재현되지 않았다. 전체 Git 이력 Gitleaks, Trivy DB revision, Full Soak 미완료 |
+| 27 | 보안·SBOM·공급망 | 문서 포함 최종 SHA `f7c4908`의 Docker 통합·보안 run `52912738025` 전체 성공: Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon 검증 통과. 기본 CI run `52912738127`도 전체 성공 | 전체 Git 이력 Gitleaks, Trivy DB revision 및 Full Soak 미완료 |
 
 ### 2026-12-30 AI Runner OS sandbox 증거
 
