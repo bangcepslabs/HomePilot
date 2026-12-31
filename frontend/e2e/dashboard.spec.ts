@@ -321,6 +321,7 @@ test("mobile virtual office pinch zoom updates the saved zoom setting", async ({
   await page.goto("/demo/office");
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await canvas.scrollIntoViewIfNeeded();
   const bounds = await canvas.boundingBox();
   expect(bounds).not.toBeNull();
   const cdp = await context.newCDPSession(page);
