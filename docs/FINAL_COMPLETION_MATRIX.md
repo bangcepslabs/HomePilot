@@ -267,3 +267,4 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | IDLE meeting/lounge 이동과 API-confirmed desk return의 정지 캐릭터 간격 | 결정적 5/10/30 배치 검증 통과 | 60px sprite와 walking bob 여유를 포함한 64px symmetric route clearance를 적용하고 desk side exit를 선택한다. 전체 model test 29개 및 desktop/mobile meeting·lounge·return E2E 8개 통과. 동시 이동 캐릭터, 임의 사용자 polygon 배치와 실제 30개 API 상태는 미검증이다. |
+| desk 출구 경로 helper 후속 회귀 | 통과 | SHA `02af4ebceb3d175f1613b98db7bbfdaeb5805b14`의 기본 CI [52886055672](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055672) 및 Docker·보안 workflow [52886055660](https://github.com/bangcepslabs/HomePilot/actions/runs/52886055660) 전체 성공. 수정 후 lounge desktop/mobile E2E 각 1건도 통과. Full Soak은 skip. |
