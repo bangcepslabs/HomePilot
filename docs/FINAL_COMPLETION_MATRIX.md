@@ -273,4 +273,4 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| FastAPI/SQLite browser Demo에서 Mock AI job, UI 및 서비스 자동 배치 | 격리 E2E 통과 | 브라우저는 실제 `/api/v1/ai/jobs`를 호출해 provider `MOCK` job이 `SUCCEEDED`로 완료된 뒤 `/analysis` 표시를 확인하고, 같은 API로 추가 서비스를 등록한 후 `/office`의 서비스 수 2와 고유 캐릭터 2개를 확인했다. `scripts/phase8_integration_demo.py office` 결과 action 0, Executor 호출 0, 예상치 못한 Worker 오류 0. 최신 통합 CI와 배포 workflow의 최초 검증은 이전 코드 SHA `67ed540`이며, 이번 서비스 자동 배치 검증은 후속 변경이라 재검증 대상이다. JSON 및 desktop/mobile 캡처는 `artifacts/verification/phase8/integration/`에 보존. Mock Provider만 사용, 외부 AI 호출 없음. |
+| FastAPI/SQLite browser Demo에서 Mock AI job, UI 및 서비스 자동 배치 | 통과 | 실제 브라우저 API에서 `MOCK:SUCCEEDED`, 두 번째 service 등록 및 `/office` 서비스 수 2/고유 캐릭터 외형 2개를 확인했다. Linux Browser Integration, 기본 CI, Docker integration·security가 코드 SHA `24510ab`에서 모두 성공(run `52890941706`, `52890941740`, `52890941674`). action/Executor/error 0, Full Soak skip. JSON 및 desktop/mobile PNG를 `artifacts/verification/phase8/integration/`에 보존. Mock Provider 전용이며 외부 AI 호출 없음. |
