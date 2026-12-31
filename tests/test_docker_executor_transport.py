@@ -203,11 +203,20 @@ def test_guarded_loopback_transport_invokes_tls_adapter_once_and_rejects_replay(
 
 
 def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
+    import http.client
     import shutil
     import subprocess
     import threading
     from http.client import HTTPSConnection
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from homepilot.services.executor_boundary import (
+        ExecutorRequestGuard,
+        SignedControllerApprovalVerifier,
+        SQLiteReplayStore,
+        sign,
+    )
+    from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH, serve_executor
 
     if shutil.which("openssl") is None:
         pytest.skip("OpenSSL is required to create isolated TLS certificates")
@@ -317,11 +326,10 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
     client_key.chmod(0o600)
 
     class Handler(BaseHTTPRequestHandler):
-        requested = None
+        requested: list[str] = []
 
         def do_POST(self):
-            self.requested = self.path
-            type(self).requested = self.path
+            type(self).requested.append(self.path)
             self.send_response(204)
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -365,7 +373,7 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
                 transport_errors.append(f"{type(exc).__name__}: {exc}")
                 raise
 
-    executor = DockerTLSExecutor.from_files(
+    docker_executor = DockerTLSExecutor.from_files(
         f"https://127.0.0.1:{server.server_port}",
         ca_file=str(ca_cert),
         client_cert_file=str(client_cert),
@@ -374,10 +382,51 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         timeout_seconds=2,
         connection_factory=DiagnosticHTTPSConnection,
     )
+    controller_key = b"isolated-controller-key-material-32-bytes"
+    guard = ExecutorRequestGuard(
+        key=controller_key,
+        allowed_targets={("fixture-lab", "web"): FINGERPRINT},
+        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
+        approval_verifier=SignedControllerApprovalVerifier(),
+    )
+    guarded_server = serve_executor(guard, docker_executor)
+    guarded_thread = threading.Thread(target=guarded_server.serve_forever, daemon=True)
+    guarded_thread.start()
+
+    command = envelope(ExecutorAction.RESTART, mode="AUTOMATIC")
+    request_body = json.dumps(
+        {
+            "envelope": command.model_dump(mode="json"),
+            "signature": sign(command, controller_key),
+        }
+    )
+
+    def send(payload):
+        connection = http.client.HTTPConnection(
+            "127.0.0.1", guarded_server.server_port, timeout=3
+        )
+        try:
+            connection.request(
+                "POST",
+                EXECUTOR_ACTION_PATH,
+                body=payload,
+                headers={"Content-Type": "application/json", "Connection": "close"},
+            )
+            response = connection.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            connection.close()
+
     try:
-        assert executor.execute(envelope(ExecutorAction.RESTART)) == "executed", transport_errors
-        assert Handler.requested == f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
+        assert send(request_body) == (200, {"result": "executed"}), transport_errors
+        docker_route = f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
+        assert Handler.requested == [docker_route]
+        assert send(request_body) == (403, {"result": "denied", "reason": "policy_rejected"})
+        assert Handler.requested == [docker_route]
     finally:
+        guarded_server.shutdown()
+        guarded_server.server_close()
+        guarded_thread.join(timeout=2)
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
