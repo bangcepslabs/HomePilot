@@ -50,6 +50,11 @@ describe("virtual office status mapping", () => {
       const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
       const obstacles = [...officeCollisionObstacles(layout.height), ...officeLoungeObstacles(layout.height)];
       const target = { x: 510, y: layout.height + 342 };
+      const meetingRoutes = desks.map((desk, index) => {
+        const meeting = officeMeetingSeats[index % officeMeetingSeats.length]!;
+        const route = planOfficeRoute({ x: desk.x, y: desk.y + 72 }, meeting, desks, officeCollisionObstacles(layout.height), layout.height);
+        return route ? [{ x: desk.x, y: desk.y }, ...route] : [];
+      });
       const routes = desks.map((desk) => {
         const route = planOfficeRoute({ x: desk.x, y: desk.y + 72 }, target, desks, obstacles, layout.canvasHeight);
         expect(route).toBeDefined();
@@ -76,7 +81,7 @@ describe("virtual office status mapping", () => {
           { x: desk.x, y: desk.y - 45 },
           count,
           true,
-          routes[index],
+          meetingRoutes[index],
           routes[index],
         ));
         const awayFromDesk = frames.filter((frame) => frame.walking || frame.inMeetingRoom || frame.inLoungeRoom);
