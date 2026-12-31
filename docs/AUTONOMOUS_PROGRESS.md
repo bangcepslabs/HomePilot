@@ -643,3 +643,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 기본 배치 5/10/30 서비스에서 회의 방문 주기 두 회를 100ms 간격으로 표본화했다. 동시에 책상을 떠나 이동하거나 회의 좌석을 방문하는 IDLE 캐릭터는 최대 1명으로 확인했다. 모델 테스트 28개 통과.
 - 엄격한 60×60 전체 sprite 겹침 predicate는 실제 desk 앞뒤 depth layering까지 충돌로 계산하고 일부 기존 route 목적지를 불가능하게 만들었다. 그 planner 변경은 유지하지 않았다. 따라서 이번 증거는 방문자 사이 동시 겹침 cadence만 확인하며 이동 sprite와 책상 대기 sprite의 겹침, 임의 경로의 전체 sprite 충돌은 미완료다.
+
+### 2026-12-31 가상 사무실 30서비스 브라우저 애니메이션 영상
+
+- 기준 코드 SHA ce4f54538cd031f862ef1ef366977e53d342a037에서 local Vite /demo/office와 Chromium을 사용했다. 30개 fixture 서비스를 고르고 준비 완료 및 회의 방문 상태를 확인한 뒤 약 15초를 녹화했다. 영상 메타데이터는 18.8초, 1440×1300, 25fps, 오디오 없음이다.
+- artifacts/verification/autonomous/office-animations/office-demo-30-services-15s.webm, 메타데이터 JSON과 office-30-meeting-desktop.png를 보존했다. 영상 프레임에서 30개 서비스 화면과 서로 다른 캐릭터 외형, IDLE 캐릭터의 회의실 방문·복귀를 확인했다. 브라우저 화면은 합성 데이터로 표시되며 실제 FastAPI/운영 서비스 결과가 아니다.
+- Chromium renderer string은 ANGLE/Vulkan SwiftShader software renderer다. 물리 GPU, CPU/RAM, JS heap, 30개 실 API 서비스의 성능 증거로 해석하지 않는다. 낮/밤 및 모바일 동영상은 확보하지 않았다.
