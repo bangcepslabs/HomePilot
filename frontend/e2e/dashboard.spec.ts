@@ -326,7 +326,7 @@ test("idle demo character visits the illustrated lounge as decorative motion", a
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-lounge/lounge-visit-${test.info().project.name}.png`, fullPage: true });
 });
 
-test("API-confirmed work state returns an idle character from the meeting room to its workstation", async ({ page }) => {
+test("demo work state transition returns characters from the meeting room to their workstations", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/demo/office");
   const scenario = page.locator(".demo-scenario select");

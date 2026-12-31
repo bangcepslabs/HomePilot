@@ -763,6 +763,7 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 2026-12-31 회의실 동시 복귀 캐릭터 충돌 보완
 
 - 고정 회의실 좌석 5개에서 가능한 10개 두 좌석 조합 모두 동시에 API-confirmed 복귀가 시작되는 상황을 model test로 확인했다. 기존 독립 경로는 재현한 한 조합에서 캐릭터가 대기 중인 다른 캐릭터의 60×60 sprite 영역을 통과해 test가 실제 겹침에서 실패했다.
-- Canvas가 상태 전환 시 다른 캐릭터의 현재 위치를 60px sprite 높이와 보행 여유를 포함한 obstacle로 복귀 경로 계산에 제공하도록 했다. 안전한 복귀 경로가 있는 요청은 1.3초 이동 slot을 순서대로 배정하고, slot 전 대기 중에는 캐릭터를 idle pose로 유지한다. 모델 테스트는 50ms 간격으로 두 복귀 전체 구간을 표본화해 좌표 footprint가 겹치지 않는지 검사한다.
-- Vitest 37개, TypeScript, ESLint, production build 통과. `frontend/e2e/dashboard.spec.ts`의 office return E2E는 desktop/mobile 2개 통과했다. 테스트는 `/demo/office`의 메모리 내 합성 시나리오 전환(5개 IDLE에서 8개 WORKING)을 사용하므로 다중 서비스 API 상태 전이 검증으로 간주하지 않는다. 실제 FastAPI 통합 증거와 이 합성 화면 검증은 별개다.
-- 격리 model test는 고정 회의 좌석의 두 캐릭터 복귀 조합 10개를 다룬다. 임의 사용자 배치, 동시에 움직이는 IDLE 방문자와 상태 복귀자의 교차 경로, 실제 API의 여러 서비스가 같은 polling cycle에서 바뀌는 경우 및 전체 5/10/30 공간 충돌은 미검증이다. 가상 사무실 이동 충돌 항목은 부분 완료로 남긴다.
+- 전역 순차 queue는 30개 동시 복귀에서 최대 39초까지 대기할 수 있어 제거했다. Canvas는 상태 전환 시 다른 캐릭터의 현재 위치를 60px sprite 폭과 보행 여유를 포함한 obstacle로 복귀 경로 계산에 제공하고, 실제 복귀 궤적이 교차하는 캐릭터만 `stateReturnFrame` 표본으로 예약 시각을 늦춘다. 떨어진 경로는 동시에 이동한다. 회귀는 고정 회의 좌석 10개 쌍의 모든 경로, 교차 궤적 10ms 표본, 독립 궤적 동시 시작 및 서로 분리된 30개 경로의 동시 시작을 검사한다.
+- 변경 후 전체 Vitest 38개, TypeScript, ESLint, production build와 합성 office return desktop/mobile E2E 2개 통과. `frontend/e2e/dashboard.spec.ts`의 E2E는 `/demo/office`의 메모리 내 합성 전환(5개 IDLE에서 8개 WORKING)이다. 다중 서비스 API 상태 전이 검증으로 간주하지 않으며 실제 FastAPI 통합 증거와 별개다.
+- 격리 model test는 고정 회의 좌석에서 두 캐릭터가 복귀하는 10개 조합과 떨어진 30개 궤적을 다룬다. 임의 사용자 배치, 동시에 움직이는 IDLE 방문자와 상태 복귀자의 교차 경로, 실제 API의 여러 서비스가 같은 polling cycle에서 바뀌는 경우 및 전체 5/10/30 공간 충돌은 미검증이다. 가상 사무실 이동 충돌 항목은 부분 완료로 남긴다.
+- 문서 직전 SHA `44d6987775844298fec306a368d66d1a2f76443f`의 기본 CI `52918176143` 및 Docker integration/security `52918176092`는 전체 성공했다. 아래 source/test 변경은 그 다음 로컬 변경이므로 해당 CI run이 검증한 것으로 표시하지 않는다.

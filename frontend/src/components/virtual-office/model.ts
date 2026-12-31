@@ -9,6 +9,13 @@ export type OfficePosition = { x: number; y: number };
 export type OfficeObstacle = OfficePosition & { halfWidth?: number; halfHeight?: number };
 export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean; inLoungeRoom?: boolean };
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
+export type OfficeReturnReservation = {
+  startAt: number;
+  from: OfficePosition;
+  workstation: OfficePosition;
+  route: OfficePosition[];
+  durationMs: number;
+};
 export const officeMeetingSeats: OfficePosition[] = [
   { x: 470, y: 70 }, { x: 530, y: 70 }, { x: 590, y: 70 },
   { x: 500, y: 165 }, { x: 560, y: 165 },
@@ -221,14 +228,37 @@ export function stateReturnFrame(
   };
 }
 
-/** Reserve a non-overlapping return window for a character moving through shared aisles. */
-export function queueOfficeReturn(
+/** Find the earliest safe start time without serializing routes that stay apart. */
+export function scheduleOfficeReturn(
   requestedAt: number,
-  nextAvailableAt: number,
-  durationMs: number,
-): { startAt: number; nextAvailableAt: number } {
-  const startAt = Math.max(requestedAt, nextAvailableAt);
-  return { startAt, nextAvailableAt: startAt + Math.max(1, durationMs) };
+  candidate: Omit<OfficeReturnReservation, "startAt">,
+  reservations: OfficeReturnReservation[],
+): number {
+  const durationMs = Math.max(1, candidate.durationMs);
+  const sampleIntervalMs = 10;
+  const latestReservationEnd = reservations.reduce((latest, reservation) => Math.max(latest, reservation.startAt + Math.max(1, reservation.durationMs)), requestedAt);
+  const maxDelayMs = Math.max(60_000, latestReservationEnd - requestedAt + durationMs);
+  for (let delay = 0; delay <= maxDelayMs; delay += sampleIntervalMs) {
+    const startAt = requestedAt + delay;
+    let safe = true;
+    for (const reservation of reservations) {
+      const existingDurationMs = Math.max(1, reservation.durationMs);
+      const overlapStart = Math.max(requestedAt, Math.min(startAt, reservation.startAt));
+      const overlapEnd = Math.min(startAt + durationMs, reservation.startAt + existingDurationMs);
+      if (overlapEnd < overlapStart) continue;
+      for (let time = overlapStart; time <= overlapEnd; time += sampleIntervalMs) {
+        const candidateFrame = stateReturnFrame(time - startAt, candidate.from, candidate.workstation, durationMs, candidate.route);
+        const existingFrame = stateReturnFrame(time - reservation.startAt, reservation.from, reservation.workstation, existingDurationMs, reservation.route);
+        if (Math.abs(candidateFrame.x - existingFrame.x) < 60 && Math.abs(candidateFrame.y - existingFrame.y) < 64) {
+          safe = false;
+          break;
+        }
+      }
+      if (!safe) break;
+    }
+    if (safe) return startAt;
+  }
+  return Math.max(requestedAt, latestReservationEnd);
 }
 
 /** Plan once at a state transition, avoiding other desks and fixed decor. */

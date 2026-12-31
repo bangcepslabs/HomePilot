@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, queueOfficeReturn, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, scheduleOfficeReturn, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition, type OfficeReturnReservation } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -97,7 +97,6 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
     const stateJourneys = new Map<string, { state: string; startedAt: number; idleStartedAt: number; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
-    let nextReturnAvailableAt = 0;
     let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = "";
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
@@ -267,11 +266,17 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           ];
           const plannedReturn = returnToDesk ? planOfficeReturnRoute(from, home, desks, returnObstacles, layout.canvasHeight) : undefined;
           const returnRoute = plannedReturn ?? (returnToDesk ? [] : undefined);
-          const returnSlot = returnToDesk && plannedReturn?.length
-            ? queueOfficeReturn(now, nextReturnAvailableAt, 1_300)
-            : undefined;
-          if (returnSlot) nextReturnAvailableAt = returnSlot.nextAvailableAt;
-          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, returnStartedAt: returnSlot?.startAt ?? now, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
+          const returnReservations: OfficeReturnReservation[] = list.flatMap((other, otherIndex) => {
+            if (otherIndex === index) return [];
+            const journey = stateJourneys.get(other.service.id);
+            const otherSlot = slots[otherIndex];
+            if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
+            return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
+          });
+          const returnStartedAt = returnToDesk && plannedReturn?.length
+            ? scheduleOfficeReturn(now, { from, workstation: home, route: plannedReturn, durationMs: 1_300 }, returnReservations)
+            : now;
+          stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
         }
         // Desks, warm wood edge, monitor, keyboard and wheeled chair
         deskFurniture.roundRect(pos.x - 58, pos.y + 24, 116, 49, 4).fill(0x6f5140); deskFurniture.rect(pos.x - 56, pos.y + 25, 112, 7).fill(0xc29367); deskFurniture.rect(pos.x - 51, pos.y + 71, 7, 22).fill(0x58636c); deskFurniture.rect(pos.x + 44, pos.y + 71, 7, 22).fill(0x58636c);
