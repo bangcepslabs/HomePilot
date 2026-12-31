@@ -1,0 +1,320 @@
+{
+  "sourceBaseCommit": "65d499ee45965b2b98a27cbbbfddc5b2c8b36a6a",
+  "comparisonArtifact": "artifacts/verification/product/performance/office-rendering-5-10-30.json",
+  "method": "browser ticker and Chromium CDP Performance samples after 2-second warmup; eight 1-second observations per scene; viewport 1440x1000; DPR 1",
+  "cpuMetric": "Chromium page renderer ProcessTime delta / CDP Timestamp delta; percentage of one CPU core; null when unavailable",
+  "browserCpuMetric": "sum of Chromium process cpuTime deltas / CDP Timestamp delta; percentage of one logical core and may exceed 100; null when unavailable",
+  "gpuCpuMetric": "Chromium process cpuTime deltas for GPU process types; percentage of one logical core and may exceed 100; null when unavailable",
+  "memoryMetric": "Chromium page renderer JavaScript heap used/total bytes; OS process RSS and total browser RAM are not measured",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "browser": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+  "devicePixelRatio": 3,
+  "maxFpsConfigured": 30,
+  "scenarios": [
+    {
+      "services": 5,
+      "samples": [
+        {
+          "fps": 30,
+          "frameMeanMs": 34.46,
+          "frameP95Ms": 38.3,
+          "frameMaxMs": 100,
+          "sampleSeconds": 1.0166880000033416,
+          "rendererProcessCpuPercent": 6.133641785857139,
+          "browserProcessCpuPercent": 424.55217333004987,
+          "gpuProcessCpuPercent": 414.44415592454664,
+          "jsHeapUsedBytes": 20013744,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.3,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 100,
+          "sampleSeconds": 1.0186560000001919,
+          "rendererProcessCpuPercent": 6.870425344766702,
+          "browserProcessCpuPercent": 423.47730735392366,
+          "gpuProcessCpuPercent": 412.81737897771234,
+          "jsHeapUsedBytes": 21056776,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0230699999956414,
+          "rendererProcessCpuPercent": 6.831986081137923,
+          "browserProcessCpuPercent": 423.4434593936343,
+          "gpuProcessCpuPercent": 412.76295854809433,
+          "jsHeapUsedBytes": 21888876,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0515899999882095,
+          "rendererProcessCpuPercent": 7.303987295510719,
+          "browserProcessCpuPercent": 425.6147357858275,
+          "gpuProcessCpuPercent": 413.78027558732856,
+          "jsHeapUsedBytes": 22611428,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.041908000013791,
+          "rendererProcessCpuPercent": 7.679180887270361,
+          "browserProcessCpuPercent": 433.30908294592643,
+          "gpuProcessCpuPercent": 421.0341987912498,
+          "jsHeapUsedBytes": 23368820,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0376370000012685,
+          "rendererProcessCpuPercent": 8.110061611131568,
+          "browserProcessCpuPercent": 432.53314983896234,
+          "gpuProcessCpuPercent": 419.9150569991889,
+          "jsHeapUsedBytes": 24141864,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0095149999833666,
+          "rendererProcessCpuPercent": 6.374348078142514,
+          "browserProcessCpuPercent": 430.73545217967467,
+          "gpuProcessCpuPercent": 420.5427358751428,
+          "jsHeapUsedBytes": 24806796,
+          "jsHeapTotalBytes": 36327424
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0088720000057947,
+          "rendererProcessCpuPercent": 9.314759454069497,
+          "browserProcessCpuPercent": 433.03987026846784,
+          "gpuProcessCpuPercent": 420.11751738333965,
+          "jsHeapUsedBytes": 15423688,
+          "jsHeapTotalBytes": 21385216
+        }
+      ]
+    },
+    {
+      "services": 10,
+      "samples": [
+        {
+          "fps": 30,
+          "frameMeanMs": 38.47,
+          "frameP95Ms": 83.4,
+          "frameMaxMs": 100,
+          "sampleSeconds": 1.0183900000120047,
+          "rendererProcessCpuPercent": 8.153752491581884,
+          "browserProcessCpuPercent": 540.2124922608381,
+          "gpuProcessCpuPercent": 527.4650183070022,
+          "jsHeapUsedBytes": 19228144,
+          "jsHeapTotalBytes": 24268800
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.3,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 83.3,
+          "sampleSeconds": 1.0672390000254381,
+          "rendererProcessCpuPercent": 9.458237564181394,
+          "browserProcessCpuPercent": 548.4080885219248,
+          "gpuProcessCpuPercent": 534.1092295038078,
+          "jsHeapUsedBytes": 20093772,
+          "jsHeapTotalBytes": 25055232
+        },
+        {
+          "fps": 20,
+          "frameMeanMs": 34.17,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.0113270000147168,
+          "rendererProcessCpuPercent": 9.007867880386323,
+          "browserProcessCpuPercent": 544.819034784973,
+          "gpuProcessCpuPercent": 531.0094558853721,
+          "jsHeapUsedBytes": 20821656,
+          "jsHeapTotalBytes": 25841664
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.0169840000162367,
+          "rendererProcessCpuPercent": 8.01497368677373,
+          "browserProcessCpuPercent": 549.477671223026,
+          "gpuProcessCpuPercent": 536.3822832918615,
+          "jsHeapUsedBytes": 18393664,
+          "jsHeapTotalBytes": 26103808
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.0412360000191256,
+          "rendererProcessCpuPercent": 6.816034020980499,
+          "browserProcessCpuPercent": 547.6673875946715,
+          "gpuProcessCpuPercent": 536.700517452081,
+          "jsHeapUsedBytes": 19078324,
+          "jsHeapTotalBytes": 26103808
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.75,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0198979999986477,
+          "rendererProcessCpuPercent": 6.479569525588573,
+          "browserProcessCpuPercent": 554.8970583340189,
+          "gpuProcessCpuPercent": 544.2447185902265,
+          "jsHeapUsedBytes": 19744636,
+          "jsHeapTotalBytes": 26103808
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0154719999991357,
+          "rendererProcessCpuPercent": 6.406478957573931,
+          "browserProcessCpuPercent": 543.2451116332797,
+          "gpuProcessCpuPercent": 532.8334016107395,
+          "jsHeapUsedBytes": 20391908,
+          "jsHeapTotalBytes": 26628096
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50,
+          "sampleSeconds": 1.0287219999881927,
+          "rendererProcessCpuPercent": 6.934040489152431,
+          "browserProcessCpuPercent": 535.9819270962695,
+          "gpuProcessCpuPercent": 524.8336285276264,
+          "jsHeapUsedBytes": 21046956,
+          "jsHeapTotalBytes": 27152384
+        }
+      ]
+    },
+    {
+      "services": 30,
+      "samples": [
+        {
+          "fps": 20,
+          "frameMeanMs": 38.89,
+          "frameP95Ms": 50.1,
+          "frameMaxMs": 100,
+          "sampleSeconds": 1.1104099999938626,
+          "rendererProcessCpuPercent": 7.963544996937011,
+          "browserProcessCpuPercent": 769.0958294726463,
+          "gpuProcessCpuPercent": 756.5532551081529,
+          "jsHeapUsedBytes": 22495236,
+          "jsHeapTotalBytes": 29511680
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 40.28,
+          "frameP95Ms": 50.1,
+          "frameMaxMs": 100,
+          "sampleSeconds": 1.1172760000044946,
+          "rendererProcessCpuPercent": 8.220797725864545,
+          "browserProcessCpuPercent": 760.3040788458553,
+          "gpuProcessCpuPercent": 748.1010958766113,
+          "jsHeapUsedBytes": 23385584,
+          "jsHeapTotalBytes": 29511680
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 40,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.189035999996122,
+          "rendererProcessCpuPercent": 8.058376701825072,
+          "browserProcessCpuPercent": 769.455676701953,
+          "gpuProcessCpuPercent": 757.0843944194587,
+          "jsHeapUsedBytes": 24226196,
+          "jsHeapTotalBytes": 30035968
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 40.14,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.1089779999747407,
+          "rendererProcessCpuPercent": 7.4286415061323465,
+          "browserProcessCpuPercent": 777.3388651710253,
+          "gpuProcessCpuPercent": 765.5392622931521,
+          "jsHeapUsedBytes": 25096156,
+          "jsHeapTotalBytes": 31084544
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 39.72,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.1396780000068247,
+          "rendererProcessCpuPercent": 7.484306970871583,
+          "browserProcessCpuPercent": 793.63276293355,
+          "gpuProcessCpuPercent": 782.0036010124453,
+          "jsHeapUsedBytes": 22448936,
+          "jsHeapTotalBytes": 24530944
+        },
+        {
+          "fps": 20,
+          "frameMeanMs": 39.58,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.1126230000227224,
+          "rendererProcessCpuPercent": 8.185252326991305,
+          "browserProcessCpuPercent": 771.7392144351368,
+          "gpuProcessCpuPercent": 759.230125552635,
+          "jsHeapUsedBytes": 22305996,
+          "jsHeapTotalBytes": 24793088
+        },
+        {
+          "fps": 20,
+          "frameMeanMs": 40.69,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.1095599999825936,
+          "rendererProcessCpuPercent": 15.607357871833525,
+          "browserProcessCpuPercent": 751.1829914678566,
+          "gpuProcessCpuPercent": 732.0837088690494,
+          "jsHeapUsedBytes": 16917676,
+          "jsHeapTotalBytes": 18239488
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 40.97,
+          "frameP95Ms": 50.1,
+          "frameMaxMs": 50.1,
+          "sampleSeconds": 1.112029000010807,
+          "rendererProcessCpuPercent": 8.458592356771808,
+          "browserProcessCpuPercent": 741.73182533188,
+          "gpuProcessCpuPercent": 729.1386285718461,
+          "jsHeapUsedBytes": 17264280,
+          "jsHeapTotalBytes": 18763776
+        }
+      ]
+    }
+  ],
+  "renderVariant": "shared service annotation atlas experiment; reverted because 30-service FPS showed no consistent gain",
+  "comparisonSourceCommit": "13c9285dd3ad37964108d61e6ca07aa6ced44377"
+}

@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | ?? ??? Pixi ??? | Current SwiftShader ?? ?? ??: Desktop 5/10/30 ?? ticker FPS 30/28.75/26.25, frame ?? 34.16/33.98/38.21ms. browser process ?? CPU 430.5/530.4/774.2%/core, GPU process 415.5/514.3/755.5%/core, JS heap ?? 20.86/19.05/21.53MiB. Mobile emulation FPS 30/28.75/25, frame 34.14/34.58/39.17ms, browser CPU 423.2/532.1/753.8%, GPU CPU 411.6/520.1/740.0%/core, heap 21.35/21.90/17.64MiB. 30FPS ??? ???? ?? GPU? host CPU/RAM? ???. | UI update / GPU composition? ?????? SwiftShader 30? ??? ??, OS RSS? ?? GPU ??? ?? ?? ?? |
+| 20 | PixiJS 렌더링 성능 | SwiftShader 동일 브라우저·viewport·DPR 조건에서 30서비스 평균 FPS는 cache 전 desktop/mobile 26.25/25, 정적 책상·화면 레이어 cache 적용 후 반복 실행 28.75/28.75. 최신 표본의 browser process 평균 CPU는 736.2/707.2%/core, GPU process 719.0/695.1%/core, JS heap 20.62/17.75MiB였다. 30FPS 목표는 아직 미달하며 단일 장비의 소프트웨어 렌더링 결과다. | 실제 GPU 및 host RSS/CPU/RAM 측정, 낮은 사양 장치 검증. label atlas는 성능 이득이 없어 철회했다. |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현. Production preview desktop/mobile Chromium 오프라인 재진입 E2E에서 offline 안내 페이지 복구, API 비캐시 및 모바일 가로 넘침 없음 확인 | 실제 iOS/Android 설치 UX, 실기기 네트워크 전환, 오프라인 시 동적 대시보드 asset 지원 미검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |

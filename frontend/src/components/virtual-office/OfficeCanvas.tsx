@@ -207,9 +207,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
       // Batch unchanged desk furniture into one Graphics object. A cache texture
       // for every service would create avoidable draw and texture resources.
+      const deskLayer = new Container();
       const deskFurniture = new Graphics();
       const deskScreens = new Graphics();
-      scene.addChild(deskFurniture, deskScreens);
+      deskLayer.addChild(deskFurniture, deskScreens);
+      scene.addChild(deskLayer);
       const slots = layout.positions;
       const desks = slots.map((slot) => ({ x: slot.x, y: slot.y + 45 }));
       const meetingRouteFor = (index: number) => {
@@ -291,6 +293,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         if (canvasCharacter) { canvasCharacter.label = label; canvasCharacter.labelHomeText = label.text; canvasCharacter.status = status; }
         if (preference?.bubble !== false && (item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS")) { const bubble = new Graphics(); bubble.roundRect(pos.x + 24, pos.y - 28, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8); bubble.circle(pos.x + 32, pos.y - 18, 3).fill(stateColors[item.state] ?? stateColors.UNKNOWN!); const mark = new Text({ text: item.state === "ERROR" ? "!" : item.state === "SUCCESS" ? "✓" : "…", style: new TextStyle({ fontSize: 12, fill: 0x303640, fontWeight: "700" }) }); mark.x = pos.x + 37; mark.y = pos.y - 29; scene.addChild(bubble, mark); }
       });
+      deskLayer.cacheAsTexture(true);
       app.stage.removeChildren(); app.stage.addChild(scene); scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render();
     };
     redrawRef.current = draw;

@@ -724,3 +724,15 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 동일 viewport 1440×1000, DPR 1, scene당 2초 warmup 및 8회 1초 표본 절차에 Chromium CDP page `ProcessTime`, browser process `cpuTime`, GPU process CPU와 JavaScript heap used/total을 추가했다. Desktop/mobile 모두 Chromium 161 SwiftShader software renderer였다. 프로세스 CPU 값은 한 논리 코어 기준 백분율이므로 100 초과가 가능하며 host 전체 CPU 사용률로 해석하지 않는다.
 - Desktop 5/10/30 평균 ticker FPS는 30/28.75/26.25, frame 평균은 34.16/33.98/38.21ms였다. 브라우저 프로세스 평균 CPU는 430.5/530.4/774.2%, GPU process는 415.5/514.3/755.5%/core였고 JS heap 평균은 20.86/19.05/21.53MiB였다. Mobile emulation은 평균 FPS 30/28.75/25, frame 평균 34.14/34.58/39.17ms, browser process CPU 423.2/532.1/753.8%, GPU process 411.6/520.1/740.0%/core, heap 평균 21.35/21.90/17.64MiB다.
 - E2E는 desktop/mobile 각각 3개 규모 × 8개 표본을 통과했고 JSON은 `artifacts/verification/product/office-performance/rendering-desktop.json`, `rendering-mobile.json`에 저장했다. OS process RSS, host CPU/RAM, 물리 GPU는 측정하지 않았다. 30서비스 지속 30FPS 목표는 여전히 미달이며 이 결과를 물리 GPU 성능으로 일반화하지 않는다. 30개 scene PNG도 같은 경로에 갱신했다.
+
+### 2026-12-31 공유 label atlas 성능 실험 및 철회
+
+- 30서비스 렌더 병목 가설로 Pixi `Text` name/status 2개를 단일 Canvas-backed shared texture atlas sprite로 합쳤다. 캡처에서 기존 대비 텍스트·캐릭터·장면의 시각 회귀는 확인되지 않았고, desktop/mobile 가상 사무실 회의·라운지 및 5/10/30 E2E 10개가 통과했다.
+- 동일 Chromium/viewport/DPR/scene warmup·8×1초 표본의 단일 후속 run에서는 30서비스 desktop 25FPS/frame 40.49ms, mobile 26.25FPS/frame 40.03ms였다. 이전 기준은 desktop 26.25FPS/38.21ms, mobile 25FPS/39.17ms였다. 브라우저/GPU CPU도 desktop 756.2/738.3%/core, mobile 766.8/753.7%/core였으며 이전과 일관된 감소가 없고 모바일 측정은 악화됐다. 표본 변동을 고려해 효과가 입증되지 않은 atlas 렌더 변경은 되돌렸다.
+- 실험 원시 JSON은 `artifacts/verification/product/office-performance/experiments/shared-label-atlas-desktop.json`, `shared-label-atlas-mobile.json`에 별도 보존했다. 현재 앱 renderer와 기준 JSON/캡처는 SHA `13c9285`의 버전으로 복원했다. 30FPS 목표는 미달이다. 다음에는 SwiftShader GPU composition 병목을 profiling하거나 하드웨어 가속 환경에서 비교해야 한다.
+
+### 2026-12-31 정적 책상 레이어 cache 비교
+
+- `OfficeCanvas`에서 변경되지 않는 책상·모니터 Graphics만 하나의 Pixi container로 묶고 scene 재구성 뒤 cache texture로 합성했다. 배경, 인물, 상태 라벨과 동작 레이어는 캐시 범위에 넣지 않았다. 이 cache는 scene을 다시 그릴 때 재생성되며 부모 scene 폐기 때 Pixi render group도 해제된다.
+- 동일 1440×1000, DPR 1 조건에서 desk-layer cache 적용 후 두 번째 desktop/mobile 비교 실행의 30서비스 FPS는 28.75/28.75였고 frame 평균은 39.04/40.76ms였다. 이전 기준 26.25/25 FPS보다 표본상 향상됐고 browser process CPU는 최신 표본 736.2/707.2%/core, GPU process는 719.0/695.1%/core였다. 5·10·30서비스 label/layout 및 8×1초 renderer sampling E2E 4개가 통과했다.
+- 이 비교는 단일 실행 표본이며 이전 결과와의 차이가 장치·브라우저 부하 변동을 완전히 배제하지 않는다. OS RSS, host CPU/RAM, 물리 GPU는 측정하지 않았다. 현재 렌더 JSON 및 scene 캡처는 `artifacts/verification/product/office-performance/`에 갱신했다. SwiftShader에서 30FPS 목표는 미달이라 하드웨어 가속 장치의 비교가 남아 있다.
