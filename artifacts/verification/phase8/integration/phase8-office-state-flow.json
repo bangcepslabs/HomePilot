@@ -1,0 +1,28 @@
+{
+  "scenario": "office",
+  "source": "LOOPBACK_TEST_FIXTURE",
+  "backend": "FastAPI + isolated SQLite service monitor",
+  "states": [
+    "IDLE",
+    "WORKING",
+    "SUCCESS"
+  ],
+  "browser_ui": [
+    {
+      "state": "WORKING",
+      "viewport": "desktop"
+    },
+    {
+      "state": "SUCCESS",
+      "viewport": "390x844"
+    },
+    {
+      "state": "MOCK_AI_SUCCEEDED",
+      "provider": "MOCK",
+      "viewport": "desktop"
+    }
+  ],
+  "mobile_document_width": 390,
+  "external_services": false,
+  "ai_external_call": false
+}

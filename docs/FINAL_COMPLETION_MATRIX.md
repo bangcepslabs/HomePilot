@@ -273,4 +273,4 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| FastAPI/SQLite browser Demo에서 Mock AI job과 UI | 격리 E2E 통과 | 브라우저는 실제 `/api/v1/ai/jobs`를 호출하고 provider `MOCK` job이 `SUCCEEDED`로 완료된 뒤 `/analysis`에 표시되는 것을 확인했다. `scripts/phase8_integration_demo.py office` 결과 action 0, Executor 호출 0, 예상치 못한 Worker 오류 0. Mock Provider만 사용, 외부 AI 호출 없음. 신규 코드 SHA의 CI 재확인은 아직 필요하다. |
+| FastAPI/SQLite browser Demo에서 Mock AI job과 UI | 격리 E2E 통과 | 브라우저는 실제 `/api/v1/ai/jobs`를 호출하고 provider `MOCK` job이 `SUCCEEDED`로 완료된 뒤 `/analysis`에 표시되는 것을 확인했다. `scripts/phase8_integration_demo.py office` 결과 action 0, Executor 호출 0, 예상치 못한 Worker 오류 0. JSON 및 desktop/mobile 캡처는 `artifacts/verification/phase8/integration/`에 보존했다. Mock Provider만 사용, 외부 AI 호출 없음. |
