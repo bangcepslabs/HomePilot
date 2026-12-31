@@ -274,3 +274,14 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | FastAPI/SQLite browser Demo에서 Mock AI job, UI 및 서비스 자동 배치 | 통과 | 실제 브라우저 API에서 `MOCK:SUCCEEDED`, 두 번째 service 등록 및 `/office` 서비스 수 2/고유 캐릭터 외형 2개를 확인했다. Linux Browser Integration, 기본 CI, Docker integration·security가 코드 SHA `24510ab`에서 모두 성공(run `52890941706`, `52890941740`, `52890941674`). action/Executor/error 0, Full Soak skip. JSON 및 desktop/mobile PNG를 `artifacts/verification/phase8/integration/`에 보존. Mock Provider 전용이며 외부 AI 호출 없음. |
+
+### 2026-12-31 Playwright 직렬화 및 renderer evidence 갱신
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 기존 CI E2E 실패 원인 | 분석됨 | run `52891700466`: desktop label test가 5/10/30 renderer sampling(`~1.7m`)과 겹친 때 reload 후 30-service scene 선택이 30초 내 완료되지 않았다. 단독 실행은 7.0초 통과. |
+| E2E 실행 동시성 | 수정 및 로컬 검증 | Playwright workers를 1로 고정해 긴 software-renderer sampling과 다른 scene interaction을 직렬화했다. 전체 46개 중 43 passed, 3 conditional skip; 4.6분. timeout/assertion 완화 없음. |
+| Frontend 정적 및 unit 검사 | 통과 | typecheck, ESLint, Vitest 36, production build. |
+| 30서비스 성능 목표 | 미완료 | SwiftShader 표본: desktop ticker FPS 평균 25(20–30), mobile emulation 평균 30. desktop 30 FPS 목표 미달이며 물리 GPU, 브라우저 CPU/RAM은 측정하지 않음. 새 evidence JSON은 `artifacts/verification/product/office-performance/`에 보존. |
+| 수정 SHA 원격 CI | 대기 | 현 변경의 Linux/GitHub Actions 결과는 아직 없음. 기존 Docker/security 성공 run `52891700567`과 수정 SHA 결과를 혼동하지 않음. |
+| 전체 Goal | 미완료 | AI Runner OS 격리, Docker daemon 권한 경계 및 운영 Executor, 장기 Full Soak, 기타 제품 완성 항목이 남음. |

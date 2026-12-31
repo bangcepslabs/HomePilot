@@ -12,49 +12,49 @@
       "samples": [
         {
           "fps": 30,
-          "frameMeanMs": 34.21,
+          "frameMeanMs": 34.8,
+          "frameP95Ms": 49.9,
+          "frameMaxMs": 100
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.44,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 100
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
           "frameP95Ms": 33.5,
-          "frameMaxMs": 66.7
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 33.5,
+          "frameMaxMs": 50
         },
         {
           "fps": 30,
           "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
           "frameP95Ms": 33.4,
           "frameMaxMs": 50
         }
@@ -64,51 +64,51 @@
       "services": 10,
       "samples": [
         {
-          "fps": 20,
-          "frameMeanMs": 38.19,
-          "frameP95Ms": 100,
-          "frameMaxMs": 100
+          "fps": 30,
+          "frameMeanMs": 34.17,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 83.2
         },
         {
           "fps": 30,
-          "frameMeanMs": 35.42,
+          "frameMeanMs": 34.17,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 83.2
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
+          "frameP95Ms": 33.4,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 33.89,
           "frameP95Ms": 49.9,
-          "frameMaxMs": 100
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 34.03,
-          "frameP95Ms": 33.4,
           "frameMaxMs": 50
         },
         {
           "fps": 30,
           "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
-        },
-        {
-          "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
+          "frameP95Ms": 49.9,
           "frameMaxMs": 50
         },
         {
           "fps": 30,
           "frameMeanMs": 34.03,
-          "frameP95Ms": 33.5,
+          "frameP95Ms": 49.9,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50
+        },
+        {
+          "fps": 30,
+          "frameMeanMs": 34.03,
+          "frameP95Ms": 49.9,
           "frameMaxMs": 50
         }
       ]
@@ -118,51 +118,51 @@
       "samples": [
         {
           "fps": 30,
-          "frameMeanMs": 36.8,
+          "frameMeanMs": 37.5,
           "frameP95Ms": 50,
           "frameMaxMs": 100
         },
         {
           "fps": 30,
-          "frameMeanMs": 34.58,
-          "frameP95Ms": 33.5,
+          "frameMeanMs": 38.19,
+          "frameP95Ms": 50,
           "frameMaxMs": 100
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 37.64,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 37.78,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 38.06,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 37.91,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 37.64,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         },
         {
           "fps": 30,
-          "frameMeanMs": 33.89,
-          "frameP95Ms": 33.4,
-          "frameMaxMs": 50
+          "frameMeanMs": 38.19,
+          "frameP95Ms": 50,
+          "frameMaxMs": 50.1
         }
       ]
     }

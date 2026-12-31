@@ -4,9 +4,10 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/dashboard.spec.ts",
   fullyParallel: true,
-  // Pixi's WebGL renderer can fail to initialize when too many browser contexts
-  // compete for software-renderer contexts on resource-limited CI/dev hosts.
-  workers: 2,
+  // Renderer sampling intentionally creates sustained software-renderer load.
+  // Keep browser E2E scenarios serial so this load cannot starve interaction
+  // tests that mount another 30-service scene in a parallel worker.
+  workers: 1,
   reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   use: { baseURL: "http://127.0.0.1:5173", trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
