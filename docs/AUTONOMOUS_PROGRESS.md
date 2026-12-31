@@ -682,3 +682,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기본 CI `52881454712`는 backend job을 통과했지만 desktop Playwright 1건이 실패했다. 5/10/30 장면 및 외형 저장까지 통과한 뒤 `page.reload()` 후 시나리오를 다시 선택하는 단계에서 `getByLabel("시나리오")`가 30초 동안 locator를 찾지 못했다. trace상 실패 위치는 reload 뒤 재선택이었다. 응답 시간 한도나 assertion은 변경하지 않았다.
 - 같은 파일의 통과 중인 office E2E가 사용하는 `.demo-scenario select` locator로 통일했다. 수정 테스트 desktop 단독 및 desktop/mobile 2개가 `--workers=1`에서 통과했다. 이는 합성 Demo의 배치 설정 저장/복원 검증이다.
 - 테스트가 갱신한 `artifacts/verification/product/office-30/desktop.png` 및 `mobile.png` 증거를 보존한다. 전체 frontend 검사와 수정 SHA CI는 미실행이며 다음 검증 대상으로 남는다. 전체 Goal은 계속 미완료다.
+
+### 2026-12-31 5/10/30 가상 사무실 보행 캐릭터 충돌 수정
+
+- 5/10/30 전체 회의 방문 주기를 표본화하고 움직이는 sprite의 60px footprint와 인접 책상 character의 바운딩 영역을 비교하는 단위 검증을 추가했다. 기존 경로는 desk furniture 여유 검사를 통과하면서도 5-service 첫 출발 구간에서 옆 줄의 character sprite와 겹쳤다.
+- 가구 충돌 envelope와 별도로 60px sprite 높이, 최대 3.2px walking bob, 4px 여유를 반영한 대칭 64px character clearance를 route grid에 추가했다. Workstation 방문 출발과 복귀는 4방향 후보 중 stationary sprite와 room furniture에서 분리되는 side exit를 고른다. 안전 출구 또는 route를 찾지 못하면 이전 동작 원칙대로 캐릭터를 순간 이동하지 않고 이동을 생략한다.
+- 모델 29개, 전체 Vitest 36개, TypeScript, ESLint 및 production build 통과. desktop/mobile E2E 8개(5/10/30 배치, meeting, lounge, API-confirmed return)도 단일 worker에서 통과했다. 추적된 `artifacts/verification/product/office-30/desktop.png` 및 `mobile.png`를 갱신했다.
+- 검증은 고정된 서비스 배치와 결정적 이동 주기에서 한 명의 움직이는 캐릭터와 정지한 desk characters 간 겹침을 확인한다. 두 캐릭터가 동시에 걷는 사용자 정의 경로, 배경 이미지 polygon, 실제 API 30개와 물리 GPU는 검증하지 않았다. 이 범위는 부분 완료이며 전체 Goal도 미완료다. 최신 변경 SHA CI는 push 후 확인한다.

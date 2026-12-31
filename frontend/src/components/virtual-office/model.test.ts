@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -52,13 +52,12 @@ describe("virtual office status mapping", () => {
       const target = { x: 510, y: layout.height + 342 };
       const meetingRoutes = desks.map((desk, index) => {
         const meeting = officeMeetingSeats[index % officeMeetingSeats.length]!;
-        const route = planOfficeRoute({ x: desk.x, y: desk.y + 72 }, meeting, desks, officeCollisionObstacles(layout.height), layout.height);
-        return route ? [{ x: desk.x, y: desk.y }, ...route] : [];
+        return planOfficeDepartureRoute(desk, meeting, desks, officeCollisionObstacles(layout.height), layout.height) ?? [];
       });
       const routes = desks.map((desk) => {
-        const route = planOfficeRoute({ x: desk.x, y: desk.y + 72 }, target, desks, obstacles, layout.canvasHeight);
+        const route = planOfficeDepartureRoute(desk, target, desks, obstacles, layout.canvasHeight);
         expect(route).toBeDefined();
-        return route ? [{ x: desk.x, y: desk.y }, ...route] : [];
+        return route ?? [];
       });
       for (const [index, route] of routes.entries()) {
         const group = Math.floor(index / 5);
@@ -118,9 +117,7 @@ describe("virtual office status mapping", () => {
     const obstacles = officeCollisionObstacles(officeSceneHeight(30));
     for (const home of desks) {
       for (const from of officeMeetingSeats) {
-        const entry = { x: home.x, y: home.y + 72 };
-        const planned = planOfficeRoute(from, entry, desks, obstacles, officeSceneHeight(30));
-        const route = planned ? [...planned, home] : undefined;
+        const route = planOfficeReturnRoute(from, home, desks, obstacles, officeSceneHeight(30));
         expect(route, JSON.stringify({ from, home })).toBeDefined();
         for (let elapsed = 0; elapsed <= 1_300; elapsed += 50) {
           const frame = stateReturnFrame(elapsed, from, home, 1_300, route);
@@ -136,9 +133,7 @@ describe("virtual office status mapping", () => {
     const desks = officeLayout(30).map(({ x, y }) => ({ x, y: y + 45 }));
     const obstacles = officeCollisionObstacles(officeSceneHeight(30));
     for (const home of desks) for (const from of officeMeetingSeats) {
-      const entry = { x: home.x, y: home.y + 72 };
-      const planned = planOfficeRoute(from, entry, desks, obstacles, officeSceneHeight(30));
-      const route = planned ? [...planned, home] : undefined;
+      const route = planOfficeReturnRoute(from, home, desks, obstacles, officeSceneHeight(30));
       expect(route, JSON.stringify({ from, home })).toBeDefined();
       expect(route?.[0]).toEqual(from);
       expect(route?.at(-1)).toEqual(home);
@@ -167,10 +162,8 @@ describe("virtual office status mapping", () => {
       for (let index = 0; index < desks.length; index += 1) {
         const desk = desks[index]!;
         const seat = officeMeetingSeats[index % officeMeetingSeats.length]!;
-        const exit = { x: desk.x, y: desk.y + 72 };
-        const planned = planOfficeRoute(exit, seat, desks, obstacles, layout.height);
-        expect(planned, JSON.stringify({ count, desk, seat })).toBeDefined();
-        const route = planned ? [desk, ...planned] : undefined;
+        const route = planOfficeDepartureRoute(desk, seat, desks, obstacles, layout.height);
+        expect(route, JSON.stringify({ count, desk, seat })).toBeDefined();
         const home = { x: layout.positions[index]!.x, y: layout.positions[index]!.y };
         const others = desks.filter((_candidate, otherIndex) => otherIndex !== index);
         const outboundStart = index * 7_000;
@@ -181,9 +174,8 @@ describe("virtual office status mapping", () => {
             expect(clearOfFurniture && isOfficePositionAvailable(frame, [], obstacles), JSON.stringify({ count, index, elapsed, frame })).toBe(true);
           }
         }
-        const returnPlan = planOfficeRoute(seat, exit, desks, obstacles, layout.height);
-        expect(returnPlan, JSON.stringify({ count, desk, seat, direction: "return" })).toBeDefined();
-        const returnRoute = returnPlan ? [...returnPlan, home] : undefined;
+        const returnRoute = planOfficeReturnRoute(seat, desk, desks, obstacles, layout.height);
+        expect(returnRoute, JSON.stringify({ count, desk, seat, direction: "return" })).toBeDefined();
         for (let elapsed = 0; elapsed < 1_300; elapsed += 50) {
           const frame = stateReturnFrame(elapsed, seat, home, 1_300, returnRoute);
           const clearOfFurniture = others.every((other) => Math.abs(frame.x - other.x) >= 72 || frame.y < other.y - 32 || frame.y > other.y + 56);
@@ -197,10 +189,8 @@ describe("virtual office status mapping", () => {
     const obstacles = officeCollisionObstacles(officeSceneHeight(30));
     for (const desk of desks) for (let seatIndex = 0; seatIndex < officeMeetingSeats.length; seatIndex += 1) {
       const seat = officeMeetingSeats[seatIndex]!;
-      const exit = { x: desk.x, y: desk.y + 72 };
-      const planned = planOfficeRoute(exit, seat, desks, obstacles, officeSceneHeight(30));
-      expect(planned, JSON.stringify({ desk, seat })).toBeDefined();
-      const route = planned ? [desk, ...planned] : undefined;
+      const route = planOfficeDepartureRoute(desk, seat, desks, obstacles, officeSceneHeight(30));
+      expect(route, JSON.stringify({ desk, seat })).toBeDefined();
       const frameHome = { x: desk.x, y: desk.y - 45 };
       const outboundStart = seatIndex * 7_000;
       const returnStart = outboundStart + 4_500;
@@ -219,8 +209,8 @@ describe("virtual office status mapping", () => {
       const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `meeting-${index}`), {});
       const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
       const obstacles = officeCollisionObstacles(layout.height);
-      const routes = desks.map((desk, index) => planOfficeRoute(
-        { x: desk.x, y: desk.y + 72 },
+      const routes = desks.map((desk, index) => planOfficeDepartureRoute(
+        desk,
         officeMeetingSeats[index % officeMeetingSeats.length]!,
         desks,
         obstacles,
@@ -238,6 +228,16 @@ describe("virtual office status mapping", () => {
         ));
         const activeVisitors = frames.filter((frame) => frame.walking || frame.inMeetingRoom);
         expect(activeVisitors.length, JSON.stringify({ count, elapsed, activeVisitors })).toBeLessThanOrEqual(1);
+        const visitorIndex = frames.findIndex((frame) => frame.walking || frame.inMeetingRoom);
+        if (visitorIndex >= 0) {
+          const visitor = frames[visitorIndex]!;
+          for (let otherIndex = 0; otherIndex < frames.length; otherIndex += 1) {
+            if (otherIndex === visitorIndex) continue;
+            const other = frames[otherIndex]!;
+            const spritesOverlap = Math.abs(visitor.x - other.x) < 60 && Math.abs(visitor.y - other.y) < 64;
+            expect(spritesOverlap, JSON.stringify({ count, elapsed, visitorIndex, otherIndex, visitor, other })).toBe(false);
+          }
+        }
       }
     }
   });

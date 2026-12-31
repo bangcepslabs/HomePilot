@@ -4,7 +4,7 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 각자 두 가지 작업 frame을 느리게 전환하며 reduced-motion에서는 기본 작업 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 Chromium MOCK 30서비스 장면의 18.8초 영상에서 고유 외형과 IDLE 회의 방문 동작을 확인. 부분 완료 | 자연스러운 전신 역할 애니메이션, 방 상호작용, 캐릭터 간 충돌, 실제 GPU 및 장기 자원 측정 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 각자 두 가지 작업 frame을 느리게 전환하며 reduced-motion에서는 기본 작업 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 Chromium MOCK 30서비스 장면의 18.8초 영상에서 고유 외형과 IDLE 회의 방문 동작을 확인. 고정 배치 5/10/30 전 이동 주기에서 보행 sprite와 정지 캐릭터의 바운딩 영역 비겹침을 추가 확인. 부분 완료 | 전신 역할 애니메이션 품질, 동시 이동 캐릭터 충돌, 독립 방 상호작용, 배경 정확 polygon, 실제 GPU 및 장기 자원 측정 |
 | 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경과 작업/회의/서버실/라운지 장면, 사용자 배치 편집·브라우저 저장/복원, 모바일 pinch zoom을 제공한다. 5개 IDLE fixture의 회의실 왕복 및 라운지 이동을 desktop/mobile 실제 Chromium 캔버스에서 확인했다. 라운지 이동은 시각 장식으로 명시되며 API 상태는 유지된다. 고정 가구·책상 동선은 AABB와 5/10/30개 model 표본 테스트로 확인. 부분 완료 | 독립 방 navigation, 실제 업무 의미에 따른 공간 상호작용, 이미지 전역 정확 polygon, 모든 저장 배치 충돌과 여러 이동 캐릭터 겹침 검증 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
@@ -261,3 +261,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | 5/10/30 office scene 저장 후 복원 E2E | 수정 및 로컬 검증 | CI `52881454712`에서 reload 뒤 accessible-label locator가 대기 만료된 원인을 trace로 확인했다. 같은 페이지 E2E에서 통과한 `.demo-scenario select` locator를 사용하도록 통일했으며, desktop 및 mobile 테스트 2개가 단일 worker에서 통과했다. 수정 SHA의 전체 CI는 아직 실행하지 않았다. Fixture 전용이다. |
+
+### 2026-12-31 가상 사무실 desk departure sprite clearance
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| IDLE meeting/lounge 이동과 API-confirmed desk return의 정지 캐릭터 간격 | 결정적 5/10/30 배치 검증 통과 | 60px sprite와 walking bob 여유를 포함한 64px symmetric route clearance를 적용하고 desk side exit를 선택한다. 전체 model test 29개 및 desktop/mobile meeting·lounge·return E2E 8개 통과. 동시 이동 캐릭터, 임의 사용자 polygon 배치와 실제 30개 API 상태는 미검증이다. |

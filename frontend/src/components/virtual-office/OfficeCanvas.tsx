@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficePosition } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -216,18 +216,16 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const home = desks[index];
         const seat = officeMeetingSeats[index % officeMeetingSeats.length];
         if (!home || !seat) return [];
-        const exit = { x: home.x, y: home.y + 72 };
-        const route = planOfficeRoute(exit, seat, desks, officeCollisionObstacles(layout.height, decorationsRef.current), layout.height);
-        return route ? [home, ...route] : [];
+        const route = planOfficeDepartureRoute(home, seat, desks, officeCollisionObstacles(layout.height, decorationsRef.current), layout.height);
+        return route ?? [];
       };
       const loungeRouteFor = (index: number) => {
         const home = desks[index];
         if (!home) return [];
-        const exit = { x: home.x, y: home.y + 72 };
         const target = { x: 510, y: layout.height + 342 };
         const obstacles = [...officeCollisionObstacles(layout.height, decorationsRef.current), ...officeLoungeObstacles(layout.height)];
-        const route = planOfficeRoute(exit, target, desks, obstacles, layout.canvasHeight);
-        return route ? [home, ...route] : [];
+        const route = planOfficeDepartureRoute(home, target, desks, obstacles, layout.canvasHeight);
+        return route ?? [];
       };
       const activeServiceIds = new Set(list.map((item) => item.service.id));
       for (const serviceId of stateJourneys.keys()) if (!activeServiceIds.has(serviceId)) stateJourneys.delete(serviceId);
@@ -251,10 +249,9 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const from = previousJourney.current;
           const confirmedTaskState = item.state === "WORKING" || item.state === "SUCCESS";
           const returnToDesk = confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8;
-          const entry = { x: home.x, y: home.y + 72 };
           const returnObstacles = [...officeCollisionObstacles(layout.height, decorationsRef.current), ...officeLoungeObstacles(layout.height)];
-          const plannedReturn = returnToDesk ? planOfficeRoute(from, entry, desks, returnObstacles, layout.canvasHeight) : undefined;
-          const returnRoute = plannedReturn ? [...plannedReturn, home] : returnToDesk ? [] : undefined;
+          const plannedReturn = returnToDesk ? planOfficeReturnRoute(from, home, desks, returnObstacles, layout.canvasHeight) : undefined;
+          const returnRoute = plannedReturn ?? (returnToDesk ? [] : undefined);
           stateJourneys.set(id, { state: item.state, startedAt: now, idleStartedAt: item.state === "IDLE" ? now : previousJourney.idleStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute: item.state === "IDLE" ? meetingRouteFor(index) : undefined, loungeRoute: item.state === "IDLE" ? loungeRouteFor(index) : undefined });
         }
         // Desks, warm wood edge, monitor, keyboard and wheeled chair

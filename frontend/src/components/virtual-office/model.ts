@@ -242,9 +242,18 @@ export function planOfficeRoute(
   const valid = (node: { x: number; y: number }) => {
     const position = point(node);
     return position.x >= minX && position.x <= maxX && position.y >= minY && position.y <= maxY
-      // The collision envelope follows the rendered desk/chair footprint rather than
-      // the wider spacing used when placing workstation centers.
-      && occupied.every((desk) => Math.abs(position.x - desk.x) >= 72 + motionMargin || position.y < desk.y - 32 - motionMargin || position.y > desk.y + 56 + motionMargin)
+      // Sprite frames are 60px tall and can bob 3.2px while walking. Reserve a
+      // symmetric 64px baseline envelope so routed characters cannot overlap a
+      // stationary character at a neighboring desk.
+      && occupied.every((desk) => {
+        const horizontal = Math.abs(position.x - desk.x);
+        const vertical = Math.abs(position.y - desk.y);
+        const clearOfSprite = horizontal >= 64 || vertical >= 64;
+        const clearOfDesk = horizontal >= 72 + motionMargin
+          || position.y < desk.y - 32 - motionMargin
+          || position.y > desk.y + 56 + motionMargin;
+        return clearOfSprite && clearOfDesk;
+      })
       && fixedObstacles.every((obstacle) =>
         Math.abs(position.x - obstacle.x) >= (obstacle.halfWidth ?? 60) + motionMargin
         || Math.abs(position.y - obstacle.y) >= (obstacle.halfHeight ?? 66) + motionMargin,
@@ -294,6 +303,62 @@ export function planOfficeRoute(
       if (dx !== 0 && dy !== 0 && (!valid({ x: current.x + dx, y: current.y }) || !valid({ x: current.x, y: current.y + dy }))) continue;
       cameFrom.set(nextKey, currentKey); nodes.set(nextKey, next); closed.add(nextKey); open.push(next);
     }
+  }
+  return undefined;
+}
+
+function officeDeskExits(home: OfficePosition, desks: OfficePosition[], fixedObstacles: OfficeObstacle[]) {
+  const candidates = [
+    { x: home.x + 72, y: home.y },
+    { x: home.x - 72, y: home.y },
+    { x: home.x, y: home.y - 72 },
+    { x: home.x, y: home.y + 72 },
+  ];
+  const otherDesks = desks.filter((desk) => desk.x !== home.x || desk.y !== home.y);
+  return candidates.filter((candidate) => {
+    if (candidate.x < OFFICE_MIN_X || candidate.x > OFFICE_MAX_X || candidate.y < 40) return false;
+    if (otherDesks.some((desk) => {
+      const horizontal = Math.abs(candidate.x - desk.x);
+      const vertical = Math.abs(candidate.y - desk.y);
+      return (horizontal < 64 && vertical < 64)
+        || (horizontal < 76 && vertical >= -36 && vertical <= 60);
+    })) return false;
+    return fixedObstacles.every((obstacle) => {
+      const halfWidth = obstacle.halfWidth ?? 60;
+      const halfHeight = obstacle.halfHeight ?? 66;
+      const horizontalOverlap = Math.abs(candidate.x - obstacle.x) < 30 + halfWidth;
+      const verticalOverlap = candidate.y > obstacle.y - halfHeight && candidate.y - 64 < obstacle.y + halfHeight;
+      return !horizontalOverlap || !verticalOverlap;
+    });
+  });
+}
+
+/** Route from a workstation around its own chair/neighboring sprites before entering shared space. */
+export function planOfficeDepartureRoute(
+  home: OfficePosition,
+  target: OfficePosition,
+  desks: OfficePosition[],
+  fixedObstacles: OfficeObstacle[] = [],
+  height = 1_400,
+): OfficePosition[] | undefined {
+  for (const exit of officeDeskExits(home, desks, fixedObstacles)) {
+    const route = planOfficeRoute(exit, target, desks, fixedObstacles, height);
+    if (route) return [home, ...route];
+  }
+  return undefined;
+}
+
+/** Return through a collision-free side of the workstation, not across a neighboring chair. */
+export function planOfficeReturnRoute(
+  from: OfficePosition,
+  home: OfficePosition,
+  desks: OfficePosition[],
+  fixedObstacles: OfficeObstacle[] = [],
+  height = 1_400,
+): OfficePosition[] | undefined {
+  for (const exit of officeDeskExits(home, desks, fixedObstacles)) {
+    const route = planOfficeRoute(from, exit, desks, fixedObstacles, height);
+    if (route) return [...route, home];
   }
   return undefined;
 }
