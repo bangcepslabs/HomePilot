@@ -209,7 +209,7 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
   await expect(page.getByLabel("캐릭터 외형")).toHaveValue("29");
 });
 
-test("virtual office records comparable 5, 10 and 30 service renderer samples", async ({ page }, testInfo) => {
+test("virtual office records comparable 5, 10 and 30 service renderer samples", async ({ page, browser }, testInfo) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -223,6 +223,17 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
   });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const performanceMetrics = async () => new Map((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+  const browserCdp = await browser.newBrowserCDPSession();
+  const processMetrics = async () => {
+    try {
+      return new Map((await browserCdp.send("SystemInfo.getProcessInfo")).processInfo.map((process) => [process.id, { type: process.type, cpuTime: process.cpuTime }]));
+    } catch {
+      return null;
+    }
+  };
   const scenarios = [];
   for (const [value, services, height] of [["small", 5, "900"], ["ten", 10, "1024"], ["thirty", 30, "1528"]] as const) {
     await scenario.selectOption(value);
@@ -230,13 +241,37 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     await page.waitForTimeout(2000);
     const samples = [];
     for (let sample = 0; sample < 8; sample += 1) {
+      const before = await performanceMetrics();
+      const processesBefore = await processMetrics();
       await page.waitForTimeout(1000);
-      samples.push(await mount.evaluate((element) => ({
+      const after = await performanceMetrics();
+      const processesAfter = await processMetrics();
+      const sampleSeconds = (after.get("Timestamp") ?? 0) - (before.get("Timestamp") ?? 0);
+      const pageRendererCpuPercent = sampleSeconds > 0 && before.has("ProcessTime") && after.has("ProcessTime")
+        ? Math.max(0, ((after.get("ProcessTime")! - before.get("ProcessTime")!) / sampleSeconds) * 100)
+        : null;
+      const processCpuPercent = (typePattern?: RegExp) => {
+        if (sampleSeconds <= 0 || processesBefore === null || processesAfter === null) return null;
+        const cpuSeconds = [...processesAfter.entries()].reduce((total, [id, process]) => {
+          const prior = processesBefore.get(id);
+          return prior && (!typePattern || typePattern.test(process.type)) ? total + Math.max(0, process.cpuTime - prior.cpuTime) : total;
+        }, 0);
+        return (cpuSeconds / sampleSeconds) * 100;
+      };
+      samples.push({
+        ...await mount.evaluate((element) => ({
         fps: Number(element.getAttribute("data-fps")),
         frameMeanMs: Number(element.getAttribute("data-frame-mean-ms")),
         frameP95Ms: Number(element.getAttribute("data-frame-p95-ms")),
         frameMaxMs: Number(element.getAttribute("data-frame-max-ms")),
-      })));
+        })),
+        sampleSeconds,
+        rendererProcessCpuPercent: pageRendererCpuPercent,
+        browserProcessCpuPercent: processCpuPercent(),
+        gpuProcessCpuPercent: processCpuPercent(/gpu/i),
+        jsHeapUsedBytes: after.get("JSHeapUsedSize") ?? null,
+        jsHeapTotalBytes: after.get("JSHeapTotalSize") ?? null,
+      });
     }
     mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
     await page.screenshot({ path: `../artifacts/verification/product/office-performance/${services}-services-desktop.png`, fullPage: true });
@@ -245,7 +280,11 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
   const evidence = {
     sourceBaseCommit: "65d499ee45965b2b98a27cbbbfddc5b2c8b36a6a",
     comparisonArtifact: "artifacts/verification/product/performance/office-rendering-5-10-30.json",
-    method: "browser ticker samples after 2-second warmup; eight 1-second observations per scene; viewport 1440x1000; DPR 1",
+    method: "browser ticker and Chromium CDP Performance samples after 2-second warmup; eight 1-second observations per scene; viewport 1440x1000; DPR 1",
+    cpuMetric: "Chromium page renderer ProcessTime delta / CDP Timestamp delta; percentage of one CPU core; null when unavailable",
+    browserCpuMetric: "sum of Chromium process cpuTime deltas / CDP Timestamp delta; percentage of one logical core and may exceed 100; null when unavailable",
+    gpuCpuMetric: "Chromium process cpuTime deltas for GPU process types; percentage of one logical core and may exceed 100; null when unavailable",
+    memoryMetric: "Chromium page renderer JavaScript heap used/total bytes; OS process RSS and total browser RAM are not measured",
     renderer,
     browser: await page.evaluate(() => navigator.userAgent),
     devicePixelRatio: await page.evaluate(() => window.devicePixelRatio),

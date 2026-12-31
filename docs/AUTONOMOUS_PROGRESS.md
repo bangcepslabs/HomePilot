@@ -718,3 +718,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 합성 Demo의 `OfficeCanvas` 준비 실패 callback을 연결하고, Pixi 그래픽 초기화가 실패하면 같은 fixture 서비스 상태를 접근 가능한 선택 목록으로 표시하도록 했다. 시나리오를 바꾸면 캔버스를 다시 초기화한다. 실제 가상 사무실 화면의 기존 fallback 동작과 일치하며 API 응답이나 상태를 만들지 않는다.
 - Playwright에서 Canvas graphics context와 WebGPU 접근을 막아 실패를 재현했다. Chromium desktop/mobile 모두 fallback, 기본 12개 fixture 항목, 선택 상태 및 선택 서비스 표시를 검증했다. 모바일 문서의 수평 overflow도 없었다. 캡처: `artifacts/verification/product/office-rendering/graphics-fallback-desktop.png`, `graphics-fallback-mobile.png`.
 - Frontend TypeScript, ESLint, Vitest 36개, production build 및 해당 desktop/mobile Playwright 2개 통과. 이 검사는 fallback UI 경로만 확인하며 GPU 지원, 실제 API 상태나 renderer 성능을 입증하지 않는다. 전체 통합 CI와 보안 검사는 이 변경 SHA 기준으로 아직 확인하지 않았다. 전체 Goal은 미완료다.
+
+### 2026-12-31 5/10/30 가상 사무실 렌더링 CPU 및 heap 증거
+
+- 기존 동일 viewport 1440×1000, DPR 1, scene당 2초 warmup 및 8회 1초 표본 절차에 Chromium CDP page `ProcessTime`, browser process `cpuTime`, GPU process CPU와 JavaScript heap used/total을 추가했다. Desktop/mobile 모두 Chromium 161 SwiftShader software renderer였다. 프로세스 CPU 값은 한 논리 코어 기준 백분율이므로 100 초과가 가능하며 host 전체 CPU 사용률로 해석하지 않는다.
+- Desktop 5/10/30 평균 ticker FPS는 30/28.75/26.25, frame 평균은 34.16/33.98/38.21ms였다. 브라우저 프로세스 평균 CPU는 430.5/530.4/774.2%, GPU process는 415.5/514.3/755.5%/core였고 JS heap 평균은 20.86/19.05/21.53MiB였다. Mobile emulation은 평균 FPS 30/28.75/25, frame 평균 34.14/34.58/39.17ms, browser process CPU 423.2/532.1/753.8%, GPU process 411.6/520.1/740.0%/core, heap 평균 21.35/21.90/17.64MiB다.
+- E2E는 desktop/mobile 각각 3개 규모 × 8개 표본을 통과했고 JSON은 `artifacts/verification/product/office-performance/rendering-desktop.json`, `rendering-mobile.json`에 저장했다. OS process RSS, host CPU/RAM, 물리 GPU는 측정하지 않았다. 30서비스 지속 30FPS 목표는 여전히 미달이며 이 결과를 물리 GPU 성능으로 일반화하지 않는다. 30개 scene PNG도 같은 경로에 갱신했다.

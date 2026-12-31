@@ -23,7 +23,7 @@
 | 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
-| 20 | 가상 사무실 Pixi 렌더링 | 이전 구성의 동일 viewport/DPR/샘플 설정 fixture 5/10/30 계측은 Desktop 평균 frame 34.00/33.96/34.10ms, mobile 34.00/34.69/34.34ms. 이번 라운지 추가 후에는 성능 재측정을 하지 않았으므로 이 수치를 새 구성에 적용하지 않는다. SwiftShader 및 ticker 30FPS 상한 결과이며 물리 GPU나 개선을 입증하지 않는다. | 라운지 포함 5/10/30 동일 조건 재측정, CPU/RAM/heap, 장기 측정, 물리 GPU 및 CPU 경합 통제 비교 |
+| 20 | ?? ??? Pixi ??? | Current SwiftShader ?? ?? ??: Desktop 5/10/30 ?? ticker FPS 30/28.75/26.25, frame ?? 34.16/33.98/38.21ms. browser process ?? CPU 430.5/530.4/774.2%/core, GPU process 415.5/514.3/755.5%/core, JS heap ?? 20.86/19.05/21.53MiB. Mobile emulation FPS 30/28.75/25, frame 34.14/34.58/39.17ms, browser CPU 423.2/532.1/753.8%, GPU CPU 411.6/520.1/740.0%/core, heap 21.35/21.90/17.64MiB. 30FPS ??? ???? ?? GPU? host CPU/RAM? ???. | UI update / GPU composition? ?????? SwiftShader 30? ??? ??, OS RSS? ?? GPU ??? ?? ?? ?? |
 | 21 | PWA·모바일 | manifest·설치 안내·정적 asset 캐시 구현. Production preview desktop/mobile Chromium 오프라인 재진입 E2E에서 offline 안내 페이지 복구, API 비캐시 및 모바일 가로 넘침 없음 확인 | 실제 iOS/Android 설치 UX, 실기기 네트워크 전환, 오프라인 시 동적 대시보드 asset 지원 미검증 |
 | 22 | 인증·세션·CSRF | 구현·테스트 | HTTPS reverse proxy 운영 검증 |
 | 23 | 데이터베이스·migration | SQLite 경로 검증 | 장기 운영·backup target 실증 |
