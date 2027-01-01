@@ -10,8 +10,8 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from homepilot.services.docker_executor import DockerExecutorTarget, DockerTLSExecutor
 from homepilot.services import docker_executor
+from homepilot.services.docker_executor import DockerExecutorTarget, DockerTLSExecutor
 from homepilot.services.executor_boundary import ExecutorAction, ExecutorEnvelope
 
 CONTAINER_ID = "abcdef0123456789"
