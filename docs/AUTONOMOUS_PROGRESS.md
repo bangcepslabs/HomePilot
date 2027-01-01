@@ -1200,3 +1200,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 격리 Linux probe가 `/proc`의 커널 제한값을 직접 읽어 프로세스 한도도 검증하도록 보강했다. 이 경계는 AI Runner의 선택 실행 경로에만 적용되고 실제 AI 호출은 하지 않는다.
 - 코드 SHA `5a22916874ec7f204b19e4cd5ba1fd593a276b8b`의 Linux Deployment Checks [53203140162](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140162), 기본 CI [53203140210](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140210), Docker integration/security [53203140220](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140220)가 모두 전체 성공했다. Linux bubblewrap probe가 `RLIMIT_NPROC=32`를 포함한 제한값을 확인했고, pytest/Ruff/compileall/audit/Compose/Trivy, frontend 전체 Playwright, Docker/AuthZ 및 SBOM 단계가 통과했다. Docker workflow의 full-soak job은 수동 실행 전용이라 skip 상태이며 이번에 실행하지 않았다.
 - 운영 AI Runner는 계속 비활성이다. 전체 Goal은 미완료다.
+
+
+### 2027-01-02 Executor dispatch 직전 재검증
+
+- Recovery Worker가 Action을 `RUNNING`으로 커밋한 뒤 실제 Executor transport를 호출하기 직전에 대상 fingerprint, 현재 의존 fingerprint, 선행 서비스 상태, 승인 유효성 및 정책을 다시 확인하도록 보강했다. 검증 실패 시 transport 호출 없이 Action과 Attempt를 `BLOCKED`로 기록하고 감사 로그를 남긴다.
+- 수동 승인 검증은 이미 소비된 승인 토큰을 재검증 단계에서 정상적으로 허용하되 만료와 action fingerprint 검사는 유지한다. 자동 실행 한도/cooldown 평가에서 현재 Worker가 만든 Attempt를 제외하여 자기 자신을 중복으로 세지 않도록 했다.
+- claim 커밋과 Executor dispatch 사이에 대상 URL 또는 의존 관계가 변경되는 경합을 각각 재현했다. 두 경우 모두 실제 fixture transport 호출 0건, Action/Attempt `BLOCKED`, 각 변경에 맞는 사유 코드를 확인했다. Worker suite 25 passed, 1 Windows OpenSSL 조건부 skip; 관련 recovery suite 36 passed, 1 skip; Ruff 및 compileall 통과. 최종 코드 기준 전체 backend pytest 258 passed, 4 platform-dependent skips.
+- 이 검사도 DB 재검증과 네트워크 dispatch 사이의 완전한 원자성을 제공하지 않는다. 독립 Executor의 자체 allowlist/fingerprint, 승인 및 replay 방어는 계속 필수이며 운영 Executor는 비활성 상태다.

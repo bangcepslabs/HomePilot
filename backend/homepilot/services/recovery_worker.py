@@ -288,6 +288,64 @@ def process_next_action(session_factory, settings: Settings, worker_id: str | No
     )
     heartbeat_thread.start()
     try:
+        # The claim transaction commits before any transport call. Read the
+        # target and dependency context again after that commit so a registry
+        # edit in the hand-off window cannot silently reuse the old approval.
+        with session_factory.begin() as session:
+            row = session.get(ActionRequest, action_id)
+            approval = session.scalar(
+                select(ActionApproval).where(ActionApproval.action_request_id == action_id)
+            )
+            service = session.get(Service, row.service_id) if row is not None else None
+            policy = session.get(RecoveryPolicy, row.policy_id) if row and row.policy_id else None
+            failure = (
+                _execution_block_reason(
+                    session,
+                    row,
+                    approval,
+                    service,
+                    policy,
+                    settings,
+                    utc_now(),
+                    approval_consumed=True,
+                )
+                if row is not None
+                else "ACTION_CONTEXT_MISSING"
+            )
+            if failure:
+                now = utc_now()
+                changed = session.execute(
+                    update(ActionRequest)
+                    .where(
+                        ActionRequest.id == action_id,
+                        ActionRequest.status == "RUNNING",
+                        ActionRequest.worker_id == worker_id,
+                    )
+                    .values(
+                        status="BLOCKED",
+                        worker_id=None,
+                        lease_expires_at=None,
+                        completed_at=now,
+                        execution_result="BLOCKED",
+                        result_code=failure,
+                    )
+                ).rowcount
+                if changed:
+                    attempt = session.scalar(
+                        select(ActionAttempt).where(ActionAttempt.action_request_id == action_id)
+                    )
+                    if attempt is not None:
+                        attempt.status = "BLOCKED"
+                        attempt.completed_at = now
+                        attempt.result_code = failure
+                    write_audit(
+                        session,
+                        action_type="RECOVERY_WORKER_BLOCKED",
+                        outcome="BLOCKED",
+                        action_request=session.get(ActionRequest, action_id),
+                        reason_code=failure.casefold(),
+                    )
+                return True
         if settings.recovery_executor_mode is RecoveryExecutorMode.MOCK:
             from homepilot.services.recovery import MockExecutor
 
@@ -716,7 +774,17 @@ def _queue_verification_notification(session, action, status: str, summary: str)
         session.add(NotificationDelivery(notification_id=notification.id, channel_id=channel.id))
 
 
-def _execution_block_reason(session, row, approval, service, policy, settings, now) -> str | None:
+def _execution_block_reason(
+    session,
+    row,
+    approval,
+    service,
+    policy,
+    settings,
+    now,
+    *,
+    approval_consumed: bool = False,
+) -> str | None:
     automatic = row.execution_mode == "AUTOMATIC"
     if service is None or not target_snapshot_matches(service, row.target_snapshot):
         return "EXECUTION_TARGET_CHANGED"
@@ -744,7 +812,7 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
     else:
         if (
             approval is None
-            or approval.consumed_at is not None
+            or (approval.consumed_at is not None and not approval_consumed)
             or approval.expires_at <= now
             or approval.admin_id != row.approver_admin_id
         ):
@@ -778,7 +846,9 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
             > max(60, service.check_interval_seconds * 3)
         ):
             return "AUTOMATIC_EVIDENCE_INVALID"
-        limit_reason = _automatic_execution_limit_reason(session, row, policy, now)
+        limit_reason = _automatic_execution_limit_reason(
+            session, row, policy, now, ignore_action_id=row.id
+        )
         if limit_reason:
             return limit_reason
     decision, health, incident = assess_service_action(
@@ -791,6 +861,7 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
         automatic_enabled=settings.recovery_automatic_enabled,
         now=now,
         ignore_action_id=row.id,
+        ignore_attempt_action_id=row.id,
     )
     if row.incident_id and (incident is None or incident.id != row.incident_id):
         return "INCIDENT_CHANGED"
@@ -800,33 +871,34 @@ def _execution_block_reason(session, row, approval, service, policy, settings, n
     return None
 
 
-def _automatic_execution_limit_reason(session, row, policy, now) -> str | None:
+def _automatic_execution_limit_reason(
+    session, row, policy, now, *, ignore_action_id: str | None = None
+) -> str | None:
     if policy is None or row.incident_id is None:
         return "AUTOMATIC_POLICY_CONTEXT_MISSING"
-    attempts = list(
-        session.scalars(
-            select(ActionAttempt.started_at)
-            .where(ActionAttempt.service_id == row.service_id)
-            .order_by(ActionAttempt.started_at.desc())
-        )
+    attempt_query = select(ActionAttempt.started_at).where(
+        ActionAttempt.service_id == row.service_id
     )
+    if ignore_action_id is not None:
+        attempt_query = attempt_query.where(ActionAttempt.action_request_id != ignore_action_id)
+    attempts = list(session.scalars(attempt_query.order_by(ActionAttempt.started_at.desc())))
     if sum(started >= now - timedelta(hours=1) for started in attempts) >= policy.hourly_limit:
         return "HOURLY_LIMIT_REACHED"
     if sum(started >= now - timedelta(days=1) for started in attempts) >= policy.daily_limit:
         return "DAILY_LIMIT_REACHED"
     if attempts and now < attempts[0] + timedelta(seconds=policy.cooldown_seconds):
         return "COOLDOWN_ACTIVE"
-    incident_attempts = (
-        session.scalar(
-            select(func.count(ActionAttempt.id))
-            .join(ActionRequest, ActionRequest.id == ActionAttempt.action_request_id)
-            .where(
-                ActionAttempt.service_id == row.service_id,
-                ActionRequest.incident_id == row.incident_id,
-            )
+    incident_query = (
+        select(func.count(ActionAttempt.id))
+        .join(ActionRequest, ActionRequest.id == ActionAttempt.action_request_id)
+        .where(
+            ActionAttempt.service_id == row.service_id,
+            ActionRequest.incident_id == row.incident_id,
         )
-        or 0
     )
+    if ignore_action_id is not None:
+        incident_query = incident_query.where(ActionAttempt.action_request_id != ignore_action_id)
+    incident_attempts = session.scalar(incident_query) or 0
     if incident_attempts >= policy.maximum_attempts:
         return "INCIDENT_ATTEMPT_LIMIT_REACHED"
     return None

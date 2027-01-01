@@ -230,6 +230,7 @@ def assess_service_action(
     automatic_enabled: bool = False,
     now: datetime | None = None,
     ignore_action_id: str | None = None,
+    ignore_attempt_action_id: str | None = None,
 ) -> tuple[RecoveryDecision, str, Incident | None]:
     now = now or utc_now()
     health, observation = service_health_state(session, service, now)
@@ -259,20 +260,23 @@ def assess_service_action(
         daily_limit=3,
         approval_required=True,
     )
-    attempt_count = (
-        session.scalar(
-            select(func.count(ActionAttempt.id)).where(
-                ActionAttempt.service_id == service.id,
-                ActionAttempt.started_at >= now - timedelta(hours=1),
-            )
-        )
-        or 0
+    attempts_query = select(func.count(ActionAttempt.id)).where(
+        ActionAttempt.service_id == service.id,
+        ActionAttempt.started_at >= now - timedelta(hours=1),
     )
+    latest_attempt_query = select(ActionAttempt.started_at).where(
+        ActionAttempt.service_id == service.id
+    )
+    if ignore_attempt_action_id is not None:
+        attempts_query = attempts_query.where(
+            ActionAttempt.action_request_id != ignore_attempt_action_id
+        )
+        latest_attempt_query = latest_attempt_query.where(
+            ActionAttempt.action_request_id != ignore_attempt_action_id
+        )
+    attempt_count = session.scalar(attempts_query) or 0
     latest_attempt = session.scalar(
-        select(ActionAttempt.started_at)
-        .where(ActionAttempt.service_id == service.id)
-        .order_by(ActionAttempt.started_at.desc())
-        .limit(1)
+        latest_attempt_query.order_by(ActionAttempt.started_at.desc()).limit(1)
     )
     cooldown_remaining = (
         max(0, policy_or_default.cooldown_seconds - int((now - latest_attempt).total_seconds()))

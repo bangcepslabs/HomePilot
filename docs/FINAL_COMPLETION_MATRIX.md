@@ -633,3 +633,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 증거 / 제한 |
 |---|---|---|
 | Bubblewrap 자식 프로세스 상한 | 격리 Linux runner 통과 | 코드 SHA `5a22916874ec7f204b19e4cd5ba1fd593a276b8b`, Linux Deployment Checks [53203140162](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140162)에서 `RLIMIT_NPROC=32`를 포함한 커널 제한 probe 성공. 이 결과는 격리된 runner의 OS sandbox 증거이며 운영 AI 호출 또는 Ubuntu 운영 활성화 증거는 아니다. |
+
+
+### 2027-01-02 Executor 실행 직전 재검증
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| Worker claim 커밋 후 Executor dispatch 직전 대상·의존 관계·승인·정책 재검증 | 구현 및 집중 검증 완료 | claim 후 대상 URL 또는 의존 관계를 바꾸는 회귀 테스트에서 transport 호출 0건, Action/Attempt 차단 및 감사 결과를 확인했다. 현재 실행 Attempt는 cooldown/횟수 계산에서 제외한다. Worker suite 25 passed, 1 Windows OpenSSL 조건부 skip; 관련 recovery suite 36 passed, 1 skip; 전체 backend pytest 258 passed, 4 platform-dependent skips. DB 검사와 네트워크 호출 사이의 원자성은 보장하지 않으며 운영 권한 경계는 검증되지 않았다. |

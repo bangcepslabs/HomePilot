@@ -14,6 +14,7 @@ from homepilot.core.config import RecoveryExecutorMode, Settings
 from homepilot.db.database import make_engine, make_session_factory
 from homepilot.db.models import (
     ActionApproval,
+    ActionAttempt,
     ActionRequest,
     Admin,
     AlertRule,
@@ -335,6 +336,70 @@ def test_worker_rechecks_dependency_health_immediately_before_execution(tmp_path
             assert action.status == "BLOCKED"
             assert action.result_code == "DEPENDENCY_NOT_READY"
     finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("context_change", "expected_code"),
+    [
+        ("target", "EXECUTION_TARGET_CHANGED"),
+        ("dependency", "DEPENDENCY_CONTEXT_CHANGED"),
+    ],
+)
+def test_worker_rechecks_context_after_claim_commit_before_transport(
+    tmp_path, monkeypatch, context_change, expected_code
+):
+    reset_fixture_handler()
+    server, thread = running_fixture(FixtureHandler)
+    engine, factory, settings = setup_action(tmp_path, server.server_port)
+    original_start = Thread.start
+
+    def add_dependency_before_heartbeat_start(worker_thread):
+        # process_next_action has committed the claim and attempt at this point,
+        # while the Executor transport has not yet been called.
+        with factory.begin() as session:
+            if context_change == "target":
+                session.get(Service, "phase6-fixture").target_url = (
+                    "http://127.0.0.1/changed-health"
+                )
+            else:
+                dependency = Service(
+                    id="late-prerequisite",
+                    name="Late prerequisite",
+                    service_type="APPLICATION",
+                    adapter_type="HTTP",
+                    target_url="http://127.0.0.1/health",
+                )
+                session.add(dependency)
+                session.flush()
+                session.add(
+                    ServiceDependency(
+                        service_id="phase6-fixture",
+                        dependency_id=dependency.id,
+                    )
+                )
+        original_start(worker_thread)
+
+    monkeypatch.setattr(Thread, "start", add_dependency_before_heartbeat_start)
+    try:
+        assert process_next_action(factory, settings) is True
+        assert FixtureHandler.calls == 0
+        with factory() as session:
+            action = session.get(ActionRequest, "worker-action")
+            attempt = session.scalar(
+                select(ActionAttempt).where(
+                    ActionAttempt.action_request_id == "worker-action"
+                )
+            )
+            assert action.status == "BLOCKED"
+            assert action.result_code == expected_code
+            assert action.worker_id is None
+            assert attempt.status == "BLOCKED"
+            assert attempt.result_code == expected_code
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
         engine.dispose()
 
 
