@@ -7,6 +7,20 @@ export function bytes(value: number | null | undefined): string {
   return `${amount.toFixed(1)} ${units[index]}`;
 }
 export function percent(value: number | null | undefined): string { return value == null ? "확인 불가" : `${value.toFixed(1)}%`; }
+const eventTypeLabels: Record<string, string> = {
+  SERVICE_OFFLINE: "서비스 연결 끊김",
+  HEALTH_CHANGED: "서비스 상태 변경",
+  SERVICE_RECOVERED: "서비스 복구 확인",
+  SERVICE_ONLINE: "서비스 정상 확인",
+  HEALTH_CHECK_FAILED: "상태 확인 실패",
+  DATA_STALE: "관측 데이터 오래됨",
+  INCIDENT_OPENED: "장애 사건 시작",
+  INCIDENT_RESOLVED: "장애 사건 복구",
+};
+export function eventTypeLabel(value: string | null | undefined): string {
+  if (!value) return "이벤트 유형 확인 불가";
+  return eventTypeLabels[value] ?? value;
+}
 export function when(value: string | null | undefined): string {
   if (!value) return "관측 기록 없음";
   const date = new Date(value);

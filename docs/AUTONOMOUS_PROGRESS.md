@@ -1074,3 +1074,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Phase 8 Integration Demo의 office 시나리오에서 서비스 목록 등록 폼을 사용해 격리 HTTP fixture 서비스를 실제 FastAPI/SQLite에 추가했다. POST 201, SQLite registry, 기존 2개 서비스 순서 보존, 3번째 캐릭터 자동 배치, 새로고침 후 서비스 order 유지 및 실제 observation 상태를 확인했다. API 응답 가로채기는 사용하지 않았다.
 - Linux Deployment Checks [53173970745](https://github.com/bangcepslabs/HomePilot/actions/runs/53173970745), 코드 SHA `6509ca99c1421522fa42ffe7e22c4d2be4e8da26`: deployment-scripts, demo egress, isolated lifecycle, browser-integration-demo 전체 성공. office Playwright는 `1 passed, 1 skipped`(다른 시나리오용 conditional skip)였고 안전한 증거 artifact가 workflow에 업로드됐다.
 - 로컬 변경 영향 검사는 TypeScript typecheck, ESLint, Vitest 53개 통과. 서비스 추가와 안정적 자동 배치 항목은 이 범위의 실제 UI/API 검증 완료로 갱신했다. canvas 자체에 별도 등록 폼은 없으며 서비스 목록 화면을 사용한다. 전체 제품 Goal은 미완료다.
+
+### 2027-01-02 가상 사무실 상태 이벤트 문구 현지화
+
+- 선택 서비스의 최근 이벤트 목록에서 `SERVICE_RECOVERED`, `DATA_STALE`, `INCIDENT_OPENED` 등 알려진 유형을 한국어로 읽을 수 있게 했다. 미등록 유형은 원문을 유지하고, 이벤트 payload는 화면에 추가하지 않는다.
+- 이벤트 formatter 단위 테스트 4개, 전체 Vitest 54개, TypeScript typecheck, ESLint 및 production build가 로컬에서 통과했다. 이 변경의 Linux CI는 실행 중이어서 완료 근거로 사용하지 않는다.
+- 말풍선은 기존 상태/복구 요약으로 유지된다. 작업 이력 전체 말풍선 요약과 업무 기반 공간 이동은 미완료다. 전체 Goal은 계속 진행한다.

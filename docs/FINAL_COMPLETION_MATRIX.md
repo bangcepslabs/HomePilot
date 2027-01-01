@@ -524,3 +524,8 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 서비스 등록 UI → SQLite registry → 가상 사무실 자동 배치 | 완료 | [Deployment Linux Checks 53173970745](https://github.com/bangcepslabs/HomePilot/actions/runs/53173970745), SHA `6509ca99c1421522fa42ffe7e22c4d2be4e8da26`: office browser scenario 1 passed, 1 conditional skip. 실제 등록 modal, API 201, 3번째 서비스 투영, 기존 order 유지, 새로고침 복원을 확인했다. 테스트 전용 loopback fixture/SQLite만 사용했다. 등록 화면은 서비스 목록이며 office canvas 자체의 등록 폼은 제공하지 않는다. |
+### 2027-01-02 상태 이벤트 문구 현지화
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 선택 서비스 최근 이벤트 표시 | 보완 구현, 로컬 검증 | 주요 상태 이벤트를 한국어로 표시하고 모르는 유형은 원문으로 유지한다. Vitest 54개, typecheck, ESLint, production build 통과. 상태 말풍선 작업 이력 요약과 이번 변경 SHA의 Linux CI는 아직 검증되지 않았다. |

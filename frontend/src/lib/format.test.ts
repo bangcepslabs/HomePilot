@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytes, compactDuration, percent, when } from "./format";
+import { bytes, compactDuration, eventTypeLabel, percent, when } from "./format";
 
 describe("display formatting", () => {
   it("keeps missing measurements explicit instead of converting them to zero", () => {
@@ -18,5 +18,12 @@ describe("display formatting", () => {
     expect(when("2026-12-21T00:00:00Z")).toContain("오전");
     expect(when("invalid")).toBe("시간 정보 없음");
     expect(when(null)).toBe("관측 기록 없음");
+  });
+
+  it("localizes known service events and keeps unknown types visible", () => {
+    expect(eventTypeLabel("SERVICE_RECOVERED")).toBe("서비스 복구 확인");
+    expect(eventTypeLabel("DATA_STALE")).toBe("관측 데이터 오래됨");
+    expect(eventTypeLabel("FUTURE_EVENT")).toBe("FUTURE_EVENT");
+    expect(eventTypeLabel(null)).toBe("이벤트 유형 확인 불가");
   });
 });
