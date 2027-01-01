@@ -1,0 +1,17 @@
+{
+  "scenario": "office",
+  "source": "LOOPBACK_TEST_FIXTURE",
+  "backend": "FastAPI + isolated SQLite service monitor",
+  "service_id": "phase8-office-fixture",
+  "service_health_state": "STALE",
+  "character_activity_state": "UNKNOWN",
+  "unknown_service_activity_state": "UNKNOWN",
+  "data_stale_event": true,
+  "healthy_recovery_event": false,
+  "fixture_collection_paused": true,
+  "browser_screenshots": [
+    "phase8-live-office-stale-desktop.png",
+    "phase8-live-office-stale-mobile.png"
+  ],
+  "external_services": false
+}

@@ -31,6 +31,7 @@ async function setFixture(
   recover: boolean,
   taskState?: "IDLE" | "RUNNING" | "SUCCESS",
   taskStates?: Record<string, "IDLE" | "RUNNING" | "SUCCESS">,
+  staleServiceIds?: string[],
 ) {
   const response = await fetch(`http://127.0.0.1:${fixturePort}/__test_control`, {
     method: "POST",
@@ -40,6 +41,7 @@ async function setFixture(
       recover,
       ...(taskState ? { task_state: taskState } : {}),
       ...(taskStates ? { task_states: taskStates } : {}),
+      ...(staleServiceIds ? { stale_service_ids: staleServiceIds } : {}),
     }),
   });
   expect(response.status, "fixture test control failed").toBe(204);
@@ -199,6 +201,7 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await setFixture(true, true, "RUNNING");
   const running = await waitFor(page, characterStates, (items) => stateFor(items, service.id) === "WORKING" && stateFor(items, idleService.id) === "IDLE", "collector persisted independent running/idle observations");
   await expect(page.getByTestId("office-character-state")).toContainText("작업 중", { timeout: 20_000 });
+  await page.getByTestId("office-canvas").scrollIntoViewIfNeeded();
   await expect.poll(async () => Number(await page.getByTestId("office-canvas").getAttribute("data-working-main-frame-count") ?? 0), {
     message: "SQLite-backed WORKING observation must render a working character frame",
     timeout: 10_000,
@@ -279,5 +282,40 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toContainText("상태 확인 중");
   await page.screenshot({ path: join(evidence, "phase8-live-office-multi-service-states-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
   await page.screenshot({ path: join(evidence, "phase8-live-office-three-services-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
-  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), simultaneous_service_states: { primary: stateFor(simultaneousStates, service.id), secondary: stateFor(simultaneousStates, idleService.id), added: stateFor(simultaneousStates, addedService.id), source: "SQLite-backed live API observations" }, browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "IDLE", service_id: idleService.id, viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }, { state: "SIMULTANEOUS_SUCCESS_WORKING_UNKNOWN", viewport: "desktop+mobile" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
+  await setFixture(true, true, undefined, undefined, [service.id]);
+  const staleService = await waitFor(
+    page,
+    () => api<{ health_state: string }>(page, `/api/v1/services/${service.id}`),
+    (item) => item.health_state === "STALE",
+    "actual service observation freshness projection to STALE",
+    80_000,
+  );
+  const staleEvents = await waitFor(
+    page,
+    () => api<{ items: Array<{ event_type: string; new_state: string }> }>(page, `/api/v1/events?service_id=${service.id}&limit=50`),
+    (result) => result.items.some((event) => event.event_type === "DATA_STALE" && event.new_state === "STALE"),
+    "service monitor DATA_STALE event",
+    15_000,
+  );
+  expect(staleEvents.items.some((event) => event.event_type === "SERVICE_RECOVERED" && event.new_state === "HEALTHY"), "STALE data must not count as recovery").toBe(false);
+  const staleCharacter = await api<Array<{ service_id: string; state: string; reason: string }>>(page, "/api/v1/characters/states");
+  expect(stateFor(staleCharacter, service.id), "character activity stays unknown while health observation is stale").toBe("UNKNOWN");
+  expect(stateFor(staleCharacter, addedService.id), "service with no persisted observation stays UNKNOWN").toBe("UNKNOWN");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/office");
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-stale-count", "1", { timeout: 15_000 });
+  await page.getByTestId("office-service-phase8-office-fixture").click();
+  await expect(page.locator("[data-health-state=STALE]")).toHaveAttribute("data-health-state", "STALE");
+  await expect(page.locator(".office-facts")).toContainText("STALE");
+  await page.screenshot({ path: join(evidence, "phase8-live-office-stale-desktop.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect.poll(() => page.locator(".sidebar").evaluate((sidebar) => sidebar.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-stale-count", "1");
+  await expect(page.locator(".office-facts")).toContainText("STALE");
+  await page.locator(".office-facts").scrollIntoViewIfNeeded();
+  await page.locator(".office-facts").screenshot({ path: join(evidence, "phase8-live-office-stale-mobile.png"), style: ".user-chip { visibility: hidden !important; }" });
+  await page.locator(".office-facts").scrollIntoViewIfNeeded();
+  await writeFile(join(evidence, "phase8-office-stale-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_id: service.id, service_health_state: staleService.health_state, character_activity_state: stateFor(staleCharacter, service.id), unknown_service_activity_state: stateFor(staleCharacter, addedService.id), data_stale_event: staleEvents.items.some((event) => event.event_type === "DATA_STALE" && event.new_state === "STALE"), healthy_recovery_event: staleEvents.items.some((event) => event.event_type === "SERVICE_RECOVERED" && event.new_state === "HEALTHY"), fixture_collection_paused: true, browser_screenshots: ["phase8-live-office-stale-desktop.png", "phase8-live-office-stale-mobile.png"], external_services: false }, null, 2)}\n`, "utf8");
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), simultaneous_service_states: { primary: stateFor(simultaneousStates, service.id), secondary: stateFor(simultaneousStates, idleService.id), added: stateFor(simultaneousStates, addedService.id), source: "SQLite-backed live API observations" }, browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "IDLE", service_id: idleService.id, viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }, { state: "SIMULTANEOUS_SUCCESS_WORKING_UNKNOWN", viewport: "desktop+mobile" }, { state: "STALE_SEPARATE_FROM_UNKNOWN", viewport: "desktop+mobile" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
 });

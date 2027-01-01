@@ -44,6 +44,7 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
     recover = True
     task_state = "IDLE"
     task_states = {}
+    stale_service_ids = set()
     calls = 0
     lock = threading.Lock()
 
@@ -66,9 +67,11 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
                 return
             payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
             task_states = payload.get("task_states")
+            stale_service_ids = payload.get("stale_service_ids")
             allowed_service_ids = {
                 "phase8-office-fixture",
                 "phase8-office-idle-fixture",
+                "phase8-office-added-fixture",
             }
             if task_states is not None and (
                 not isinstance(task_states, dict)
@@ -77,6 +80,13 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
                     value not in ("IDLE", "RUNNING", "SUCCESS")
                     for value in task_states.values()
                 )
+            ):
+                self.send_response(422)
+                self.end_headers()
+                return
+            if stale_service_ids is not None and (
+                not isinstance(stale_service_ids, list)
+                or set(stale_service_ids) - allowed_service_ids
             ):
                 self.send_response(422)
                 self.end_headers()
@@ -92,6 +102,8 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
                     type(self).task_state = payload["task_state"]
                 if task_states is not None:
                     type(self).task_states = dict(task_states)
+                if stale_service_ids is not None:
+                    type(self).stale_service_ids = set(stale_service_ids)
             self.send_response(204)
             self.end_headers()
             return
@@ -139,6 +151,7 @@ def main() -> int:
     FixtureHandler.recover = scenario != "circuit"
     FixtureHandler.task_state = "IDLE"
     FixtureHandler.task_states = {}
+    FixtureHandler.stale_service_ids = set()
     FixtureHandler.calls = 0
     fixture = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
     fixture_thread = threading.Thread(target=fixture.serve_forever, daemon=True)
@@ -218,6 +231,14 @@ def main() -> int:
 
         if scenario == "office":
             service_engine.observe_service = observe_test_office_service
+            original_next_due = service_engine._next_due
+
+            def next_due_except_stale_fixture(service, latest):
+                with FixtureHandler.lock:
+                    paused = service.id in FixtureHandler.stale_service_ids
+                return False if paused else original_next_due(service, latest)
+
+            service_engine._next_due = next_due_except_stale_fixture
         Base.metadata.create_all(app.state.engine)
         with app.state.session_factory.begin() as session:
             session.add(
@@ -322,6 +343,9 @@ def main() -> int:
             server.should_exit = True
             thread.join(timeout=10)
             app.state.engine.dispose()
+            if scenario == "office":
+                service_engine.observe_service = original_observe_service
+                service_engine._next_due = original_next_due
             fixture.shutdown()
             fixture.server_close()
             fixture_thread.join(timeout=5)
