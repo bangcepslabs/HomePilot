@@ -369,5 +369,5 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 2027-01-01 정기 운영 보고서 상태
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| 보고서 자동화 실행 상태 API/UI | 구현, 로컬 검증 통과 | scheduler가 상태를 별도 최소 projection으로 원자 기록한다. 관리자 전용 API는 경로·본문·digest·오류 원문을 공개하지 않고 freshness/손상 상태를 구분한다. Preferences 상태 카드, API 계약 25개, fake-Docker script test, Bash syntax, Compose config, frontend Vitest 44·typecheck·ESLint·build·desktop/mobile E2E 통과. 새 SHA의 Linux CI는 확인 대기. |
+| 보고서 자동화 실행 상태 API/UI | 구현, 로컬 및 원격 검증 통과 | scheduler가 상태를 별도 최소 projection으로 원자 기록한다. 관리자 전용 API는 경로·본문·digest·오류 원문을 공개하지 않고 freshness/손상 상태를 구분한다. API 계약 25개, fake-Docker script test, Bash syntax, Compose config, frontend Vitest 44·typecheck·ESLint·build·desktop/mobile E2E 통과. SHA `479e778acb6fa0b1dc85bfab0b337f1cba9b91bf`에서 기본 CI [53101054090](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054090), Linux deployment [53101054094](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054094), Docker/security [53101054060](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054060) 전체 성공. Full Soak은 수동 조건으로 skip. Ubuntu systemd 운영 적용은 미검증. |
 | 전체 Goal | 미완료 | AI Runner/Executor 운영 경계, 사무실 이동·동적 충돌, 하드웨어 GPU/30FPS, Ubuntu 장기 자동화 검증과 Full Soak이 남아 있다. |
