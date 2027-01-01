@@ -48,7 +48,7 @@
 | 24 | 캐릭터 이름·역할 설정 | 완료 | 브라우저 localStorage에 보관한다. 계정 간 동기화는 제공하지 않는다. |
 | 25 | 방 구성 편집 | 부분 구현 | 사무실 편집 모드에서 캐릭터 좌석을 드래그하거나 키보드로 이동하고 브라우저에 저장·복원한다. 겹침 및 고정 obstacle을 검사한다. 방 크기·가구 배치, 모든 sprite/furniture polygon의 전면 충돌 편집은 없다. |
 | 26 | 사용자별 위젯·화면 설정 | 부분 구현 | 일부 대시보드와 사무실 설정을 로컬에 보관한다. 서버 기반 사용자 프로필 동기화는 없다. |
-| 27 | 분리형 제품 데모 | 부분 구현 | 독립 Compose와 loopback 포트로 실행된다. 15개 시나리오는 브라우저 fixture이며 실제 API/DB 관측값이 아니다. |
+| 27 | 분리형 제품 데모 | 부분 구현 | 독립 Compose와 loopback 포트로 실행된다. 기존 15개 시나리오는 브라우저 fixture다. 별도 Linux CI Integration Demo는 실제 FastAPI·격리 SQLite·수집기·loopback fixture를 사용해 3개 서비스의 SUCCESS/WORKING/UNKNOWN 동시 상태 및 화면 projection을 검증했다(SHA `3684f65`, Linux run [53130934720](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934720)). 실제 운영 서비스 작업 상태와 장애/복구 자동화는 검증하지 않았다. |
 
 ## 운영 전 별도 확인
 

@@ -943,4 +943,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 실제 Backend Integration Demo는 임시 FastAPI/SQLite와 loopback fixture를 사용했지만 두 번째·세 번째 서비스가 함께 서로 다른 확인 상태를 갖는 화면 증거는 없었다. 테스트 fixture에 서비스별 작업 상태를 제어하는 로컬 전용 경로를 추가하고, 실제 관측 저장 및 CharacterState API가 세 서비스를 각각 `SUCCESS`, `WORKING`, `UNKNOWN`으로 projection하도록 브라우저 E2E를 확장했다. DB 직접 삽입과 API 응답 가로채기는 사용하지 않는다.
 - desktop/mobile 접근성 서비스 목록에서 세 상태를 확인하고 고유 외형 배치를 증거로 캡처한다. 임시 SQLite/관리자와 loopback fixture만 사용하며 외부 AI 호출은 하지 않는다. 신규 캡처는 Linux workflow Artifact의 run별 격리 폴더에 저장한다.
 - 로컬 Python 3.14 환경에는 SQLAlchemy가 없어 실제 FastAPI harness와 전체 backend pytest를 실행할 수 없었다. Python compileall, frontend ESLint, Playwright test discovery는 통과했다. 전체 통합 검증은 push-triggered Linux Deployment Checks에서 확인한다. 이 기능은 workflow 성공 전까지 검증 미완료다.
-- 최초 Linux Deployment run `53130313861`에서는 API가 세 상태를 반환했지만 사무실 화면의 기존 React Query 캐시가 자동 갱신되기 전에 테스트가 옛 `IDLE` 텍스트를 확인해 실패했다. polling timeout은 늘리지 않고, API 상태를 먼저 확인한 뒤 E2E가 페이지를 다시 불러 최신 API 상태를 렌더하도록 수정했다. 이 수정 자체의 CI 검증은 아직 대기 중이다.
+- 최초 Linux Deployment run `53130313861`에서는 API가 세 상태를 반환했지만 사무실 화면의 기존 React Query 캐시가 자동 갱신되기 전에 테스트가 옛 `IDLE` 텍스트를 확인해 실패했다. polling timeout은 늘리지 않고, API 상태를 먼저 확인한 뒤 E2E가 페이지를 다시 불러 최신 API 상태를 렌더하도록 수정했다.
+
+### 2027-01-01 실제 API 다중 상태 E2E 원격 검증 완료
+
+- 수정 SHA `3684f65be26fc028d3e59c35b740bf7bf5600156`에서 기본 CI [53130934656](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934656), Docker 통합·보안 [53130934589](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934589), Linux 배포 사전 검증 [53130934720](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934720)이 전부 성공했다.
+- 기본 CI: pytest 253 passed/1 skipped, compileall/Ruff/runtime·dev pip-audit/Compose/runtime 이미지 검사 성공. Frontend npm audit, typecheck, ESLint, Vitest 49개, production build 성공. Playwright 49 passed/3 conditional skip, offline E2E 2 passed.
+- Linux `browser-integration-demo`: 실제 FastAPI·격리 SQLite·수집기·loopback fixture 사용, `office` 시나리오 1 passed와 해당 없는 recovery 시나리오 1 skipped, browser exit code 0. API에서 세 서비스 `SUCCESS`, `WORKING`, `UNKNOWN`을 확인하고 최신 페이지 재조회 후 desktop/mobile 화면을 확인했다. Executor 호출 0, Worker 예상 밖 오류 0. 증거는 GitHub Actions run `53130934720` artifact에 저장됐다.
+- Docker/security workflow는 daemon AuthZ, Docker integration의 collector 중단·복구 및 재생성 테스트, Gitleaks checkout 1 commit/약 4.06 MB/leak 0, runtime/dev pip-audit, runtime·Collector Trivy(High/Critical 0), CycloneDX image SBOM 두 건을 성공했다. Full Soak은 수동 실행 조건으로 skip됐으며 Trivy DB revision 값은 이 결과에서 별도 기록하지 않았다.
+- 제한: 이 E2E는 운영 서비스의 실제 작업 상태나 장애/복구 전이가 아닌 격리된 다중 서비스 상태 표시를 검증한다. 전체 Git 이력 Gitleaks, GPU/30FPS, Ubuntu 운영 환경, Phase 9 장기 검증 및 Full Soak은 미완료다. 전체 Goal은 계속 진행한다.

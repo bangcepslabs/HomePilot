@@ -4,8 +4,8 @@
 
 | # | 영역 | 현재 평가 | 다음 확인 |
 | ---: | --- | --- | --- |
-| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 두 가지 작업 frame을 느리게 전환하고, 추가 24종도 idle·working·walking atlas를 갖는다. WARNING에는 약한 지속 자세 움직임, ERROR에는 상태 진입 시 감쇠하는 흔들림을 추가했다. reduced-motion에서는 기본 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. 실제 FastAPI/SQLite integration demo는 이전까지 1개 상태의 전이를 증명했다. 이번 변경에서 3개 서비스가 실제 관측 기반 SUCCESS/WORKING/UNKNOWN을 동시에 표시하는 E2E를 추가했으며 현재 CI 검증 대기다. 부분 완료 | 실제 API multi-service 브라우저 E2E CI 결과, 전신 역할 애니메이션 품질, 임의 배치 동시 충돌 및 실제 GPU와 장기 자원 측정 |
-| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경과 작업/회의/서버실/라운지 장면, 사용자 배치 편집·브라우저 저장/복원, 모바일 pinch zoom을 제공한다. 5개 IDLE fixture의 회의실 왕복 및 라운지 이동을 desktop/mobile 실제 Chromium 캔버스에서 확인했다. 라운지 이동은 시각 장식으로 명시되며 API 상태는 유지된다. 고정 가구·책상 동선은 AABB와 5/10/30개 model 표본 테스트로 확인. 복귀 scheduler가 겹치는 궤적만 지연하고 분리된 경로를 동시에 시작하는지 좌석 10쌍, 교차 경로, 분리된 30개 경로, 커스텀 5/10/30 배치에서 방문 캐릭터 1명의 복귀와 나머지 캐릭터 대기를 단위 검증했다. 부분 완료 | 독립 방 navigation, 실제 업무 의미에 따른 공간 상호작용, 이미지 전역 정확 polygon, 실제 FastAPI 다중 서비스 동시 상태전이와 모든 저장 배치 충돌 |
+| 1 | 가상 사무실과 기본 캐릭터 상태 | 원본 6종 3포즈와 추가 24종 고유 외형으로 총 30종 구성, 최대 30개 서비스 자동 배정, 수동 선택 저장/복원. 30종 모두 두 가지 작업 frame을 느리게 전환하고, 추가 24종도 idle·working·walking atlas를 갖는다. WARNING에는 약한 지속 자세 움직임, ERROR에는 상태 진입 시 감쇠하는 흔들림을 추가했다. reduced-motion에서는 기본 포즈로 고정한다. UNKNOWN/STALE 의미는 유지한다. SHA `3684f65`에서 실제 FastAPI/SQLite 관측 기반 3개 서비스의 SUCCESS/WORKING/UNKNOWN 동시 표시 E2E와 전체 Linux CI를 확인했다. 부분 완료 | 전신 역할 애니메이션 품질, 임의 배치 동시 충돌 및 실제 GPU와 장기 자원 측정 |
+| 2 | 사무실 구역·배치·장면 | 픽셀 아트 day/night 배경과 작업/회의/서버실/라운지 장면, 사용자 배치 편집·브라우저 저장/복원, 모바일 pinch zoom을 제공한다. 5개 IDLE fixture의 회의실 왕복 및 라운지 이동을 desktop/mobile 실제 Chromium 캔버스에서 확인했다. 라운지 이동은 시각 장식으로 명시되며 API 상태는 유지된다. 고정 가구·책상 동선은 AABB와 5/10/30개 model 표본 테스트로 확인. 복귀 scheduler가 겹치는 궤적만 지연하고 분리된 경로를 동시에 시작하는지 좌석 10쌍, 교차 경로, 분리된 30개 경로, 커스텀 5/10/30 배치에서 방문 캐릭터 1명의 복귀와 나머지 캐릭터 대기를 단위 검증했다. 부분 완료 | 독립 방 navigation, 실제 업무 의미에 따른 공간 상호작용, 이미지 전역 정확 polygon, 실제 API 상태 전이를 업무 기반 이동으로 연결하고 모든 저장 배치 충돌을 확인 |
 | 3 | 캐릭터 서비스 상태 연동 | 구현, 실제 운영 미검증 | 운영 adapter 상태 품질 확인 |
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
@@ -384,7 +384,15 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 실제 FastAPI/SQLite 다중 서비스 상태 반영 | 부분 완료, 로컬 Chromium 통과 | 격리 loopback fixture 두 개를 실제 수집기와 SQLite에 등록했다. 주 서비스는 IDLE → WORKING → SUCCESS로 전이하고 동료 서비스는 각 표본에서 IDLE을 유지했다. 두 서비스 화면을 번갈아 선택해 작업 중/휴식 중 표기도 확인했다. |
 | 실제 API 기반 서비스 추가와 사무실 자동 배치 | 검증 통과 | 세 번째 fixture 서비스를 실제 API로 추가한 뒤 사무실 요약 3개 등록 서비스 및 3개 외형, desktop/mobile 폭을 확인했다. 최초 통과, 재실행, 동료 UI 검증 JSON/PNG는 `artifacts/verification/phase8/integration/office-multistate-20270101-final/`, `...-final-rerun/`, `...-ui-rerun/`에 있다. |
-| 전체 Goal 완료 상태 | 미완료 | 실제 운영 작업 상태 adapter, 전체 캐릭터의 동시 이동과 임의 배치 충돌, AI Runner OS 격리, 운영 Docker 권한 경계/Executor, GPU 30FPS 및 Phase 9 장기 검증이 남아 있다. 변경 SHA의 CI도 아직 실행 전이다. |
+| 전체 Goal 완료 상태 | 미완료 | 실제 운영 작업 상태 adapter, 전체 캐릭터의 동시 이동과 임의 배치 충돌, AI Runner OS 격리, 운영 Docker 권한 경계/Executor, GPU 30FPS 및 Phase 9 장기 검증이 남아 있다. |
+
+### 2027-01-01 실제 API 다중 서비스 E2E 및 원격 CI
+
+- SHA `3684f65be26fc028d3e59c35b740bf7bf5600156`의 기본 CI [53130934656](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934656), Docker 통합·보안 [53130934589](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934589), Linux 배포 사전 검증 [53130934720](https://github.com/bangcepslabs/HomePilot/actions/runs/53130934720)이 모두 전체 성공했다.
+- 기본 CI: Backend pytest 253 passed/1 skipped, compileall, Ruff, runtime/dev pip-audit, Compose profiles, runtime build/Trivy, frontend npm audit/typecheck/ESLint/Vitest 49개/build, Playwright 49 passed/3 conditional skip, offline E2E 2 passed. 로컬 Linux workflow 실 API/SQLite 사무실 시나리오는 1 passed/1 irrelevant skip로 완료됐다.
+- Docker 통합·보안: Gitleaks checkout에서 1 commit/약 4.06 MB, leak 0; runtime/dev pip-audit 무취약점; runtime 및 Collector Trivy workflow 성공(High/Critical 0); 두 CycloneDX 이미지 SBOM 생성; daemon AuthZ와 collector 중단·복구·재생성 검증 성공. Full Soak은 수동 workflow라 skip했다.
+- Linux 배포 사전 검증에서는 실제 API가 세 서비스 상태 `SUCCESS`, `WORKING`, `UNKNOWN`을 projection하고 desktop/mobile의 접근성 목록이 표시하는 것을 검증했다. 캡처/정제 JSON은 run `53130934720` artifact에 있다. 장애/복구 전이가 아니라 상태 동시 표시와 서비스 추가 흐름 검증이다.
+- 전체 Git 이력 Gitleaks, Trivy DB revision, 실제 GPU/30FPS, 전체 캐릭터 동적 충돌, Ubuntu 운영 환경 및 Full Soak은 여전히 미완료다.
 
 
 ### 2027-01-01 복구 workflow 시각화 증거
