@@ -8,6 +8,6 @@ The HMAC request key, Executor target allowlist, Docker target/container allowli
 
 ## Evidence and limits
 
-The Linux integration test uses an isolated fake mTLS Docker HTTPS endpoint and a separate Executor process. It verifies one fixed restart request, then restarts the Executor with the same replay database and verifies rejection of the same request ID. No production Docker daemon is contacted.
+The Linux integration test uses an isolated fake mTLS Docker HTTPS endpoint and a separate Executor process. It verifies one fixed restart request, rejects an unlisted service and stale target fingerprint without contacting the Docker endpoint, then restarts the Executor with the same replay database and rejects the same request ID. No production Docker daemon is contacted.
 
 Windows does not have the OpenSSL certificate generator, so the mTLS process test is skipped locally. The Linux GitHub Actions result must be checked separately. This implementation does not provide an independent OS sandbox, a production daemon permission boundary, independent human approval proof or production activation. Production Executor and automatic recovery remain disabled.

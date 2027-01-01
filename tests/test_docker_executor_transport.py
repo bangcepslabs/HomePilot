@@ -451,12 +451,16 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         process.wait(timeout=3)
 
     command = envelope(ExecutorAction.RESTART, mode="AUTOMATIC")
-    request_body = json.dumps(
-        {
-            "envelope": command.model_dump(mode="json"),
-            "signature": sign(command, controller_key),
-        }
-    )
+
+    def signed_payload(item):
+        return json.dumps(
+            {
+                "envelope": item.model_dump(mode="json"),
+                "signature": sign(item, controller_key),
+            }
+        )
+
+    request_body = signed_payload(command)
 
     def send(payload):
         connection = http.client.HTTPConnection(
@@ -478,6 +482,17 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
     try:
         assert send(request_body) == (200, {"result": "executed"})
         docker_route = f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
+        assert Handler.requested == [docker_route]
+        unlisted_service = command.model_copy(update={"service_id": "other-service"})
+        assert send(signed_payload(unlisted_service)) == (
+            403,
+            {"result": "denied", "reason": "policy_rejected"},
+        )
+        stale_fingerprint = command.model_copy(update={"target_fingerprint": "b" * 64})
+        assert send(signed_payload(stale_fingerprint)) == (
+            403,
+            {"result": "denied", "reason": "policy_rejected"},
+        )
         assert Handler.requested == [docker_route]
     finally:
         stop_executor_process(process)
