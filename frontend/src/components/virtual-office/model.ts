@@ -744,20 +744,12 @@ export function resolveOfficeLayout(
   };
 }
 
-/** Complete a saved layout once so later service additions cannot reshuffle existing desks. */
-export function completeOfficePositions(
-  ids: string[],
-  saved: Record<string, OfficePosition>,
-  columns = 5,
-  decorations = true,
-): Record<string, OfficePosition> {
-  const layout = resolveOfficeLayout(ids, saved, columns, decorations);
-  const completed: Record<string, OfficePosition> = {};
-  ids.forEach((id, index) => {
-    const position = layout.positions[index];
-    if (id && position) completed[id] = position;
-  });
-  return completed;
+/** Preserve the user's existing sequence and append newly registered services. */
+export function completeOfficeOrder(ids: string[], savedOrder: string[]): string[] {
+  const active = new Set(ids);
+  const order = savedOrder.filter((id) => active.has(id));
+  const ordered = new Set(order);
+  return [...order, ...ids.filter((id) => !ordered.has(id))];
 }
 
 export function automaticCharacterAppearances(ids: string[]): Map<string, number> {

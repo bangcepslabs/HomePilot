@@ -159,6 +159,8 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await expect(page.getByText("확인된 작업 중")).toHaveCount(0);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  const initialOrder = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.order);
+  expect(initialOrder).toEqual(["blogpilot-fixture"]);
   await page.getByTestId("office-zoom-in").click();
   await expect(page.getByText("115%")).toBeVisible();
   await page.getByRole("button", { name: "화면 맞춤" }).click();
@@ -174,7 +176,6 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.mouse.up();
   await page.getByTestId("office-layout-save").click();
   const savedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
-  expect(savedLayout["blogpilot-fixture"]).toBeDefined();
   expect(savedLayout["blogpilot-fixture"].x).toBeGreaterThan(600);
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
@@ -188,10 +189,9 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
   const expandedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
+  const expandedOrder = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.order);
+  expect(expandedOrder).toEqual(["blogpilot-fixture", "new-api-service"]);
   expect(expandedLayout["blogpilot-fixture"]).toEqual(nudgedLayout["blogpilot-fixture"]);
-  expect(expandedLayout["new-api-service"]).toBeDefined();
-  expect(Math.abs(expandedLayout["blogpilot-fixture"].x - expandedLayout["new-api-service"].x) >= 128
-    || Math.abs(expandedLayout["blogpilot-fixture"].y - expandedLayout["new-api-service"].y) >= 108).toBe(true);
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/office-fixture-${test.info().project.name}.png`, fullPage: true });
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

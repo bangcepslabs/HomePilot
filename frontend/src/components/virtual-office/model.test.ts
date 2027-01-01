@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficePositions, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -549,19 +549,21 @@ describe("virtual office status mapping", () => {
     expect(positions.every((position, index) => isOfficePositionAvailable(position, positions.slice(0, index)))).toBe(true);
     expect(positions[2]).toBeDefined();
   });
-  it("keeps automatically assigned desks stable when services are added or reordered", () => {
+  it("appends newly registered services without reshuffling saved desks or ignoring column settings", () => {
     for (const count of [5, 10, 30]) {
       const originalIds = Array.from({ length: count }, (_, index) => `service-${index}`);
-      const initial = completeOfficePositions(originalIds, {});
-      const reorderedWithNew = ["a-new-service", ...[...originalIds].reverse()];
-      const updated = completeOfficePositions(reorderedWithNew, initial);
+      const initialOrder = completeOfficeOrder(originalIds, []);
+      const initialLayout = resolveOfficeLayout(initialOrder, {}, 3);
+      const newServiceFirstInApiOrder = ["new-service", ...[...originalIds].reverse()];
+      const updatedOrder = completeOfficeOrder(newServiceFirstInApiOrder, initialOrder);
+      const updatedLayout = resolveOfficeLayout(updatedOrder, {}, 3);
 
-      for (const id of originalIds) expect(updated[id], `${count} services: ${id}`).toEqual(initial[id]);
-      const updatedPositions = reorderedWithNew.map((id) => updated[id]!);
-      expect(updatedPositions.every((position, index) => isOfficePositionAvailable(
+      expect(updatedOrder).toEqual([...originalIds, "new-service"]);
+      expect(updatedLayout.positions.slice(0, count)).toEqual(initialLayout.positions);
+      expect(updatedLayout.positions.every((position, index) => isOfficePositionAvailable(
         { x: position.x, y: position.y + 45 },
-        updatedPositions.slice(0, index).map((other) => ({ x: other.x, y: other.y + 45 })),
-        officeCollisionObstacles(resolveOfficeLayout(reorderedWithNew, updated).height),
+        updatedLayout.positions.slice(0, index).map((other) => ({ x: other.x, y: other.y + 45 })),
+        officeCollisionObstacles(updatedLayout.height),
       )), `${count} services: automatic allocation collision`).toBe(true);
     }
   });
