@@ -595,3 +595,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거와 한계 |
 |---|---|---|
 | 책상 복귀 마지막 구간 | 부분 개선 | 복귀 route 뒤에 무검사로 붙던 exit→home 선분의 좁은 가구 충돌을 재현하고 4 px swept 검사로 막았다. Frontend Vitest 60개, typecheck, ESLint, build 통과. 임의 사용자 배치 전수 및 이동 캐릭터 상호 충돌은 미검증이다. |
+
+### 2027-01-02 성능 실험 판정
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 캐릭터 그림자 공유 텍스처 | 실험 후 미채택 | 동일 renderer 절차의 30서비스 측정: desktop 34.03→34.05ms, mobile 34.53→34.48ms. 유의미한 일관 개선이 없어 기존 Graphics 구현을 유지했다. JSON 및 캡처는 `artifacts/verification/experiments/office-shadow-sprite/`에 보존. SwiftShader 결과이며 물리 GPU 및 목표 30FPS 증거가 아니다. |

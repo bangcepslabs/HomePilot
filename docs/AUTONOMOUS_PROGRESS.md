@@ -1160,3 +1160,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 2027-01-02 책상 복귀 마지막 구간 충돌 검사
 - 기존 planOfficeReturnRoute는 경로 탐색이 끝난 뒤 exit→home 선분을 별도 확인 없이 붙였다. 좁은 가구 collider를 통과하는 회귀 테스트를 재현하고, 출발 경로와 같은 4 px swept 검사로 안전하지 않은 책상 출구를 제외했다.
 - Frontend 전체 Vitest 60개, typecheck, ESLint, production build가 통과했다. 이 변경은 반환 구간에 한정되며 사용자 임의 배치 전수 및 이동 캐릭터 상호 충돌을 증명하지 않는다. Goal은 미완료다.
+
+### 2027-01-02 공유 그림자 텍스처 성능 실험 (채택 안 함)
+
+- 30개 캐릭터에 개별 Pixi Graphics 타원 그림자를 그리는 대신, 하나의 생성 텍스처를 공유하는 Sprite 그림자로 교체한 실험 빌드를 측정했다. 증거는 `artifacts/verification/experiments/office-shadow-sprite/`에 JSON 두 개와 5/10/30 데스크톱·모바일 PNG 여섯 개로 보존했다.
+- 기존 8×1초 renderer 측정기를 그대로 사용했다. Windows Chromium ANGLE SwiftShader, 1440×1000, desktop DPR 1/mobile DPR 3, 2초 warmup, 장면마다 8개 표본 조건이다. 물리 GPU가 아닌 소프트웨어 렌더러 결과다.
+- 30서비스 desktop 평균 frame time은 기존 34.03ms에서 34.05ms, mobile은 34.53ms에서 34.48ms였다. 평균 ticker FPS는 desktop 28.75, mobile 30.00이었다. 변화가 작고 일관된 이득이 없어 그림자 교체는 소스에 채택하지 않았다. 초기 렌더 영역 제한 외에 30FPS 목표를 달성한 것으로 보지 않는다.
+- 실험 중 dashboard Playwright 전체는 51 passed, 3 conditional skipped로 끝났다. Vitest 60, TypeScript typecheck, ESLint도 통과했다. 전체 E2E가 기존 제품 캡처 경로 일부를 다시 썼으나, 시작 전 상태와 대조해 해당 추적 캡처 10개를 기준 커밋 상태로 복원했다. 이전 사용자 수정·미추적 파일은 건드리지 않았다.
+- 다음 성능 작업은 더 작은 효과의 개별 primitive 교체를 반복하지 않고, SwiftShader GPU-process 부하가 높은 점을 바탕으로 draw-call/texture upload 프로파일링 또는 하드웨어 GPU가 있는 별도 측정 환경을 마련해야 한다. 현재 하드웨어에서 안정적인 30FPS 및 실제 GPU 수치는 미검증이다.
