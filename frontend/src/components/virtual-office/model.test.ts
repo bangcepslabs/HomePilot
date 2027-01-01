@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -29,6 +29,18 @@ describe("virtual office status mapping", () => {
   it("flips a sprite without replacing its fitted atlas scale", () => {
     expect(characterFacingScale(0.234375, 1)).toBe(0.234375);
     expect(characterFacingScale(0.234375, -1)).toBe(-0.234375);
+  });
+
+  it("adds subtle staggered breathing only to stationary idle poses", () => {
+    const resting = idleBreathingFrame(0, 0);
+    const later = idleBreathingFrame(1_100, 0);
+    const otherCharacter = idleBreathingFrame(0, 1);
+    expect(resting.scaleY).toBeGreaterThanOrEqual(0.992);
+    expect(resting.scaleY).toBeLessThanOrEqual(1.008);
+    expect(Math.abs(resting.bobY)).toBeLessThanOrEqual(0.45);
+    expect(later).not.toEqual(resting);
+    expect(otherCharacter).not.toEqual(resting);
+    expect(idleBreathingFrame(0, 0)).toEqual(resting);
   });
 
   it("gives WARNING character status a subtle, deterministic motion", () => {

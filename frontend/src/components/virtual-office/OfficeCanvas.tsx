@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -573,13 +573,15 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               : item.idleTexture;
             if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;
             const stride = frame.walking ? Math.abs(Math.sin(idleElapsed / 125 + item.index * 1.7)) : 0;
-            setPositionIfChanged(item.sprite, frame.x, frame.y - stride * 3.2);
-            setScaleIfChanged(item.sprite, characterFacingScale(item.baseScaleX, frame.facing), item.baseScaleY * (1 + stride * 0.035));
+            const idleBreathing = frame.walking ? { scaleY: 1, bobY: 0 } : idleBreathingFrame(idleElapsed, item.index);
+            setPositionIfChanged(item.sprite, frame.x, frame.y - stride * 3.2 + idleBreathing.bobY);
+            setScaleIfChanged(item.sprite, characterFacingScale(item.baseScaleX, frame.facing), item.baseScaleY * (1 + stride * 0.035) * idleBreathing.scaleY);
             const rotation = item.baseRotation + (frame.walking ? Math.sin(idleElapsed / 125 + item.index * 1.7) * 0.035 : 0);
             if (item.sprite.rotation !== rotation) item.sprite.rotation = rotation;
             if (item.shadow) {
               setPositionIfChanged(item.shadow, frame.x, frame.y);
-              setScaleIfChanged(item.shadow, frame.walking ? 1 - stride * 0.08 : 1, frame.walking ? 1 - stride * 0.08 : 1);
+              const shadowScale = frame.walking ? 1 - stride * 0.08 : 1 + (idleBreathing.scaleY - 1) * 0.25;
+              setScaleIfChanged(item.shadow, shadowScale, shadowScale);
             }
             if (journey && (journey.current.x !== frame.x || journey.current.y !== frame.y)) journey.current = { x: frame.x, y: frame.y };
             if (item.label) {

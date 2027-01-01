@@ -84,6 +84,13 @@ export function walkingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   return Math.floor(elapsedMs / 180 + index * 1.7) % 2 === 0 ? 0 : 1;
 }
 
+/** Small, individually phased breathing motion for a stationary IDLE character. */
+export function idleBreathingFrame(elapsedMs: number, index: number): { scaleY: number; bobY: number } {
+  const phase = elapsedMs * (2 * Math.PI / 5_200) + index * 1.73;
+  const breath = Math.sin(phase);
+  return { scaleY: 1 + breath * 0.008, bobY: breath * 0.42 };
+}
+
 /** Slow, staggered work-pose changes remain separate from walking cadence. */
 export function workingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   const cycleMs = 2_400;

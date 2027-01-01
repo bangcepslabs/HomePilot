@@ -1042,3 +1042,16 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 사용자 배치를 바꿀 때 진행 중인 캐릭터 복귀 경로를 새 책상 위치로 재계획하는 코드가 일반 복귀 경로의 충돌 스케줄러를 우회했다. 둘 이상의 복귀 경로가 교차하면 같은 시각에 겹칠 수 있어, 레이아웃 변경으로 재계획하는 경로를 일괄 예약하고 이미 진행 중인 복귀 경로와 충돌하지 않도록 했다. 안전한 경로를 계산할 수 없으면 해당 캐릭터를 현재 위치에 멈춰 두며 검증되지 않은 경로로 진행시키지 않는다. 같은 상태인 기존 여정만 재계획해 동시 API 상태 변경은 기존 상태 전이 흐름이 처리한다.
 - 배치 예약 단위 테스트는 구현 전 실패(`scheduleOfficeReturnBatch` 미구현), 구현 후 43개 모델 테스트 전체 통과했다. 전체 frontend Vitest 52개, TypeScript typecheck, ESLint, production build 및 기존 재배치 Playwright desktop/mobile 2개가 통과했다. Playwright fixture 실행 중 선택적 backend endpoint loopback 연결 거부가 로그에 있었으며 이 검증은 mock UI 흐름이다.
 - 검증 중 별도로 추가한 “항상 복귀 보행자가 있어야 한다”는 E2E assertion은 이 시나리오가 그런 상태를 보장하지 않아 제거했다. 통과하지 않은 가정을 성공 근거로 사용하지 않았다. Backend/운영 서비스/Docker daemon은 사용하지 않았다. 전체 Goal은 미완료이며 임의 배치 전반의 충돌 검증, 업무에 따른 회의실/휴게실 이동, 실제 GPU/30FPS, 운영 권한 경계 및 장기 검증이 남아 있다.
+
+### 2027-01-02 30서비스 정적 책상 그래픽 캐시 A/B 및 원격 CI
+
+- SHA `2f0d4a58e706798d0597f96b28cfe7ba6b48a49b`의 기본 CI [53163282743](https://github.com/bangcepslabs/HomePilot/actions/runs/53163282743)와 Docker 통합·보안 [53163282709](https://github.com/bangcepslabs/HomePilot/actions/runs/53163282709)이 전체 성공했다. 기본 CI의 Backend pytest/Ruff/compileall/runtime·dev pip-audit/Compose/runtime Trivy 및 frontend typecheck/ESLint/Vitest/build/전체 Playwright/offline E2E가 성공했다. Docker workflow의 Gitleaks checkout, pip-audit, runtime·Collector Trivy, 두 CycloneDX 이미지 SBOM, Docker 통합/AuthZ도 성공했다. Trivy DB revision 및 전체 Git 이력 Gitleaks는 이 실행에서 별도로 확인한 증거가 아니다.
+- 30서비스 SwiftShader 목표를 위해 desk furniture와 health screen `Graphics`를 texture-cache로 바꾸는 실험을 동일 Playwright harness로 전후 측정했다. 5/10/30개별 2초 warmup 후 각 8×1초, desktop DPR 1과 mobile-emulation DPR 3, viewport 1440×1000을 사용했다. renderer는 두 조건 모두 SwiftShader였다. 원본·실험 JSON과 5/10/30 desktop/mobile PNG는 `artifacts/verification/experiments/office-static-cache/{before,after}/`에 보존했다.
+- 30서비스 평균 frame time은 desktop 34.01→34.13ms, mobile 34.43→34.20ms였다. 평균 sample p95는 desktop 33.41→41.71ms, mobile 41.76→43.75ms로 악화됐고, Chromium 전체 process CPU 평균은 desktop 602.3→676.9%, mobile 602.3→680.7%(논리 코어 한 개 기준)로 증가했다. 5·10서비스도 유의미한 frame-time 개선이 없었다. 따라서 캐시 실험은 폐기했고 현행 un-cached desk `Graphics` batching을 유지한다. 단일 호스트 측정이며 물리 GPU 성능을 뜻하지 않는다.
+- 현재 HEAD와 원격은 `2f0d4a58e706798d0597f96b28cfe7ba6b48a49b`로 일치한다. 이 실험은 최종 source diff를 남기지 않았다. 사용자 기존 작업 파일은 계속 보존한다. 전체 Goal은 미완료다.
+
+### 2027-01-02 정지 IDLE 캐릭터 호흡 모션
+
+- 책상 등에서 대기하는 IDLE 캐릭터에 5.2초 주기의 낮은 진폭 호흡 모션을 적용하고 캐릭터별 위상을 분산했다. 걷는 중에는 호흡 변형을 적용하지 않으며 서버/업무 상태는 바꾸지 않는다. 기존 reduced-motion 경로는 ticker를 중지하므로 이 동작도 함께 멈추고, 캐릭터별 애니메이션 설정의 기존 정지 동작도 유지한다.
+- Vitest 53개, TypeScript typecheck, ESLint, production build가 통과했다. 가상 사무실 Playwright 18개 중 17개 통과, 기존 조건부 pinch-zoom 1개 skip. desktop/mobile 5·10·30 서비스 장면과 상태 표현 시나리오를 포함했다. 선택적 backend API 연결은 이 fixture E2E의 범위가 아니다.
+- 이번 브라우저 회귀 테스트가 기존 추적 PNG/JSON 증거를 갱신했으나 해당 산출물은 테스트 전 clean 상태였음을 확인하고 원래 버전으로 복원했다. 새 기능 증거 캡처는 만들지 않았다. GPU/저사양 장치 및 이 변경의 장기 frame-time 영향은 측정하지 않았다. 전체 Goal은 미완료다.

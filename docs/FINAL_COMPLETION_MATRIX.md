@@ -492,3 +492,20 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 코드 SHA `071ebc791e8e62efb908deaa5f9f8fdbe423b8a5` 전체 CI | 성공 | 기본 CI [53159190942](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190942)와 Docker 통합·보안 [53159190886](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190886)가 전체 성공. Playwright, offline E2E, Backend, frontend, audit, Compose, Trivy, Gitleaks checkout, CycloneDX SBOM, Docker integration/AuthZ 성공. Full Soak은 수동 조건으로 skip, Linux deployment workflow는 미실행. |
 | 검증 범위 한계 | 미완료 | Gitleaks 전체 이력, Trivy DB revision, 운영 Ubuntu/Docker 권한, 실제 AI/Executor, 물리 GPU/30FPS 및 90분 Full Soak은 미검증이다. |
 | 전체 Goal | 미완료 | 기능 작업과 환경 검증 잔여 항목은 계속 유지한다. |
+
+### 2027-01-02 복귀 경로 재계획 및 정적 그래픽 캐시 측정
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| SHA `2f0d4a5` 전체 CI | 성공 | 기본 CI [53163282743](https://github.com/bangcepslabs/HomePilot/actions/runs/53163282743)와 Docker 통합·보안 [53163282709](https://github.com/bangcepslabs/HomePilot/actions/runs/53163282709) 전체 성공. Backend, frontend 전체 Playwright, audit, Compose, Trivy, Gitleaks checkout, CycloneDX SBOM, Docker/AuthZ 검증 포함. Full Soak은 수동 workflow 조건으로 실행하지 않았다. |
+| 정적 책상 그래픽 texture cache | 실험 후 미적용 | 30서비스 SwiftShader 평균 frame ms desktop 34.01→34.13, mobile 34.43→34.20; 평균 sample p95 desktop 33.41→41.71, mobile 41.76→43.75; 전체 Chromium process CPU desktop 602.3→676.9%, mobile 602.3→680.7%. 5/10에서도 유의미한 frame 개선 없음. cache 코드는 되돌렸고 before/after JSON·PNG를 `artifacts/verification/experiments/office-static-cache/`에 보존했다. |
+| 성능 해석 | 제한적 증거 | 두 profile 모두 Windows Chromium SwiftShader이고 동일 harness에서 측정했다. 물리 GPU나 저사양 실기기 결과가 아니며, p95 악화로 이 cache 방식은 기각했다. 30FPS 제품 목표는 계속 미달성이다. |
+
+### 2027-01-02 IDLE 대기 애니메이션 보완
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 정지 IDLE 호흡 모션 | 구현 및 로컬 검증 | 5.2초 저진폭 호흡과 캐릭터별 위상 분산. 걷기 상태에서는 비활성이고 reduced-motion 및 개별 모션 끄기 흐름을 따른다. 상태 모델은 변경하지 않았다. |
+| 프론트엔드 회귀 | 통과 | Vitest 53개, typecheck, ESLint, production build 성공. 사무실 Playwright 18개 중 17개 성공, 조건부 pinch-zoom 1개 skip. |
+| 성능/장치 검증 | 미완료 | 신규 frame-time 비교, 실제 GPU, 저사양 장치 측정은 하지 않았다. 30서비스 30FPS는 여전히 달성되지 않았다. |
+| 전체 Goal | 미완료 | 운영 권한 경계, 실제 GPU/목표 성능 및 장기 안정성 등 미완료 항목을 유지한다. |
