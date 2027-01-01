@@ -12,7 +12,7 @@
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
 | 7 | Docker 관제 | API/Collector/Gateway에 Docker Socket 미마운트. opt-in Compose profile의 Gateway가 hostname-verified mTLS와 daemon AuthZ deny readiness probe를 사용한다. 격리 Docker AuthZ integration test는 fixture 생성에만 명시적 admin subject를 준다. 기본 설정에서 unknown/admin subject는 거부된다. | Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, 명시적 admin subject의 daemon HTTP API 전권, Ubuntu 운영 검증 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
-| 9 | 서비스 adapter | 구조 및 일부 격리 검증 | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증 |
+| 9 | 서비스 adapter·의존 관계 | 구조·격리 검증. 최신 SHA `6998b04` Linux Deployment Checks [53182519015](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519015) 실제 FastAPI/SQLite 브라우저 E2E에서 서비스 상세 의존 관계 편집, API 저장, 새로고침 후 DB 조회 및 UI 복원을 확인했다. `TEST_FIXTURE` 선행 관측은 `untrusted_quality` blocker로 자동 복구 준비가 false를 유지한다. | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증, 운영 관측 품질 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
 | 11 | 규칙 기반 알림 | 구현, 격리 검증 | 외부 채널 계정 검증은 운영 보류 |
 | 12 | Telegram/ntfy 채널 | 비활성 및 Mock 범위 | 실제 계정 연동 별도 승인 |
@@ -30,7 +30,7 @@
 | 24 | 백업·복원·롤백·운영 보고 | Linux 격리 lifecycle, online backup, 단일 실행 lock, UTC 명시 백업/보고/복원검증 timer template, 제한된 보존 정리, 예약 작업 성공/실패 기록, 최근 30건 상태 CLI, 24시간 집계·서비스·incident·worker·backup 요약 보고. Linux runner calendar/service contract run `52813138548` 통과. 관리자 설정에서 Worker heartbeat SQLite 이력을 24시간·7일 원시 표본 또는 30일 48개 집계 버킷으로 조회·시각화 | Ubuntu systemd 활성화, 실제 저장소 내구성과 복원 훈련, 30일 실운영 데이터 추세 및 실제 timer 예약 실행 검증 |
 | 25 | Linux 배포 자동화 | 배포 스크립트, update candidate read-only check, systemd backup timer 준비 | Ubuntu 설치 경로·권한·timer/reboot 검증 |
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
-| 27 | 보안·SBOM·공급망 | 문서 포함 최종 SHA `f7c4908`의 Docker 통합·보안 run `52912738025` 전체 성공: Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon 검증 통과. 기본 CI run `52912738127`도 전체 성공 | 전체 Git 이력 Gitleaks, Trivy DB revision 및 Full Soak 미완료 |
+| 27 | 보안·SBOM·공급망 | 코드 SHA `6998b046f143d5e2fcff83fa1ed31e9628abf706`의 Docker 통합·보안 [53182519000](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519000) 전체 성공: checkout Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon 검증 통과. 기본 CI [53182519037](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519037)와 Linux deployment checks [53182519015](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519015)도 전체 성공 | 전체 Git 이력 Gitleaks, Trivy DB revision 및 Full Soak 미완료 |
 
 ### 2027-01-01 production renderer 계측 비용
 
