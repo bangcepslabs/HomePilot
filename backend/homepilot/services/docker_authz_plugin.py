@@ -69,7 +69,7 @@ def _upgrade_requested(headers: object) -> bool:
 def _collector_route_allowed(method: str, request_uri: str, headers: object) -> bool:
     if method != "GET" or _upgrade_requested(headers):
         return False
-    if "%" in request_uri or "\\" in request_uri or "#" in request_uri:
+    if _request_uri_is_noncanonical(request_uri):
         return False
     try:
         parsed = urlsplit(request_uri)
@@ -111,7 +111,7 @@ def _executor_route_allowed(
 ) -> bool:
     if method not in {"GET", "POST"} or _upgrade_requested(headers):
         return False
-    if "%" in request_uri or "\\" in request_uri or "#" in request_uri:
+    if _request_uri_is_noncanonical(request_uri):
         return False
     try:
         parsed = urlsplit(request_uri)
@@ -140,6 +140,17 @@ def _executor_route_allowed(
         except ValueError:
             return False
     return False
+
+
+def _request_uri_is_noncanonical(request_uri: str) -> bool:
+    # urllib.parse.urlsplit() strips tabs, CR, and LF before parsing. Reject the
+    # original bytes first so a malformed request cannot normalize into a route.
+    return (
+        "%" in request_uri
+        or "\\" in request_uri
+        or "#" in request_uri
+        or any(ord(character) < 0x20 or ord(character) == 0x7F for character in request_uri)
+    )
 
 
 def _load_executor_target_ids(path: str | None) -> set[str]:

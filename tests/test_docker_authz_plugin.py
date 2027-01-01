@@ -63,6 +63,9 @@ def test_collector_denies_noncanonical_paths_and_upgrade_requests():
         request(uri=f"/v1.41/containers/%2e%2e/{CONTAINER_ID}/json"),
         request(uri=f"/v1.41/containers/{CONTAINER_ID}/../json"),
         request(uri=f"/v1.41/containers/{CONTAINER_ID}/json?size=1"),
+        request(uri="/v1.41/containers/json?\tall=1&limit=200"),
+        request(uri="/v1.41/containers/json?all=1&limit=200\n"),
+        request(uri="\r/v1.41/containers/json?all=1&limit=200"),
         request(uri="http://daemon/v1.41/containers/json?all=1&limit=200"),
         request(
             uri=f"/v1.41/containers/{CONTAINER_ID}/json",
@@ -71,6 +74,22 @@ def test_collector_denies_noncanonical_paths_and_upgrade_requests():
         request(body="eyJIb3N0Q29uZmlnIjp7fX0="),
     )
     assert all(not authorize_request(item)[0] for item in requests)
+
+
+def test_collector_and_executor_deny_control_characters_in_raw_uri():
+    collector_uri = "/v1.41/containers/json?all=1&limit=200"
+    executor_uri = f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
+    for codepoint in (*range(0x20), 0x7F):
+        marker = chr(codepoint)
+        assert not authorize_request(request(uri=collector_uri + marker))[0]
+        assert not authorize_request(
+            request(
+                user=docker_authz_plugin.EXECUTOR_SUBJECT,
+                method="POST",
+                uri=executor_uri + marker,
+            ),
+            executor_target_ids={CONTAINER_ID},
+        )[0]
 
 
 def test_unix_unknown_and_unconfigured_admin_identity_are_denied():
@@ -184,6 +203,16 @@ def test_executor_identity_is_bound_to_exact_target_and_lifecycle_routes():
             method="POST",
             uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10",
             headers={"Upgrade": ["tcp"], "Connection": ["Upgrade"]},
+        ),
+        request(
+            user=docker_authz_plugin.EXECUTOR_SUBJECT,
+            method="POST",
+            uri=f"/v1.41/containers/{CONTAINER_ID}/restart?\tt=10",
+        ),
+        request(
+            user=docker_authz_plugin.EXECUTOR_SUBJECT,
+            method="POST",
+            uri=f"/v1.41/containers/{CONTAINER_ID}/restart?t=10\n",
         ),
     )
     for value in denied:

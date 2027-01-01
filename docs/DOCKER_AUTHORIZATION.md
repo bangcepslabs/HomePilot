@@ -49,3 +49,7 @@ POST/PUT/PATCH/DELETE/HEAD/OPTIONS/TRACE/CONNECT, start/stop/restart/delete/crea
 `DockerTLSExecutor`는 CA 검증과 hostname verification을 사용하는 mTLS HTTP transport다. exact service/fingerprint와 container ID를 먼저 비교하고 고정된 Docker API v1.41 lifecycle path만 요청한다. 자동 STOP 재검증, 응답 제한, timeout 및 UNKNOWN outcome mapping을 적용한다. `scripts/ci_docker_authz_integration.py`는 disposable nested daemon에서 별도 executor cert로 allowlisted inspect/stop/start/restart, 다른 ID와 create 거부를 검사한다. 이 검증은 CI runner 전용이며 실제 Ubuntu daemon을 대상으로 하지 않는다.
 
 Executor target allowlist를 바꾸면 AuthZ 플러그인과 adapter 모두에 같은 파일을 제공해야 한다. container 재생성 뒤 새로운 ID가 등록되지 않으면 제어 요청이 거부된다. 자동 발견값을 승인 없이 allowlist로 승격하지 않는다. 운영용 Executor service 배치와 systemd 실행, 인증서 발급/교체/폐기, Docker plugin 설치는 이번 변경으로 수행하지 않는다.
+
+### URI 원문 제어 문자 차단
+
+Collector 및 Executor 경로 검사는 URL 파서에 전달하기 전에 원문 URI의 C0 제어 문자와 DEL을 거부합니다. Python URL parser가 탭·CR·LF를 제거해 비정규 요청이 허용 경로로 정규화될 수 있는 동작을 차단합니다. 이 검사는 Docker AuthZ native gRPC 및 Upgrade stream 제한이나 운영 daemon 권한 경계 검증을 대신하지 않습니다.

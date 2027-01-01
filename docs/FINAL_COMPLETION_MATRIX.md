@@ -10,7 +10,7 @@
 | 4 | 작업 상태와 서비스 상태 분리 | 구현 | 신규 실제 adapter 계약에서 회귀 검증 |
 | 5 | UNKNOWN/STALE와 빈 상태 | UNKNOWN 작업 상태와 STALE 관측 freshness를 canvas 및 상세 패널에서 분리 표시. 1/5/10/30개 장면 높이를 마지막 행 텍스트까지 포함하고 fixture desktop/mobile E2E 통과 | enabled 서비스 실제 API 기반 상태 화면 확인, 장기 stale 전이 검증 |
 | 6 | 호스트 메트릭 및 이력 | 구현, Ubuntu 미검증 | Ubuntu host agent 측정 비교 |
-| 7 | Docker 관제 | API/Collector/Gateway에 Docker Socket 미마운트. opt-in Compose profile의 Gateway가 hostname-verified mTLS와 daemon AuthZ deny readiness probe를 사용한다. 격리 Docker AuthZ integration test는 fixture 생성에만 명시적 admin subject를 준다. 기본 설정에서 unknown/admin subject는 거부된다. | Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, 명시적 admin subject의 daemon HTTP API 전권, Ubuntu 운영 검증 |
+| 7 | Docker 관제 | API/Collector/Gateway에 Docker Socket 미마운트. opt-in Compose profile의 Gateway가 hostname-verified mTLS와 daemon AuthZ deny readiness probe를 사용한다. 격리 Docker AuthZ integration test는 fixture 생성에만 명시적 admin subject를 준다. 기본 설정에서 unknown/admin subject는 거부된다. Collector와 Executor 모두 원문 URI의 C0/DEL 제어 문자를 파서 정규화 전에 거부하며, 32개 ASCII 제어 문자 값 전체를 테스트한다. | Gateway compromise 이후 허용 권한, AuthZ native gRPC/Upgrade stream, 명시적 admin subject의 daemon HTTP API 전권, Ubuntu 운영 검증 |
 | 8 | 서비스 발견 | 격리 검증 범위 | 운영 목록 정확도·민감정보 검증 |
 | 9 | 서비스 adapter·의존 관계 | 구조·격리 검증. 최신 SHA `6998b04` Linux Deployment Checks [53182519015](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519015) 실제 FastAPI/SQLite 브라우저 E2E에서 서비스 상세 의존 관계 편집, API 저장, 새로고침 후 DB 조회 및 UI 복원을 확인했다. `TEST_FIXTURE` 선행 관측은 `untrusted_quality` blocker로 자동 복구 준비가 false를 유지한다. | BlogPilot/PublicHub/Immich 실제 계약·credentials 검증, 운영 관측 품질 검증 |
 | 10 | 이벤트·incident | 구현 | 실제 운영 관측 품질 검증 |
