@@ -606,3 +606,11 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 5열에서 6열로 재배치되는 기본 30서비스 장면의 동시 복귀 경로 간격 | 구현 및 표적 검증 통과 | 실제 runtime obstacle envelope를 60px로 맞췄다. Frontend Vitest 61개, desktop/mobile 저장 배치 재계획 Playwright 2개 통과. 임의 사용자 배치 전수, polygon 전체, 모든 실시간 동시 이동은 여전히 미검증이며 전체 Goal은 미완료다. |
+
+### 2027-01-02 30서비스 충돌 수정 커밋의 전체 CI
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| SHA `fe1c03c56e170323450e34992ea9456e4eceb985` 기본 CI | 전체 성공 | [run 53199105665](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105665): backend/frontend 회귀 전체, offline E2E 포함 |
+| 같은 SHA Docker 통합·보안 | 전체 성공 | [run 53199105671](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105671): daemon integration/AuthZ, Gitleaks checkout, pip-audit, Trivy runtime/Collector, CycloneDX SBOM. Full Soak은 manual-only로 skip |
+| 남은 범위 | 미완료 | 전체 Git 이력 Gitleaks, Trivy DB revision, 임의 layout/polygon 전수, GPU 목표 성능, 운영 Ubuntu/권한 경계 및 장기 Full Soak 미완료 |

@@ -1174,3 +1174,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 원인은 route planner에 전달하던 정지 캐릭터 장애물의 `halfWidth: 30`이 런타임 충돌 판정의 60px 수평 여유보다 작았던 점이다. 두 실제 경로 계획 지점과 대응 테스트 fixture를 60px로 맞췄다. 새 검증은 25ms 간격으로 경로 전체 동안 30개 캐릭터 쌍을 검사한다.
 - Frontend Vitest 5개 파일 61개 테스트, TypeScript typecheck, ESLint, production build가 통과했다. 실제 브라우저 저장 배치 재계획 Playwright는 desktop/mobile 2개 모두 통과했다. 해당 브라우저 테스트가 fixture 기반이어서 화면 동작 검증으로 한정한다. 미실행 개발 API의 proxy 연결 거부 로그는 있었지만 두 테스트 결과는 성공이다.
 - 이는 현재 30서비스 기본 재배치 모델의 캐릭터 간격 회귀를 고친 것이며, 사용자 임의 배치 전수, 비정형 polygon, 모든 동시 이동 전이의 무충돌을 입증하지 않는다. 실제 GPU 성능 및 전체 Goal은 미완료다.
+
+### 2027-01-02 30서비스 충돌 수정 SHA CI 결과
+
+- 코드 SHA `fe1c03c56e170323450e34992ea9456e4eceb985`의 [기본 CI 53199105665](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105665)가 전체 성공했다. Backend pytest/Ruff/compileall, runtime/dev pip-audit, Compose, runtime Trivy와 frontend typecheck/lint/Vitest/build/전체 Playwright 및 offline E2E가 통과했다.
+- 같은 SHA의 [Docker 통합·보안 53199105671](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105671)도 전체 성공했다. Docker 통합, daemon AuthZ, Gitleaks checkout, pip-audit, runtime/Collector Trivy 및 CycloneDX SBOM 단계가 통과했고 Full Soak job은 manual-only 조건으로 skip됐다.
+- Gitleaks는 workflow의 checkout 범위 검사이며 전체 Git 이력 검사는 아니다. Trivy DB revision은 이 결과에서 별도 확인하지 않았다. workflow 성공은 운영 Docker 권한 경계, 실제 GPU 성능 또는 전체 Goal 완료를 의미하지 않는다.
