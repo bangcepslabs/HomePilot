@@ -283,7 +283,7 @@ describe("virtual office status mapping", () => {
         const starts = seatIndices.map((index) => officeMeetingSeats[index]!);
         const routes = starts.map((start, index) => {
           const occupiedSeats = starts.flatMap((position, otherIndex) =>
-            otherIndex === index ? [] : [{ ...position, halfWidth: 30, halfHeight: 64 }],
+            otherIndex === index ? [] : [{ ...position, halfWidth: 60, halfHeight: 64 }],
           );
           return planOfficeReturnRoute(start, desks[deskIndices[index]!]!, desks, [...obstacles, ...occupiedSeats], 900);
         });
@@ -322,7 +322,7 @@ describe("virtual office status mapping", () => {
       const obstacles = officeCollisionObstacles(layout.height);
       const from = officeMeetingSeats[0]!;
       const workstation = desks[0]!;
-      const occupiedStarts = desks.slice(1).map((position) => ({ ...position, halfWidth: 30, halfHeight: 64 }));
+      const occupiedStarts = desks.slice(1).map((position) => ({ ...position, halfWidth: 60, halfHeight: 64 }));
       const route = planOfficeReturnRoute(from, workstation, desks, [...obstacles, ...occupiedStarts], layout.canvasHeight);
       expect(route, JSON.stringify({ count, from, workstation })).toBeDefined();
       const candidate = { from, workstation, route: route ?? [], durationMs: 1_300 };
@@ -397,6 +397,55 @@ describe("virtual office status mapping", () => {
           expect(
             Math.abs(firstFrame.x - secondFrame.x) >= 60 || Math.abs(firstFrame.y - secondFrame.y) >= 64,
             JSON.stringify({ time, left, right, firstFrame, secondFrame }),
+          ).toBe(true);
+        }
+      }
+    }
+  });
+  it("keeps every moving and waiting character separated during a 30-service layout replan", () => {
+    const ids = Array.from({ length: 30 }, (_, index) => `layout-replan-${index}`);
+    const oldLayout = resolveOfficeLayout(ids, {}, 5);
+    const nextLayout = resolveOfficeLayout(ids, {}, 6);
+    const oldDesks = oldLayout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+    const nextDesks = nextLayout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+    const fixedObstacles = officeCollisionObstacles(nextLayout.height);
+    const routePlans = ids.flatMap((_id, index) => {
+      const from = oldDesks[index]!;
+      const workstation = nextDesks[index]!;
+      const occupiedCharacters = oldDesks.flatMap((position, otherIndex) => otherIndex === index
+        ? []
+        : [{ ...position, halfWidth: 60, halfHeight: 64 }]);
+      const route = planOfficeReturnRoute(
+        from,
+        workstation,
+        nextDesks,
+        [...fixedObstacles, ...occupiedCharacters],
+        nextLayout.canvasHeight,
+      );
+      return route ? [{ index, candidate: { from, workstation, route, durationMs: 1_300 } }] : [];
+    });
+
+    expect(routePlans.length).toBeGreaterThan(0);
+    const scheduled = scheduleOfficeReturnBatch(0, routePlans.map(({ candidate }) => candidate));
+    const reservationsByIndex = new Map(routePlans.map(({ index }, routeIndex) => [index, scheduled[routeIndex]]));
+    expect(scheduled.filter(Boolean).length).toBeGreaterThan(0);
+    const endAt = Math.max(0, ...scheduled.flatMap((reservation) => reservation
+      ? [reservation.startAt + reservation.durationMs]
+      : []));
+    for (let time = 0; time <= endAt; time += 25) {
+      const frames = oldDesks.map((from, index) => {
+        const reservation = reservationsByIndex.get(index);
+        return reservation
+          ? stateReturnFrame(time - reservation.startAt, from, reservation.workstation, reservation.durationMs, reservation.route)
+          : from;
+      });
+      for (let left = 0; left < frames.length; left += 1) {
+        for (let right = left + 1; right < frames.length; right += 1) {
+          const first = frames[left]!;
+          const second = frames[right]!;
+          expect(
+            Math.abs(first.x - second.x) >= 60 || Math.abs(first.y - second.y) >= 64,
+            JSON.stringify({ time, left, right, first, second }),
           ).toBe(true);
         }
       }

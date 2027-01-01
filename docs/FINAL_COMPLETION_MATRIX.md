@@ -601,3 +601,8 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | 캐릭터 그림자 공유 텍스처 | 실험 후 미채택 | 동일 renderer 절차의 30서비스 측정: desktop 34.03→34.05ms, mobile 34.53→34.48ms. 유의미한 일관 개선이 없어 기존 Graphics 구현을 유지했다. JSON 및 캡처는 `artifacts/verification/experiments/office-shadow-sprite/`에 보존. SwiftShader 결과이며 물리 GPU 및 목표 30FPS 증거가 아니다. |
+### 2027-01-02 30개 서비스 재배치 시 캐릭터 간격
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 5열에서 6열로 재배치되는 기본 30서비스 장면의 동시 복귀 경로 간격 | 구현 및 표적 검증 통과 | 실제 runtime obstacle envelope를 60px로 맞췄다. Frontend Vitest 61개, desktop/mobile 저장 배치 재계획 Playwright 2개 통과. 임의 사용자 배치 전수, polygon 전체, 모든 실시간 동시 이동은 여전히 미검증이며 전체 Goal은 미완료다. |

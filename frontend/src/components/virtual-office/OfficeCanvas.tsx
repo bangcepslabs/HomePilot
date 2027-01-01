@@ -311,7 +311,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           if (!previous.returnToDesk && !(previous.state === "IDLE" && awayFromDesk)) return [];
           const occupiedCharacterObstacles = priorPositions.flatMap((position, otherIndex) =>
             otherIndex !== index && list[otherIndex]?.state !== "OFFLINE"
-              ? [{ ...position, halfWidth: 30, halfHeight: 64 }]
+              ? [{ ...position, halfWidth: 60, halfHeight: 64 }]
               : [],
           );
           const route = planOfficeReturnRoute(
@@ -423,7 +423,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const returnToDesk = shouldReturnToDesk(item.state, currentRecoveryState, from, home);
           const occupiedCharacterObstacles = priorPositions.flatMap((position, otherIndex) =>
             otherIndex !== index && list[otherIndex]?.state !== "OFFLINE"
-              ? [{ ...position, halfWidth: 30, halfHeight: 64 }]
+              ? [{ ...position, halfWidth: 60, halfHeight: 64 }]
               : [],
           );
           const returnObstacles = [

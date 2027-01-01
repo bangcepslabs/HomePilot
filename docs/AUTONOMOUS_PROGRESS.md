@@ -1168,3 +1168,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 30서비스 desktop 평균 frame time은 기존 34.03ms에서 34.05ms, mobile은 34.53ms에서 34.48ms였다. 평균 ticker FPS는 desktop 28.75, mobile 30.00이었다. 변화가 작고 일관된 이득이 없어 그림자 교체는 소스에 채택하지 않았다. 초기 렌더 영역 제한 외에 30FPS 목표를 달성한 것으로 보지 않는다.
 - 실험 중 dashboard Playwright 전체는 51 passed, 3 conditional skipped로 끝났다. Vitest 60, TypeScript typecheck, ESLint도 통과했다. 전체 E2E가 기존 제품 캡처 경로 일부를 다시 썼으나, 시작 전 상태와 대조해 해당 추적 캡처 10개를 기준 커밋 상태로 복원했다. 이전 사용자 수정·미추적 파일은 건드리지 않았다.
 - 다음 성능 작업은 더 작은 효과의 개별 primitive 교체를 반복하지 않고, SwiftShader GPU-process 부하가 높은 점을 바탕으로 draw-call/texture upload 프로파일링 또는 하드웨어 GPU가 있는 별도 측정 환경을 마련해야 한다. 현재 하드웨어에서 안정적인 30FPS 및 실제 GPU 수치는 미검증이다.
+### 2027-01-02 30개 서비스 레이아웃 재배치 중 캐릭터 간격 회귀 수정
+
+- 30개 서비스의 5열 배치에서 6열 배치로 재구성되는 복귀 경로를 시간축으로 표본 검사하는 회귀 테스트를 추가했다. 수정 전에는 실행 800ms 지점에서 두 캐릭터의 수평 간격이 실제 충돌 여유보다 좁아지는 실패가 재현됐다.
+- 원인은 route planner에 전달하던 정지 캐릭터 장애물의 `halfWidth: 30`이 런타임 충돌 판정의 60px 수평 여유보다 작았던 점이다. 두 실제 경로 계획 지점과 대응 테스트 fixture를 60px로 맞췄다. 새 검증은 25ms 간격으로 경로 전체 동안 30개 캐릭터 쌍을 검사한다.
+- Frontend Vitest 5개 파일 61개 테스트, TypeScript typecheck, ESLint, production build가 통과했다. 실제 브라우저 저장 배치 재계획 Playwright는 desktop/mobile 2개 모두 통과했다. 해당 브라우저 테스트가 fixture 기반이어서 화면 동작 검증으로 한정한다. 미실행 개발 API의 proxy 연결 거부 로그는 있었지만 두 테스트 결과는 성공이다.
+- 이는 현재 30서비스 기본 재배치 모델의 캐릭터 간격 회귀를 고친 것이며, 사용자 임의 배치 전수, 비정형 polygon, 모든 동시 이동 전이의 무충돌을 입증하지 않는다. 실제 GPU 성능 및 전체 Goal은 미완료다.
