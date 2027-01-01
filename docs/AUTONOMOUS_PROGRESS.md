@@ -906,3 +906,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 코드 커밋 3e48ea08290cb650a1083bc9d8fcf0d036e8b972 기본 CI [53117776931](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776931) 및 Docker 통합·보안 [53117776932](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776932) 전체 성공을 확인했다. 문서 정정 커밋이 뒤따랐으므로 해당 CI는 코드가 포함된 3e48ea0 SHA 결과로 구분한다.
 - 완료 매트릭스의 layout 경로 항목은 fixture E2E 확인 완료로 기록한다. 전체 Goal은 미완료이며 실제 GPU·Ubuntu 운영·Docker 권한 사용·Full Soak은 완료로 표시하지 않는다.
+
+### 2027-01-01 hosted mobile renderer test budget
+
+- 문서 전용 SHA de787b486d9427477a7cfe61f3b73e306dcd8b2e의 기본 CI는 최초 실행 및 frontend job 단독 재실행 모두 모바일 5/10/30 renderer sampling E2E가 120초 상한을 넘어 실패했다. 동일 소스 SHA 3e48ea0에서는 전체 CI가 성공했고 desktop renderer E2E도 통과했다. 실패는 code assertion이 아니라 bounded test wall-clock 초과였다.
+- 5/10/30 각각의 8회 1초 sample, DPR, zoom redraw, resize invariant 및 JSON 측정 방식은 유지하고 해당 E2E의 최대 시간만 120초에서 180초로 늘렸다. 로컬 desktop/mobile renderer E2E 2개가 1분 54초에 통과했다.
+- 이 수정은 30개 서비스 30FPS 달성을 주장하지 않는다. Windows SwiftShader의 실제 sample 결과만 수집하며 Linux/GPU 성능 증거와 구분한다. 최신 수정 커밋과 Actions 결과는 다음 항목에서 갱신한다.

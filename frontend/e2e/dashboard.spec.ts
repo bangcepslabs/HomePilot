@@ -239,7 +239,9 @@ test("virtual office keeps the final service labels inside 5, 10 and 30 service 
 });
 
 test("virtual office records comparable 5, 10 and 30 service renderer samples", async ({ page, browser }, testInfo) => {
-  test.setTimeout(120_000);
+  // Mobile DPR 3 software rendering can make the unchanged 8 x 1-second
+  // observations take longer than two minutes on a hosted runner.
+  test.setTimeout(180_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/demo/office");
