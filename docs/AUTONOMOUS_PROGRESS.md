@@ -911,4 +911,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 문서 전용 SHA de787b486d9427477a7cfe61f3b73e306dcd8b2e의 기본 CI는 최초 실행 및 frontend job 단독 재실행 모두 모바일 5/10/30 renderer sampling E2E가 120초 상한을 넘어 실패했다. 동일 소스 SHA 3e48ea0에서는 전체 CI가 성공했고 desktop renderer E2E도 통과했다. 실패는 code assertion이 아니라 bounded test wall-clock 초과였다.
 - 5/10/30 각각의 8회 1초 sample, DPR, zoom redraw, resize invariant 및 JSON 측정 방식은 유지하고 해당 E2E의 최대 시간만 120초에서 180초로 늘렸다. 로컬 desktop/mobile renderer E2E 2개가 1분 54초에 통과했다.
-- 이 수정은 30개 서비스 30FPS 달성을 주장하지 않는다. Windows SwiftShader의 실제 sample 결과만 수집하며 Linux/GPU 성능 증거와 구분한다. 최신 수정 커밋과 Actions 결과는 다음 항목에서 갱신한다.
+- 이 수정은 30개 서비스 30FPS 달성을 주장하지 않는다. Windows SwiftShader의 실제 sample 결과만 수집하며 Linux/GPU 성능 증거와 구분한다. 수정 SHA 7829342835e31940918a27481d62bb176e7b7c0의 기본 CI [53122043248](https://github.com/bangcepslabs/HomePilot/actions/runs/53122043248)와 Docker 통합·보안 [53122043300](https://github.com/bangcepslabs/HomePilot/actions/runs/53122043300)이 전체 성공했다. 기본 CI는 frontend Playwright 49 passed/3 conditional skip, offline E2E 2 passed와 backend·Ruff·compileall·pip-audit·Compose 및 build를 통과했다. Docker workflow의 Gitleaks 8.30.1 checkout, runtime/dev pip-audit, runtime·Collector Trivy gates, CycloneDX SBOM, Docker integration/AuthZ가 모두 성공했다. Full Soak은 수동 조건으로 skip됐다.
+
+### 2027-01-01 180초 bounded renderer E2E 완료
+
+- 5/10/30 renderer 측정의 기존 8개 1초 표본 방식은 그대로 유지했다. hosted mobile SwiftShader에서 종전 120초 전체 테스트 시간이 두 번 초과되어 해당 E2E 제한만 180초로 늘렸고, 로컬 desktop/mobile sample E2E 2개 및 최종 hosted 전체 CI에서 통과했다.
+- 코드/테스트 SHA 7829342835e31940918a27481d62bb176e7b7c0의 기본 CI와 Docker/security workflow 전체 성공. 이 수치는 실제 30 FPS 달성이나 GPU 성능을 뜻하지 않는다. Full Soak과 Ubuntu 운영 확인은 미완료다.

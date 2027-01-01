@@ -396,3 +396,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 최신 layout 경로 수정 CI 증거
 
 - 코드 SHA 3e48ea08290cb650a1083bc9d8fcf0d036e8b972: 기본 CI [53117776931](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776931)와 Docker 통합·보안 [53117776932](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776932) 전체 성공. Backend pytest 253 passed/1 skip, frontend Playwright 49 passed/3 conditional skip, offline Playwright 2 passed. Gitleaks checkout 8.30.1은 1 commit/4.02 MB를 스캔해 no leaks; runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM, Docker integration/AuthZ job 성공. Full Soak은 수동 workflow라 skip.
+
+### 2027-01-01 bounded renderer E2E 최신 검증
+
+- SHA 7829342835e31940918a27481d62bb176e7b7c0 기본 CI [53122043248](https://github.com/bangcepslabs/HomePilot/actions/runs/53122043248)와 Docker 통합·보안 [53122043300](https://github.com/bangcepslabs/HomePilot/actions/runs/53122043300) 전체 성공. Renderer sample은 5/10/30의 8×1초 관측을 유지하고 test budget을 180초로 제한했다. Hosted Playwright 49 passed/3 conditional skip, offline 2 passed. Docker workflow 보안/이미지 검사 및 CycloneDX SBOM 성공. Full Soak은 skip.
