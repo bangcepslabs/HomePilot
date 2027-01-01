@@ -957,3 +957,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 실제 API 상태 변경 후 접근성 텍스트뿐 아니라 `office-canvas` 개발 계측의 `data-working-main-frame-count`가 양수인지 확인하도록 integration E2E를 보완했다. 이 값은 Pixi ticker가 WORKING character frame을 실제로 그린 경우에만 증가한다. 목적은 SQLite-backed task state와 화면 pose 사이의 연결을 증거화하는 것이며, 운영 GPU 성능 수치로 취급하지 않는다.
 - frontend ESLint, TypeScript typecheck, Playwright test discovery 통과. 실제 backend/SQLite browser harness는 로컬 Python에 SQLAlchemy가 없어 실행하지 않았고, isolated Linux Deployment Checks에서 실행하도록 남겼다. 운영 서비스, API interception 및 DB 직접 삽입은 사용하지 않았다.
+
+
+### 2027-01-01 SwiftShader 렌더러 픽셀 상한 최적화
+
+- 동일한 Windows Chromium SwiftShader 장치와 8×1초 표본 방식으로 renderer 내부 픽셀 면적 상한을 1,000,000px로 적용했다. 5/10/30개 서비스의 resolution은 desktop 및 DPR 3 mobile에서 각각 1.0/0.9785/0.8010이었다. viewport와 scene layout은 기준 측정과 같다.
+- 30개 서비스 평균 frame time은 desktop 35.36→34.03ms, mobile 36.21→34.53ms였다. 브라우저 전체 프로세스 CPU는 desktop 912.4→604.7%, mobile 884.0→604.7%였다(논리 CPU 한 코어 기준 합계이며 100%를 넘을 수 있음). 5/10개 결과는 큰 개선이 없었다. 최대 관측 frame 지연은 이번 표본에서도 100ms였다. 30FPS 목표인 33.3ms에는 아직 미달한다.
+- 기준 JSON은 `artifacts/verification/product/office-performance/experiments/idle-transform-baseline-12fc42e-desktop.json` 및 mobile 파일이다. 최신 측정 JSON과 5/10/30개 desktop/mobile 캡처는 같은 office-performance 디렉터리에 보존했다. 30개 서비스 캡처를 직접 확인했고, pixelated canvas에서 캐릭터와 가구는 식별 가능했다. 1,000,000px 정책이 작은 장면에도 적용되는 점은 E2E에서 resolution 값으로 검증했다.
+- renderer sample Playwright desktop/mobile 2개, Vitest 49개, TypeScript typecheck, ESLint, production build가 통과했다. 측정은 Windows SwiftShader 개발 환경 결과이며 실제 GPU, production runtime, OS process RSS 또는 전체 브라우저 RAM의 증거가 아니다. 안정적인 30FPS 달성으로 판정하지 않는다. 전체 Goal은 미완료이고 실제 GPU 및 저사양 기기 검증이 남아 있다.

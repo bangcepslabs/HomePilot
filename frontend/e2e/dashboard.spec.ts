@@ -270,6 +270,17 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     await scenario.selectOption(value);
     await expect(mount).toHaveAttribute("data-scene-height", height, { timeout: 10000 });
     await page.waitForTimeout(2000);
+    const rendererResolution = Number(await mount.getAttribute("data-renderer-resolution"));
+    expect(rendererResolution, "renderer resolution is recorded for each scene size").toBeGreaterThan(0);
+    expect(rendererResolution).toBeLessThanOrEqual(1);
+    if (services === 30) {
+      expect(rendererResolution, "large scenes should use the bounded pixel-area profile").toBeGreaterThan(0.8);
+      expect(rendererResolution, "large scenes should keep sufficient pixel density").toBeLessThan(0.95);
+    }
+    else {
+      expect(rendererResolution).toBeGreaterThan(0.95);
+      expect(rendererResolution).toBeLessThanOrEqual(1);
+    }
     const drawCountBeforeZoom = Number(await mount.getAttribute("data-draw-count"));
     const resizeCountBeforeZoom = Number(await mount.getAttribute("data-renderer-resize-count"));
     await page.locator(".office-controls button").nth(1).click();
@@ -319,11 +330,11 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     }
     mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
     await page.screenshot({ path: `../artifacts/verification/product/office-performance/${services}-services-${testInfo.project.name}.png`, fullPage: true });
-    scenarios.push({ services, samples });
+    scenarios.push({ services, rendererResolution, samples });
   }
   const devicePixelRatio = await page.evaluate(() => window.devicePixelRatio);
   const evidence = {
-    sourceBaseCommit: "65d499ee45965b2b98a27cbbbfddc5b2c8b36a6a",
+    sourceRevision: process.env.GITHUB_SHA ?? "local-working-tree",
     comparisonArtifact: "artifacts/verification/product/performance/office-rendering-5-10-30.json",
     method: `browser ticker and Chromium CDP Performance samples after 2-second warmup; eight 1-second observations per scene; viewport 1440x1000; DPR ${devicePixelRatio}`,
     cpuMetric: "Chromium page renderer ProcessTime delta / CDP Timestamp delta; percentage of one CPU core; null when unavailable",
