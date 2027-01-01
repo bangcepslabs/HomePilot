@@ -239,6 +239,15 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     await scenario.selectOption(value);
     await expect(mount).toHaveAttribute("data-scene-height", height, { timeout: 10000 });
     await page.waitForTimeout(2000);
+    const drawCountBeforeZoom = Number(await mount.getAttribute("data-draw-count"));
+    const resizeCountBeforeZoom = Number(await mount.getAttribute("data-renderer-resize-count"));
+    await page.locator(".office-controls button").nth(1).click();
+    await expect.poll(async () => Number(await mount.getAttribute("data-draw-count"))).toBeGreaterThan(drawCountBeforeZoom);
+    await expect(mount).toHaveAttribute("data-renderer-resize-count", String(resizeCountBeforeZoom));
+    const drawCountAfterZoom = Number(await mount.getAttribute("data-draw-count"));
+    await page.locator(".office-controls button").nth(0).click();
+    await expect.poll(async () => Number(await mount.getAttribute("data-draw-count"))).toBeGreaterThan(drawCountAfterZoom);
+    await expect(mount).toHaveAttribute("data-renderer-resize-count", String(resizeCountBeforeZoom));
     const samples = [];
     for (let sample = 0; sample < 8; sample += 1) {
       await expect(mount, "renderer resize instrumentation is available").toHaveAttribute("data-renderer-resize-count", /^\d+$/);
@@ -248,7 +257,7 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
       await page.waitForTimeout(1000);
       const after = await performanceMetrics();
       const resizeCountAfter = Number(await mount.getAttribute("data-renderer-resize-count"));
-      expect(resizeCountAfter, "steady-size animation must not resize the Pixi renderer each frame").toBe(resizeCountBefore);
+      expect(resizeCountAfter, "steady-size animation must not resize the Pixi renderer").toBe(resizeCountBefore);
       const processesAfter = await processMetrics();
       const sampleSeconds = (after.get("Timestamp") ?? 0) - (before.get("Timestamp") ?? 0);
       const pageRendererCpuPercent = sampleSeconds > 0 && before.has("ProcessTime") && after.has("ProcessTime")
