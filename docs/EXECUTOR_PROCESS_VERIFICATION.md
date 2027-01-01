@@ -11,3 +11,8 @@ The HMAC request key, Executor target allowlist, Docker target/container allowli
 The Linux integration test uses an isolated fake mTLS Docker HTTPS endpoint and a separate Executor process. It verifies one fixed restart request, rejects an unlisted service and stale target fingerprint without contacting the Docker endpoint, then restarts the Executor with the same replay database and rejects the same request ID. No production Docker daemon is contacted.
 
 Windows does not have the OpenSSL certificate generator, so the mTLS process test is skipped locally. The Linux GitHub Actions result must be checked separately. This implementation does not provide an independent OS sandbox, a production daemon permission boundary, independent human approval proof or production activation. Production Executor and automatic recovery remain disabled.
+
+
+## Linux CI result
+
+At commit `fea003911407c30947a3cf33d9eeeaa3eb625be6`, the base CI [53146808131](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808131) and Docker integration/security [53146808129](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808129) workflows completed successfully. Backend pytest reported 254 passed and 1 skipped. The process mTLS test ran on Linux and passed. Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy and CycloneDX SBOM steps succeeded. Full Soak was skipped by its manual condition.
