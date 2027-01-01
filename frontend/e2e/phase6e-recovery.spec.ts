@@ -196,6 +196,17 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   const initial = await waitFor(page, characterStates, (items) => stateFor(items, service.id) === "IDLE" && stateFor(items, idleService.id) === "IDLE", "SQLite-backed independent idle observations");
   await page.goto("/office");
   await expect(page.getByTestId("office-canvas")).toBeVisible();
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  const originalOfficeOrder = await waitFor(
+    page,
+    () => page.evaluate(() => {
+      const order = JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state?.order;
+      return Array.isArray(order) ? order as string[] : [];
+    }),
+    (ids) => ids.includes(service.id) && ids.includes(idleService.id),
+    "persisted order for initially observed services",
+  );
+  expect(originalOfficeOrder).toHaveLength(2);
   await page.getByRole("button", { name: /격리 Office 상태 fixture/ }).click();
 
   await setFixture(true, true, "RUNNING");
@@ -249,6 +260,17 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await page.goto("/office");
   await expect(page.getByLabel("가상 사무실 요약")).toContainText("3 등록 서비스");
   const canvas = page.getByTestId("office-canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  const expandedOfficeOrder = await waitFor(
+    page,
+    () => page.evaluate(() => {
+      const order = JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state?.order;
+      return Array.isArray(order) ? order as string[] : [];
+    }),
+    (ids) => ids.length === originalOfficeOrder.length + 1 && ids.at(-1) === addedService.id,
+    "newly registered service appended to stable office order",
+  );
+  expect(expandedOfficeOrder.slice(0, originalOfficeOrder.length)).toEqual(originalOfficeOrder);
   await expect(canvas).toHaveAttribute("aria-label", /등록된 서비스 3개/);
   await expect(canvas).toHaveAttribute("data-appearance-count", "3");
   await page.getByRole("button", { name: /격리 Office 상태 fixture/ }).click();
