@@ -366,6 +366,18 @@ describe("virtual office status mapping", () => {
     expect(frame.y).toBeGreaterThan(280);
     expect(frame.walking).toBe(true);
   });
+  it("recomputes cached route geometry after an in-place layout edit", () => {
+    const from = { x: 100, y: 100 };
+    const workstation = { x: 300, y: 100 };
+    const route = [from, { x: 100, y: 300 }, workstation];
+    const before = stateReturnFrame(650, from, workstation, 1_300, route);
+
+    route[1]!.x = 300;
+    const after = stateReturnFrame(650, from, workstation, 1_300, route);
+
+    expect(after).not.toEqual(before);
+    expect(after.x).toBeGreaterThan(before.x);
+  });
   it("keeps state-return samples outside fixed room furniture and plants for all 30 default desks", () => {
     const desks = officeLayout(30).map(({ x, y }) => ({ x, y: y + 45 }));
     const obstacles = officeCollisionObstacles(officeSceneHeight(30));

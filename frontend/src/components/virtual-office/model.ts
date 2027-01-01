@@ -31,6 +31,55 @@ export const officeMeetingSeats: OfficePosition[] = [
   { x: 500, y: 165 }, { x: 560, y: 165 },
 ];
 
+type RouteGeometry = { coordinates: number[]; lengths: number[]; totalDistance: number };
+const routeGeometryCache = new WeakMap<OfficePosition[], RouteGeometry>();
+
+/** Reuse route distances during animation ticks while detecting in-place layout edits. */
+function routeGeometry(route: OfficePosition[]): RouteGeometry {
+  let cached = routeGeometryCache.get(route);
+  let unchanged = cached?.coordinates.length === route.length * 2;
+  if (unchanged && cached) {
+    for (let index = 0; index < route.length; index += 1) {
+      const point = route[index]!;
+      if (cached.coordinates[index * 2] !== point.x || cached.coordinates[index * 2 + 1] !== point.y) {
+        unchanged = false;
+        break;
+      }
+    }
+  }
+  if (unchanged && cached) return cached;
+
+  const coordinates = new Array<number>(route.length * 2);
+  const lengths = new Array<number>(Math.max(0, route.length - 1));
+  let totalDistance = 0;
+  for (let index = 0; index < route.length; index += 1) {
+    const point = route[index]!;
+    coordinates[index * 2] = point.x;
+    coordinates[index * 2 + 1] = point.y;
+    if (index === 0) continue;
+    const previous = route[index - 1]!;
+    const length = Math.hypot(point.x - previous.x, point.y - previous.y);
+    lengths[index - 1] = length;
+    totalDistance += length;
+  }
+  cached = { coordinates, lengths, totalDistance };
+  routeGeometryCache.set(route, cached);
+  return cached;
+}
+
+function sampleRoute(route: OfficePosition[], geometry: RouteGeometry, distance: number): { from: OfficePosition; to: OfficePosition; part: number; segment: number } {
+  let traversed = 0;
+  let segment = 0;
+  for (; segment < geometry.lengths.length - 1; segment += 1) {
+    const segmentLength = geometry.lengths[segment]!;
+    if (distance <= traversed + segmentLength) break;
+    traversed += segmentLength;
+  }
+  const segmentLength = geometry.lengths[segment] ?? 0;
+  const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
+  return { from: route[segment]!, to: route[segment + 1]!, part, segment };
+}
+
 export function walkingCharacterFrame(elapsedMs: number, index: number): 0 | 1 {
   return Math.floor(elapsedMs / 180 + index * 1.7) % 2 === 0 ? 0 : 1;
 }
@@ -211,19 +260,9 @@ export function ambientOfficeFrame(
     target!,
   ];
   const frameAt = (progress: number): AmbientOfficeFrame => {
-    const segmentLengths = route.slice(1).map((point, index) => Math.hypot(point.x - route[index]!.x, point.y - route[index]!.y));
-    const totalDistance = segmentLengths.reduce((sum, length) => sum + length, 0);
-    const distance = smooth(Math.max(0, Math.min(1, progress))) * totalDistance;
-    let traversed = 0;
-    let segment = 0;
-    for (; segment < segmentLengths.length - 1; segment += 1) {
-      if (distance <= traversed + segmentLengths[segment]!) break;
-      traversed += segmentLengths[segment]!;
-    }
-    const segmentLength = segmentLengths[segment] ?? 0;
-    const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
-    const from = route[segment]!;
-    const to = route[segment + 1]!;
+    const geometry = routeGeometry(route);
+    const distance = smooth(Math.max(0, Math.min(1, progress))) * geometry.totalDistance;
+    const { from, to, part } = sampleRoute(route, geometry, distance);
     return {
       x: from.x + (to.x - from.x) * part,
       y: from.y + (to.y - from.y) * part,
@@ -328,23 +367,10 @@ export function stateReturnFrame(
   const route = plannedRoute ?? (from.y < 190
     ? [from, { x: 530, y: 190 }, { x: 530, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]
     : [from, { x: from.x, y: aisleY }, { x: approachX, y: aisleY }, { x: approachX, y: workstation.y }, workstation]);
-  const segmentLengths = route.slice(1).map((point, index) => {
-    const previous = route[index]!;
-    return Math.hypot(point.x - previous.x, point.y - previous.y);
-  });
-  const totalDistance = segmentLengths.reduce((sum, length) => sum + length, 0);
   const easedProgress = progress * progress * (3 - 2 * progress);
-  const distance = easedProgress * totalDistance;
-  let traversed = 0;
-  let segment = 0;
-  for (; segment < segmentLengths.length - 1; segment += 1) {
-    if (distance <= traversed + segmentLengths[segment]!) break;
-    traversed += segmentLengths[segment]!;
-  }
-  const segmentLength = segmentLengths[segment]!;
-  const part = segmentLength > 0 ? Math.max(0, Math.min(1, (distance - traversed) / segmentLength)) : 1;
-  const start = route[segment]!;
-  const end = route[segment + 1]!;
+  const geometry = routeGeometry(route);
+  const distance = easedProgress * geometry.totalDistance;
+  const { from: start, to: end, part, segment } = sampleRoute(route, geometry, distance);
   const direction: -1 | 1 = end.x < start.x ? -1 : end.x > start.x ? 1 : segment > 0 && route[segment - 1]!.x > start.x ? -1 : 1;
   const stride = Math.abs(Math.sin(progress * Math.PI * 10));
   return {

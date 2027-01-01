@@ -1008,3 +1008,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 결과 JSON, 정제된 화면 캡처 및 배포 lifecycle evidence를 `artifacts/verification/phase8/integration-run-53151199864/`에 저장했다. 스크린샷에는 사용자 chip을 숨겼고 실제 운영 서비스·외부 AI·외부 알림을 사용하지 않았다.
 - 변경 SHA `c5a6528b7b73906a5449ea384604e8685ba5e1cc`의 기본 CI [53151199869](https://github.com/bangcepslabs/HomePilot/actions/runs/53151199869), Docker integration/security [53151199963](https://github.com/bangcepslabs/HomePilot/actions/runs/53151199963) 및 Deployment Linux Checks [53151199864](https://github.com/bangcepslabs/HomePilot/actions/runs/53151199864)가 모두 전체 성공했다. 기본 CI의 frontend audit/typecheck/lint/Vitest/build/Playwright/offline E2E, backend pytest/Ruff/compileall/runtime-dev pip-audit/Compose/runtime image 및 Trivy 검사가 통과했다. Docker workflow의 Docker 통합/권한, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM이 통과했다. Linux workflow의 실제 API browser integration, deployment lifecycle, egress 차단 및 Host Agent/AI sandbox 검사도 통과했다. Full Soak은 수동 실행 조건으로 건너뛰었다.
 - Windows 로컬에서는 SQLAlchemy backend 의존성이 없어 이 실제 FastAPI/SQLite 시나리오를 실행하지 않았다. Linux runner 결과를 실제 backend 통합 증거로 사용한다. 전체 Goal은 미완료이며 GPU 30FPS, 공간 이동 및 임의 배치 충돌, 운영 권한 경계, Ubuntu 운영, Full Soak이 남아 있다.
+
+### 2027-01-02 가상 사무실 경로 보간 최적화
+
+- 진행 중인 회의실 이동 및 복구 후 책상 복귀 경로의 구간 길이와 전체 거리를 캐시한다. 경로 좌표를 사용할 때마다 확인하므로 좌표를 제자리에서 수정하면 캐시를 무효화하고 올바른 이동을 유지한다. 이 변경을 확인하는 회귀 테스트를 추가했다.
+- 가상 사무실 모델 테스트 42개, 전체 frontend Vitest 51개, TypeScript typecheck, ESLint, production build가 통과했다. 전체 가상 사무실 desktop/mobile E2E는 17개 통과, 기존 조건부 pinch-zoom 항목 1개 skip이었다. 기존 8회×1초 표본 조건의 desktop/mobile 5/10/30 렌더러 E2E도 각각 통과했다. JSON과 스크린샷은 `artifacts/verification/experiments/route-geometry-cache/`에 있다.
+- 동일 viewport/profile의 기존 production-diagnostics SwiftShader 기준과 비교해 30서비스 평균 frame time은 desktop 35.31→34.01ms, mobile 35.62→34.53ms였다. p95 평균은 desktop 50→33.4ms, mobile 50→41.72ms였다. 브라우저 전체 프로세스 CPU는 desktop 902.9→602.7%, mobile 903.8→607.4%(논리 코어 한 개 기준)로 낮아졌다. 단일 로컬 비교이며 실제 GPU 증거가 아니다. 평균 frame time이 33.3ms를 넘어 30FPS 목표는 아직 미달성이다.
+- 30서비스 desktop 캡처를 직접 확인했다. 기존 에셋과 렌더 픽셀 예산은 변경하지 않았다. Backend, 운영 서비스, Docker daemon은 사용하지 않았다. 전체 Goal은 미완료다.
+- `/demo/office` fixture E2E 동안 Vite가 선택적 `/api/v1/system/status`, Docker, AI 요청에 대해 loopback backend 연결 거부 로그를 남겼다. 해당 mock/demo 검증은 통과했지만 이 로그는 실제 API 통합 증거가 아니며 별도 backend 통합 검증으로 간주하지 않는다.

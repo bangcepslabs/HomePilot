@@ -450,3 +450,15 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 렌더러 픽셀 예산 실험
 
 Windows Chromium SwiftShader에서 30서비스를 1,000,000px와 850,000px 예산으로 각각 8×1초 표본 비교했다. renderer resolution은 0.8010→0.7385였고 frame mean은 desktop 34.0288→33.9950ms, mobile 34.5313→34.4450ms로 유의미한 개선이 없었다. 브라우저 전체 process CPU 표본 평균은 낮아졌으나 단일 환경 측정이다. 화질 저하 대비 frame-time 이득이 없어 기존 예산을 유지한다. JSON/PNG는 `artifacts/verification/experiments/office-render-pixel-850k/`에 있다.
+
+### 2027-01-02 가상 사무실 경로 보간 최적화
+
+회의실 이동 및 복구 후 책상 복귀 중 같은 경로의 구간 기하를 캐시한다. 사용 시 좌표를 확인해 제자리 좌표 편집을 감지하고 갱신한다. 매 프레임 `slice/map/reduce`와 반복 `Math.hypot` 계산을 제거했다. 회귀 테스트에서 제자리 경로 편집 후 새 좌표가 반영됨을 확인했다.
+
+| 서비스 수 | Desktop 평균 frame ms 이전 → 이후 | Mobile 평균 frame ms 이전 → 이후 | Desktop 브라우저 CPU 이전 → 이후 | Mobile 브라우저 CPU 이전 → 이후 |
+|---:|---:|---:|---:|---:|
+| 5 | 34.16 → 34.09 | 34.12 → 34.16 | 428.7% → 424.6% | 420.6% → 419.0% |
+| 10 | 34.04 → 34.03 | 34.03 → 34.43 | 513.4% → 514.0% | 533.8% → 514.1% |
+| 30 | 35.31 → 34.01 | 35.62 → 34.53 | 902.9% → 602.7% | 903.8% → 607.4% |
+
+증거는 `artifacts/verification/experiments/route-geometry-cache/rendering-desktop.json`, `rendering-mobile.json` 및 각 5/10/30 스크린샷이다. Windows Chromium SwiftShader 측정이며 실제 GPU가 아니다. 가상 사무실 E2E는 desktop/mobile 17개 통과, 기존 조건부 pinch-zoom 항목 1개 skip이었다. Vitest 51개, typecheck, ESLint, production build도 통과했다. `/demo/office` fixture 테스트 중 선택적 backend 요청 거부 로그가 있었으며 실제 API 통합 증거가 아니다. 30서비스 평균 frame time은 33.3ms보다 길어 안정적인 30FPS 목표는 미달성이다. 실제 GPU, 호스트 RSS/RAM 및 저사양 장치는 미검증이다. 전체 제품 Goal 완료로 판정하지 않는다.
