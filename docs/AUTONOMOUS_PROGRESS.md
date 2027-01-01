@@ -866,3 +866,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - API가 제공하는 복구 workflow 상태를 서비스 Health 및 일반 작업 상태와 별도로 매핑했다. 승인 대기·실행·검증·성공·실패·차단·미확정·모의 실행 표식을 캔버스에 표시하고 접근성 서비스 목록에도 원본 복구 상태를 노출한다. RUNNING/VERIFYING 복구는 작업 pose를 사용하지만 서비스 상태 값을 덮어쓰지 않는다.
 - 상태 매핑 Vitest, frontend Vitest 47개, TypeScript typecheck, ESLint, production build가 통과했다. 데스크톱·모바일 Playwright fixture E2E 2개에서 실행 중 복구와 승인 대기 표식, ERROR/UNHEALTHY 상태의 독립 표현을 확인했다. 화면 증거: artifacts/verification/product/recovery-visual-states/.
 - 이는 fixture 기반 UI 계약 검증이며 실제 복구 backend/browser 흐름 또는 운영 executor 검증이 아니다. AI Runner OS 격리, Docker daemon 권한 경계, 운영 Executor, 실제 GPU/30FPS 및 Phase 9의 실제 Ubuntu 스케줄·복원 검증 등 전체 Goal 잔여 항목은 계속 미완료다. Full Soak을 실행하지 않았다.
+
+### 2027-01-01 커스텀 사무실 배치 복귀 경로 검증
+
+- 완료 매트릭스에서 커스텀 저장 배치의 복귀 동선 검증이 비어 있는 것을 확인했다. 5/10/30 서비스 커스텀 배치 각각에서 한 IDLE 방문 캐릭터의 복귀 궤적과 나머지 캐릭터의 고정 위치 사이 충돌 조건을 model test로 추가했다. 이는 API 상태 전이 자체를 실행하는 검증은 아니다.
+- 25ms 표본으로 전체 복귀 구간의 sprite bounds 분리를 검사했고 model Vitest 39개가 통과했다. 이 테스트는 모델 수준 격리 검증이며 실제 FastAPI 다중 서비스 browser 전이 또는 전체 저장 배치 공간을 증명하지 않는다.
+- 모든 캐릭터가 회의실 좌석에 동시에 대기하는 인위적 fixture는 현재 ambient 방문 스케줄에서 만들 수 없는 상태였고 경로 계획도 실패했다. 그 상태를 실제 동시 전이로 오인하지 않도록 테스트에서 제외했다. 전체 Goal은 미완료이며, 실제 API 기반 다중 서비스 움직임과 모든 사용자 배치 충돌은 계속 확인 대상이다.

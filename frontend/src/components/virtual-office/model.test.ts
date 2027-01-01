@@ -276,6 +276,35 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("keeps one ambient return clear of peer characters in custom 5/10/30 layouts", () => {
+    for (const count of [5, 10, 30]) {
+      const ids = Array.from({ length: count }, (_, index) => `multi-return-${count}-${index}`);
+      const saved = Object.fromEntries(ids.map((id, index) => [id, {
+        x: 160 + (index % 5) * 170,
+        y: 390 + Math.floor(index / 5) * 170,
+      }]));
+      const layout = resolveOfficeLayout(ids, saved);
+      const desks = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+      const obstacles = officeCollisionObstacles(layout.height);
+      const from = officeMeetingSeats[0]!;
+      const workstation = desks[0]!;
+      const occupiedStarts = desks.slice(1).map((position) => ({ ...position, halfWidth: 30, halfHeight: 64 }));
+      const route = planOfficeReturnRoute(from, workstation, desks, [...obstacles, ...occupiedStarts], layout.canvasHeight);
+      expect(route, JSON.stringify({ count, from, workstation })).toBeDefined();
+      const candidate = { from, workstation, route: route ?? [], durationMs: 1_300 };
+      const reservation: OfficeReturnReservation = { ...candidate, startAt: scheduleOfficeReturn(0, candidate, []) };
+      const endAt = reservation.startAt + reservation.durationMs;
+      for (let time = 0; time <= endAt; time += 25) {
+        const returning = time >= reservation.startAt
+          ? stateReturnFrame(time - reservation.startAt, from, workstation, reservation.durationMs, reservation.route)
+          : from;
+        for (const waiting of desks.slice(1)) {
+          expect(Math.abs(returning.x - waiting.x) >= 60 || Math.abs(returning.y - waiting.y) >= 64,
+            JSON.stringify({ count, time, returning, waiting })).toBe(true);
+        }
+      }
+    }
+  });
   it("allows disjoint returns concurrently and delays only intersecting return paths", () => {
     const durationMs = 1_300;
     const stationaryRoute = (from: { x: number; y: number }, workstation: { x: number; y: number }) => [from, workstation];
