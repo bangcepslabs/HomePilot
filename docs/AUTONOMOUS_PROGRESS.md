@@ -1029,3 +1029,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA의 기본 CI [53157755618](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755618)은 backend pytest, Ruff, compileall, pip-audit, Compose 및 runtime Trivy를 통과했지만 frontend Playwright 2개가 실패했다. Worker 상태 화면은 `service_monitor`를 `서비스 상태 수집기`로 표시하는데 E2E 선택자와 timeline 접근성 이름은 이전 `Service monitor` 표시명을 찾았다. 제품 동작 오류가 아닌 테스트 contract 불일치임을 로그에서 확인했다.
 - E2E locator와 24시간/7일/30일 접근성 이름을 한국어 표시명에 맞췄다. RUNNING, heartbeat, 48개 구간, 유일 RUNNING 표본 및 누락 구간 assertion은 유지했다. Windows Chromium desktop/mobile 두 targeted Playwright 테스트가 통과했다. 최신 수정 SHA의 원격 전체 CI는 아직 실행 전이다.
 - 전체 Git 이력 Gitleaks, Trivy DB revision, 물리 GPU/30FPS, Ubuntu 운영 환경, 운영 Docker 권한 경계, Full Soak은 여전히 미완료다. 기존 사용자 작업 파일 및 검증 artifact는 보존했다. 전체 Goal은 미완료다.
+
+### 2027-01-02 Worker 표시명 수정 SHA 전체 CI 결과
+
+- 수정 SHA `071ebc791e8e62efb908deaa5f9f8fdbe423b8a5`의 기본 CI [53159190942](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190942)와 Docker 통합·보안 [53159190886](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190886)이 모두 전체 성공했다. Linux Deployment Checks는 코드 범위가 아니어서 실행되지 않았다.
+- 기본 CI frontend 전체 Playwright와 offline E2E, typecheck, ESLint, Vitest, production build, npm audit가 통과했다. Backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose와 runtime image/Trivy도 성공했다. Docker workflow는 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM, Docker daemon integration 및 AuthZ 통합이 성공했고 manual-only Full Soak은 skip됐다.
+- 새 코드 SHA에서 Gitleaks는 현재 checkout scan 성공이며 전체 Git 이력 scan 증거는 아니다. Trivy gate는 성공했고 DB revision은 별도 기록에서 확인되지 않았다. 운영 Docker 권한 경계, 운영 Executor/AI, Ubuntu, 실제 GPU/30FPS 및 Full Soak은 미완료다.
+- 최종 코드 SHA의 원격 동기화는 확인했으며, 이 후속 문서 커밋은 결과 기록만 포함한다. 전체 Goal은 계속 미완료다.

@@ -474,3 +474,11 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Linux/보안 검증 (70b5b00) | 성공 | Deployment Linux Checks [53157755541](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755541), Docker 통합·보안 [53157755596](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755596) 전체 성공. Gitleaks checkout, pip-audit, runtime/Collector Trivy, SBOM 및 Docker/AuthZ가 통과. Full Soak은 manual-only skip. |
 | 기본 CI (70b5b00) | frontend E2E 실패 원인 수정 | backend pytest/Ruff/compileall/audit/Compose/Trivy 성공. Playwright가 Worker 상태 표시의 기존 한국어 label `서비스 상태 수집기` 대신 오래된 `Service monitor`를 찾아 desktop/mobile 2건 실패했다. 표현을 바꾸거나 검증을 제거하지 않고 locator/timeline 접근성 이름을 현재 표시 계약에 맞췄다. 수정 locator targeted desktop/mobile 2개 통과. 수정 SHA의 전체 CI는 push 후 확인 필요. |
 | 전체 Goal | 미완료 | 물리 GPU/30FPS, 임의 캐릭터 충돌 및 방 이동, 운영 AI/Executor와 Docker 권한 경계, Ubuntu 운영 확인, Phase 9 장기 검증 및 Full Soak이 남아 있다. |
+
+### 2027-01-02 Worker 표시명 수정 최신 SHA 검증
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 코드 SHA `071ebc791e8e62efb908deaa5f9f8fdbe423b8a5` 전체 CI | 성공 | 기본 CI [53159190942](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190942)와 Docker 통합·보안 [53159190886](https://github.com/bangcepslabs/HomePilot/actions/runs/53159190886)가 전체 성공. Playwright, offline E2E, Backend, frontend, audit, Compose, Trivy, Gitleaks checkout, CycloneDX SBOM, Docker integration/AuthZ 성공. Full Soak은 수동 조건으로 skip, Linux deployment workflow는 미실행. |
+| 검증 범위 한계 | 미완료 | Gitleaks 전체 이력, Trivy DB revision, 운영 Ubuntu/Docker 권한, 실제 AI/Executor, 물리 GPU/30FPS 및 90분 Full Soak은 미검증이다. |
+| 전체 Goal | 미완료 | 기능 작업과 환경 검증 잔여 항목은 계속 유지한다. |
