@@ -307,13 +307,32 @@ class ExecutorAllowlist:
 
     @classmethod
     def load(cls, path: str) -> "ExecutorAllowlist":
-        info = os.lstat(path)
-        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
-            raise ValueError("allowlist must be a regular file")
-        if os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            raise PermissionError("allowlist must not be group/world writable")
-        with open(path, encoding="utf-8") as stream:
-            value = json.load(stream)
+        try:
+            path_info = os.lstat(path)
+            if not stat.S_ISREG(path_info.st_mode) or stat.S_ISLNK(path_info.st_mode):
+                raise ValueError("allowlist must be a regular file")
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            descriptor = os.open(path, flags)
+            try:
+                opened_info = os.fstat(descriptor)
+                if (
+                    not stat.S_ISREG(opened_info.st_mode)
+                    or opened_info.st_dev != path_info.st_dev
+                    or opened_info.st_ino != path_info.st_ino
+                ):
+                    raise ValueError("allowlist changed while opening")
+                if os.name != "nt" and opened_info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                    raise PermissionError("allowlist must not be group/world writable")
+                with os.fdopen(descriptor, encoding="utf-8") as stream:
+                    descriptor = -1
+                    value = json.load(stream)
+            finally:
+                if descriptor >= 0:
+                    os.close(descriptor)
+        except PermissionError:
+            raise
+        except OSError as exc:
+            raise ValueError("allowlist is unavailable") from exc
         if not isinstance(value, list) or len(value) > 100:
             raise ValueError("invalid executor allowlist")
         targets: list[ExecutorTarget] = []

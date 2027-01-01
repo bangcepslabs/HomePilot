@@ -304,6 +304,29 @@ def test_executor_allowlist_rejects_protected_targets_and_accepts_exact_target(t
         ExecutorAllowlist.load(str(path))
 
 
+def test_executor_allowlist_rejects_file_replaced_between_check_and_open(tmp_path, monkeypatch):
+    import homepilot.services.executor_boundary as boundary
+
+    path = tmp_path / "allowlist.json"
+    replacement = tmp_path / "replacement.json"
+    path.write_text("[]", encoding="utf-8")
+    replacement.write_text(
+        '[{"compose_project":"fixture-lab","service_id":"web",'
+        f'"fingerprint":"{"a" * 64}"}}]',
+        encoding="utf-8",
+    )
+    original_open = boundary.os.open
+
+    def replace_then_open(candidate, flags, *args, **kwargs):
+        if os.fspath(candidate) == os.fspath(path):
+            os.replace(replacement, path)
+        return original_open(candidate, flags, *args, **kwargs)
+
+    monkeypatch.setattr(boundary.os, "open", replace_then_open)
+    with pytest.raises(ValueError, match="changed while opening"):
+        ExecutorAllowlist.load(str(path))
+
+
 def test_guarded_executor_transport_enforces_route_method_allowlist_and_replay(tmp_path):
     key = b"isolated-test-key-material-long-enough"
     fingerprint = "a" * 64

@@ -1122,3 +1122,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 코드 SHA 8d356ae3827852e23ada2dcd68c381acd6ba22c1 기준 기본 CI [53186049323](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049323), Docker 통합·보안 [53186049259](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049259), Linux Deployment Checks [53186049230](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049230)가 모두 전체 성공했다.
 - 기본 CI의 Backend pytest/Ruff/compile, audit, Compose, runtime image scan과 frontend typecheck/lint/Vitest/build/Playwright가 성공했다. Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, daemon AuthZ와 Docker integration이 성공했다. Linux workflow의 ShellCheck, 배포 script, isolated lifecycle, egress 차단 및 실제 API browser integration도 성공했다.
 - Windows 격리 fixture와 Linux CI가 검증한 것은 코드/호출 흐름이다. 실제 Ubuntu 디스크의 crash behavior와 systemd timer 설치·운영은 확인하지 않았다. 이전 사용자 작업 및 검증 artifact는 계속 보존한다. 전체 Goal은 미완료다.
+
+
+### 2027-01-02 Executor Allowlist 파일 교체 경쟁 차단
+
+- 독립 Executor Allowlist는 기존에 lstat 후 경로를 다시 열어 검사와 사용 사이 파일 교체를 탐지하지 못했다. 로드 시 O_NOFOLLOW/O_NONBLOCK으로 descriptor를 열고 fstat의 regular-file, device, inode를 lstat 결과와 대조한 뒤 같은 descriptor에서 JSON을 읽도록 변경했다. 파일 교체 및 symlink 경계에서 fail closed 한다.
+- 부정 테스트가 lstat 직후 실제 파일을 다른 inode로 교체하는 경쟁을 주입했고 loader가 거부했다. Executor Allowlist/replay 및 Docker transport 타깃 pytest 28개 통과, compileall과 git diff --check 통과.
+- Windows Python에는 Ruff와 SQLAlchemy가 없어 Ruff 및 recovery-worker 결합 테스트는 미실행이다. OpenSSL 부재로 mTLS 인증서 생성 test 1개도 로컬 skip됐다. Linux CI에서 전체 검증한다. 운영 Executor는 계속 비활성이고, 전체 Goal은 미완료다.

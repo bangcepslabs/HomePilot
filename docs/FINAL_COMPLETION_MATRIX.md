@@ -558,3 +558,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 - 코드 SHA 8d356ae3827852e23ada2dcd68c381acd6ba22c1에서 기본 CI [53186049323](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049323), Docker 통합·보안 [53186049259](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049259), Linux Deployment Checks [53186049230](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049230)가 모두 전체 성공했다.
 - 예약 백업 lifecycle, ShellCheck, Docker AuthZ/integration, security scans와 SBOM이 통과했다. 실제 Ubuntu 저장장치, systemd 활성화와 전원 장애 복원은 미검증이다.
+
+
+### 2027-01-02 TEST Executor Allowlist TOCTOU 방지
+
+- Allowlist를 한 번 연 파일 descriptor 기준으로 regular-file/device/inode 일치 및 permission을 검증하고 JSON을 읽도록 보완했다. 검사 직후 파일이 교체되는 공격을 재현하는 부정 테스트에서 차단을 확인했다.
+- 관련 Windows pytest 28개 통과, OpenSSL test 1개는 환경 부재로 skip. Ruff와 recovery-worker 테스트는 로컬 의존성 부재로 미실행이며 Linux CI 결과를 별도 기록한다. TEST 경계의 코드 보완이며 운영 Executor 허가/운영 daemon 권한 경계 완료를 뜻하지 않는다.
