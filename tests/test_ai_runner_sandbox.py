@@ -93,7 +93,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path, monkeypatch):
         "limits = {name: resource.getrlimit(which)[0] for name, which in {"
         "'address_space': resource.RLIMIT_AS, 'cpu_seconds': resource.RLIMIT_CPU, "
         "'file_size': resource.RLIMIT_FSIZE, 'open_files': resource.RLIMIT_NOFILE, "
-        "'core_size': resource.RLIMIT_CORE}.items()}\n"
+        "'processes': resource.RLIMIT_NPROC, 'core_size': resource.RLIMIT_CORE}.items()}\n"
         "host_env_blocked = 'HOMEPILOT_SANDBOX_SECRET_PROBE' not in os.environ\n"
         "with open(sys.argv[1], 'w', encoding='utf-8') as result_file:\n"
         "    json.dump({'host_file_blocked': host_file_blocked, "
@@ -146,6 +146,7 @@ def test_linux_sandbox_blocks_host_files_and_network(tmp_path, monkeypatch):
                 "cpu_seconds": 180,
                 "file_size": 33_554_432,
                 "open_files": 64,
+                "processes": 32,
                 "core_size": 0,
             },
         }

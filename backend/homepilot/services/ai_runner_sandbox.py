@@ -21,7 +21,14 @@ class LinuxBubblewrapSandbox:
 
     # The AI process and its descendants inherit these kernel-enforced limits.
     # The wall-clock deadline in the caller remains a separate outer bound.
-    LIMITS = ("--as=2147483648", "--cpu=180", "--fsize=33554432", "--nofile=64", "--core=0")
+    LIMITS = (
+        "--as=2147483648",
+        "--cpu=180",
+        "--fsize=33554432",
+        "--nofile=64",
+        "--nproc=32",
+        "--core=0",
+    )
 
     def __init__(self, executable: str, prlimit_executable: str | None = None) -> None:
         path = Path(executable)

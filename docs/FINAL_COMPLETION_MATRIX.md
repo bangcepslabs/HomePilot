@@ -627,3 +627,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 |---|---|---|
 | 라운지 방문 중 실제 Pixi 이름·상태 텍스트 위치 | 데스크톱·모바일 E2E 통과 | 합성 5서비스 데모에서 라운지 방문을 기다리고 실제 Pixi Text 좌표 정렬 진단이 양수인지 확인. 각 43.5초, 2개 통과. PNG: `artifacts/verification/autonomous/office-movement/lounge-caption-desktop.png`, `lounge-caption-mobile.png`. 실제 API/운영 서비스 검증은 아니다. |
 | 개발 계측 및 프론트엔드 회귀 | 로컬 통과 | Vitest 62개, typecheck, ESLint, production build 통과. 개발 전용 계측은 production build에 포함하지 않는다. |
+
+### AI Runner 프로세스 자원 상한 보완
+
+| 항목 | 상태 | 증거 / 제한 |
+|---|---|---|
+| Bubblewrap 자식 프로세스 상한 | 코드 및 Linux probe 보강, 최신 CI 확인 대기 | `prlimit --nproc=32`를 추가하고 Linux probe가 `RLIMIT_NPROC` 값을 확인하도록 연결했다. 실제 최신 SHA에서 Linux runner 결과를 확보하기 전까지 OS 경계 검증 완료로 확정하지 않는다. 운영 AI 호출은 비활성 상태다. |

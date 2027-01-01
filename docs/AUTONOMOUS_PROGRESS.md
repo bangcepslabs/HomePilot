@@ -1193,3 +1193,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 개발 build에서 라운지 방문 캐릭터의 실제 Pixi 이름 Text와 상태 Text 좌표가 frame anchor `(x, y+4)` / `(x, y+17)`에 맞는지 ticker에서 계측한다. `idle demo characters visit separate meeting seats without changing their API state`는 라운지 visitor와 정렬 count가 모두 양수인지 desktop/mobile에서 확인했다. 합성 데모 fixture 결과이며 실제 Backend나 운영 서비스 결과는 아니다.
 - Chromium desktop/mobile 테스트는 각각 43.5초, 총 2개 통과했다. 화면 증거는 `artifacts/verification/autonomous/office-movement/lounge-caption-desktop.png`, `lounge-caption-mobile.png`에 저장했다. 개발 전용 캡션 계측 속성은 production build에서 제거된다.
 - Vitest 62개, TypeScript typecheck, ESLint, production build가 통과했다. 이 변경 SHA의 CI 결과는 push 후 확인한다.
+
+### 2027-01-02 AI Runner 자식 프로세스 한도 추가
+
+- Linux `prlimit` 경계에 자식 프로세스 상한 `RLIMIT_NPROC=32`를 추가했다. 기존 address-space, CPU 시간, 파일 크기, 열린 파일, core dump 한도와 함께 bubblewrap 안에서 적용되도록 연결했다.
+- 격리 Linux probe가 `/proc`의 커널 제한값을 직접 읽어 프로세스 한도도 검증하도록 보강했다. 이 경계는 AI Runner의 선택 실행 경로에만 적용되고 실제 AI 호출은 하지 않는다.
+- Windows 로컬 pytest 수집은 SQLAlchemy 미설치, Ruff 실행은 Ruff 미설치로 수행되지 않았다. `py_compile` 및 `git diff --check`는 통과했다. 최신 변경의 실제 Linux 커널 probe와 전체 CI 결과는 push 후 확인한다.
+- 운영 AI Runner는 계속 비활성이다. 전체 Goal은 미완료다.
