@@ -590,6 +590,25 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("does not append a return-to-desk segment through furniture", () => {
+    const home = { x: 200, y: 400 };
+    const obstacle = { x: 232, y: 400, halfWidth: 2, halfHeight: 4 };
+    const route = planOfficeReturnRoute({ x: 600, y: 400 }, home, [home], [obstacle], 900);
+
+    expect(route).toBeDefined();
+    for (let segment = 1; segment < (route?.length ?? 0); segment += 1) {
+      const from = route![segment - 1]!;
+      const to = route![segment]!;
+      const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2);
+      for (let index = 1; index < steps; index += 1) {
+        const progress = index / steps;
+        const x = from.x + (to.x - from.x) * progress;
+        const y = from.y + (to.y - from.y) * progress;
+        expect(Math.abs(x - obstacle.x) >= obstacle.halfWidth + 4
+          || Math.abs(y - obstacle.y) >= obstacle.halfHeight + 4).toBe(true);
+      }
+    }
+  });
   it("allows at most one idle meeting visitor away from a desk at once", () => {
     for (const count of [5, 10, 30]) {
       const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `meeting-${index}`), {});

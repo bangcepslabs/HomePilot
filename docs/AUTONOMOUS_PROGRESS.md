@@ -1154,4 +1154,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 2027-01-02 경로 waypoint 사이와 끝점 연결부 충돌 검사
 - 격자 waypoint가 각각 장애물에서 떨어져 있어도 그 사이의 짧은 이동 선분이 좁은 가구 collider를 가로지를 수 있음을 추가 회귀 테스트로 재현했다. 시작점에서 첫 waypoint로 연결되는 구간도 같은 결함이 있었다.
 - 경로 탐색은 격자 간 선분을 4 px 간격으로 검사하고, 유효한 경로 끝점과 첫/마지막 waypoint 사이도 충돌 검사를 적용한다. 의도적으로 가구 안에 놓인 회의 좌석·책상 목적지는 기존 예약 목적지 동작을 유지한다.
-- Frontend 전체 Vitest 59개, typecheck, ESLint 및 production build 통과. 실물 브라우저 E2E와 GPU 성능은 UI/API 계약 변경이 없어 재실행하지 않았으며, 이 변경만으로 임의 저장 배치 전체나 다중 이동 캐릭터 충돌이 입증되지는 않는다. 전체 Goal은 미완료다.
+- Frontend 전체 Vitest 60개, typecheck, ESLint 및 production build 통과. 실물 브라우저 E2E와 GPU 성능은 UI/API 계약 변경이 없어 재실행하지 않았으며, 이 변경만으로 임의 저장 배치 전체나 다중 이동 캐릭터 충돌이 입증되지는 않는다. 전체 Goal은 미완료다.
+
+
+### 2027-01-02 책상 복귀 마지막 구간 충돌 검사
+- 기존 planOfficeReturnRoute는 경로 탐색이 끝난 뒤 exit→home 선분을 별도 확인 없이 붙였다. 좁은 가구 collider를 통과하는 회귀 테스트를 재현하고, 출발 경로와 같은 4 px swept 검사로 안전하지 않은 책상 출구를 제외했다.
+- Frontend 전체 Vitest 60개, typecheck, ESLint, production build가 통과했다. 이 변경은 반환 구간에 한정되며 사용자 임의 배치 전수 및 이동 캐릭터 상호 충돌을 증명하지 않는다. Goal은 미완료다.

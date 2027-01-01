@@ -587,4 +587,11 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 근거와 한계 |
 |---|---|---|
-| 가상 사무실 경로 waypoint 및 끝점 연결부 충돌 | 부분 개선 | 좁은 고정 가구를 가로지르는 waypoint 사이 선분과 경로 끝점 연결부를 재현 테스트로 확인하고 4 px 간격으로 충돌 검사한다. Frontend Vitest 59개, typecheck, ESLint, build 통과. 사용자 저장 배치 전수, 배경 이미지 실제 polygon, 이동 캐릭터 간 충돌은 미검증이며 Goal은 미완료다. |
+| 가상 사무실 경로 waypoint 및 끝점 연결부 충돌 | 부분 개선 | 좁은 고정 가구를 가로지르는 waypoint 사이 선분과 경로 끝점 연결부를 재현 테스트로 확인하고 4 px 간격으로 충돌 검사한다. Frontend Vitest 60개, typecheck, ESLint, build 통과. 사용자 저장 배치 전수, 배경 이미지 실제 polygon, 이동 캐릭터 간 충돌은 미검증이며 Goal은 미완료다. |
+
+
+### 2027-01-02 책상 복귀 구간 충돌 보완
+
+| 항목 | 상태 | 근거와 한계 |
+|---|---|---|
+| 책상 복귀 마지막 구간 | 부분 개선 | 복귀 route 뒤에 무검사로 붙던 exit→home 선분의 좁은 가구 충돌을 재현하고 4 px swept 검사로 막았다. Frontend Vitest 60개, typecheck, ESLint, build 통과. 임의 사용자 배치 전수 및 이동 캐릭터 상호 충돌은 미검증이다. |

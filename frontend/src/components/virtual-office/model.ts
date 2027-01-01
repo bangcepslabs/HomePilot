@@ -677,6 +677,7 @@ export function planOfficeReturnRoute(
   height = 1_400,
 ): OfficePosition[] | undefined {
   for (const exit of officeDeskExits(home, desks, fixedObstacles)) {
+    if (!officeDeskExitSegmentClear(home, exit, desks, fixedObstacles)) continue;
     const route = planOfficeRoute(from, exit, desks, fixedObstacles, height);
     if (route) return [...route, home];
   }
