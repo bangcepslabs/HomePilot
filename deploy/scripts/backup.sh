@@ -34,7 +34,37 @@ assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 db.close()
 PY
 chmod 0600 "$tmp"
+python3 - "$tmp" <<'PY'
+import os
+import sys
+
+fd = os.open(sys.argv[1], os.O_RDONLY)
+try:
+    os.fsync(fd)
+finally:
+    os.close(fd)
+PY
 ln -- "$tmp" "$dest" || { echo "Refusing to replace an existing backup" >&2; exit 1; }
+python3 - "$(dirname "$dest")" <<'PY'
+import os
+import sys
+
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY)
+try:
+    os.fsync(fd)
+finally:
+    os.close(fd)
+PY
 rm -- "$tmp"
+python3 - "$(dirname "$dest")" <<'PY'
+import os
+import sys
+
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY)
+try:
+    os.fsync(fd)
+finally:
+    os.close(fd)
+PY
 trap - EXIT
 echo "Consistent SQLite online backup created: $dest"

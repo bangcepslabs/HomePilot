@@ -1100,3 +1100,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 초기 검증의 첫 실패는 fixture quality를 무시하고 준비 상태를 `true`로 가정한 테스트 오류였다. 이를 고친 뒤 다음 실행은 화면이 내부 ID를 표시한다고 가정한 locator만 실패했다. 두 실행 모두 구현의 저장은 성공했고, 테스트를 실제 API/UI 계약에 맞게 수정했다.
 - 최종 코드 SHA `6998b046f143d5e2fcff83fa1ed31e9628abf706`에서 Linux Deployment Checks [53182519015](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519015), 기본 CI [53182519037](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519037), Docker 통합·보안 [53182519000](https://github.com/bangcepslabs/HomePilot/actions/runs/53182519000)가 모두 전체 성공했다. 실제 API office scenario는 `1 passed, 1 skipped`(manual-only conditional scenario)였고 예상하지 못한 Worker 오류는 0건이다. Docker workflow의 전체 Full Soak job은 수동 실행 조건에 따라 skip됐다.
 - 로컬 Python에는 SQLAlchemy가 없어 실제 FastAPI/SQLite E2E는 실행하지 못했다. 최신 Linux runner가 이를 실행했다. 로컬 Playwright test listing은 두 전용 시나리오를 확인했다. 전체 Goal은 미완료다.
+
+
+### 2027-01-02 SQLite 예약 백업 crash-durability 보완
+
+- 기존 온라인 백업은 SQLite backup() API와 PRAGMA integrity_check를 통과했지만, 성공을 반환하기 전에 백업 파일 데이터 및 디렉터리 이름을 명시적으로 동기화하지 않았다.
+- deploy/scripts/backup.sh는 검증과 0600 설정 뒤 파일 descriptor를 fsync한다. 최종 hard link 생성 후 부모 디렉터리를 동기화하고 임시 이름 제거 후 다시 동기화한다. 기존 no-overwrite 동작과 WAL-safe 온라인 백업 방식은 유지한다.
+- 격리 tests/scheduled_backup_lock.sh에서 동시 실행 거부, 실제 SQLite fixture 백업/무결성, 파일 mode 0600, 잔류 임시 파일 없음, 성공/실패 상태 기록을 확인했다. bash -n과 git diff --check도 통과했다.
+- 로컬 Windows 환경에서 실제 ext4/systemd 전원 장애 내구성을 측정한 것은 아니다. Linux workflow 검증과 실제 Ubuntu storage behavior는 계속 별도 검증 대상으로 유지한다. 전체 Goal은 미완료다.

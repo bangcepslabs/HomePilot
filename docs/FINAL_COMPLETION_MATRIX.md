@@ -541,3 +541,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | IDLE + 복구 상태 중 ambient room 이동 차단 | 구현, 실제 API browser 검증 보완 중 | PENDING/RUNNING/SUCCEEDED/FAILED/BLOCKED/UNKNOWN/SIMULATED projection에서 장식 방문을 제한한다. 모델 회귀와 typecheck/ESLint/Vitest 56/build 통과. 첫 Linux browser run은 manual fixture가 task state를 제공하지 않아 `UNKNOWN`으로 남으면서 IDLE 전제 확인에 실패했다. TEST harness가 실제 health observation과 명시 fixture task state를 결합하도록 보완했고 재검증 결과는 미확인이다. |
+
+
+### 2027-01-02 예약 백업 파일 및 디렉터리 지속성
+
+- SQLite 온라인 백업과 integrity check 뒤 파일을 fsync하고, 최종 파일명 생성 및 임시 파일명 제거 시 부모 디렉터리를 fsync하도록 보완했다. 동시 실행 lock, 기존 파일 덮어쓰기 거부, WAL-safe 온라인 백업은 유지한다.
+- 격리 예약 백업 테스트는 정상 백업, 실패 상태, 동시 실행 차단, 0600 권한 및 임시 파일 정리를 확인했다. 이 결과는 프로세스/파일시스템 호출 경로의 검증이며 실제 Ubuntu 저장장치의 전원 장애 복원성 증거는 아니다.

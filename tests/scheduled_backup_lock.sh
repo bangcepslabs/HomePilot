@@ -79,6 +79,8 @@ import sys
 
 root = pathlib.Path(sys.argv[1])
 backup = next(root.glob("homepilot-*.db"))
+assert backup.stat().st_mode & 0o777 == 0o600
+assert not list(root.glob("homepilot-*.db.tmp.*"))
 connection = sqlite3.connect(f"file:{backup}?mode=ro", uri=True)
 assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 assert connection.execute("SELECT value FROM fixture").fetchone()[0] == "isolated-backup-test"
