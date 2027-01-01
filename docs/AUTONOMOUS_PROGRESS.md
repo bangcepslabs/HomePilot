@@ -1055,3 +1055,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 책상 등에서 대기하는 IDLE 캐릭터에 5.2초 주기의 낮은 진폭 호흡 모션을 적용하고 캐릭터별 위상을 분산했다. 걷는 중에는 호흡 변형을 적용하지 않으며 서버/업무 상태는 바꾸지 않는다. 기존 reduced-motion 경로는 ticker를 중지하므로 이 동작도 함께 멈추고, 캐릭터별 애니메이션 설정의 기존 정지 동작도 유지한다.
 - Vitest 53개, TypeScript typecheck, ESLint, production build가 통과했다. 가상 사무실 Playwright 18개 중 17개 통과, 기존 조건부 pinch-zoom 1개 skip. desktop/mobile 5·10·30 서비스 장면과 상태 표현 시나리오를 포함했다. 선택적 backend API 연결은 이 fixture E2E의 범위가 아니다.
 - 이번 브라우저 회귀 테스트가 기존 추적 PNG/JSON 증거를 갱신했으나 해당 산출물은 테스트 전 clean 상태였음을 확인하고 원래 버전으로 복원했다. 새 기능 증거 캡처는 만들지 않았다. GPU/저사양 장치 및 이 변경의 장기 frame-time 영향은 측정하지 않았다. 전체 Goal은 미완료다.
+
+### 2027-01-02 IDLE 호흡 canvas 브라우저 검증
+
+- SHA `163ce59fcd288772a2a82eab14ee74dca64f7ddb`의 기본 CI [53166691762](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691762)와 Docker 통합·보안 [53166691680](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691680)이 전체 성공했다. 기본 CI backend pytest/Ruff/compileall/audit/Compose/runtime Trivy, frontend typecheck/ESLint/Vitest/build/전체 Playwright/offline E2E가 성공했다. Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, 두 이미지 SBOM 및 Docker/AuthZ 통합도 성공했다. Full Soak은 manual-only skip이며, 전체 Git 이력 Gitleaks와 Trivy DB revision은 확인하지 않았다.
+- 추가 Playwright는 격리 fixture 서비스 1개로 desktop/mobile Chromium canvas를 비교한다. 캐릭터가 실제 `IDLE` 서비스 상태를 유지하면서 회의실에서 멈춰 있는 동안 픽셀이 변하는 것을 확인하고, OS reduced-motion 전환 후 같은 canvas 이미지가 유지되는지 확인했다. 두 browser test가 통과했다. 이는 합성 fixture 검증이며 실제 API·GPU·운영 서비스 결과가 아니다.
+- 테스트 전 추적 산출물은 복원했으며 테스트로 만든 transient 리소스는 남기지 않았다. 전체 Goal은 미완료다.

@@ -509,3 +509,12 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 프론트엔드 회귀 | 통과 | Vitest 53개, typecheck, ESLint, production build 성공. 사무실 Playwright 18개 중 17개 성공, 조건부 pinch-zoom 1개 skip. |
 | 성능/장치 검증 | 미완료 | 신규 frame-time 비교, 실제 GPU, 저사양 장치 측정은 하지 않았다. 30서비스 30FPS는 여전히 달성되지 않았다. |
 | 전체 Goal | 미완료 | 운영 권한 경계, 실제 GPU/목표 성능 및 장기 안정성 등 미완료 항목을 유지한다. |
+
+### 2027-01-02 IDLE 호흡 canvas 검증 및 최신 원격 CI
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| IDLE 호흡 실제 canvas 변화 | fixture E2E 통과 | Desktop/mobile Chromium에서 IDLE 캐릭터가 회의실에 정지한 상태의 canvas 픽셀 변화를 확인했다. reduced-motion 적용 후에는 canvas가 정지했다. 실제 API나 GPU 검증은 아니다. |
+| 코드 SHA `163ce59` CI | 전체 성공 | 기본 CI [53166691762](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691762), Docker 통합·보안 [53166691680](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691680) 성공. 전체 Playwright, backend, audit, Trivy, Gitleaks checkout, SBOM, Docker/AuthZ 포함. Full Soak은 수동 실행 조건으로 skip. |
+| 보안 검증 한계 | 미완료 | Gitleaks 전체 Git 이력과 Trivy DB revision은 이 CI 근거에서 확인하지 않았다. 운영 Docker daemon, Ubuntu, 실제 GPU 및 90분 Full Soak도 미검증이다. |
+| 전체 Goal | 미완료 | 미완료 제품 및 운영 검증 항목을 계속 유지한다. |

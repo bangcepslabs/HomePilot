@@ -197,6 +197,41 @@ test("virtual office shows registered services, keeps stale separate, and provid
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("idle office character breathes while stationary and pauses for reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const now = new Date().toISOString();
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "idle-motion-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: now, uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: now, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
+  const service = { id: "idle-motion-fixture", name: "Idle motion fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "HTTP", enabled: true, execution_state: "RUNNING", health_state: "HEALTHY", task_state: "UNKNOWN", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: now, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 };
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: 1, limit: 100, offset: 0, items: [service] } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: service.id, state: "IDLE", reason: "fixture has no active task", observed_at: now, task_completed_at: null }] }));
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
+
+  await page.goto("/office");
+  const office = page.getByTestId("office-canvas");
+  await expect(office).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await page.locator("canvas").scrollIntoViewIfNeeded();
+  await expect.poll(async () => office.getAttribute("data-meeting-visitors"), { timeout: 8000 }).toBe("1");
+
+  const idleBefore = await page.locator("canvas").screenshot();
+  await page.waitForTimeout(800);
+  const idleAfter = await page.locator("canvas").screenshot();
+  expect(Buffer.compare(idleBefore, idleAfter)).not.toBe(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".office-motion-toggle")).toBeChecked();
+  await page.waitForTimeout(250);
+  const pausedBefore = await page.locator("canvas").screenshot();
+  await page.waitForTimeout(700);
+  const pausedAfter = await page.locator("canvas").screenshot();
+  expect(Buffer.compare(pausedBefore, pausedAfter)).toBe(0);
+});
+
 test("virtual office replans decorative routes after saving a moved workstation", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-layout-fixture" } }));
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
