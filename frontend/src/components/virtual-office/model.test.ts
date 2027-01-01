@@ -128,10 +128,11 @@ describe("virtual office status mapping", () => {
         route: returnRoute!,
         durationMs: 1_300,
       }, [], ambient);
+      expect(startAt).toBeDefined();
       if (count === 5) expect(startAt).toBeGreaterThan(0);
       else expect(startAt, `safe start for ${count}`).toBeGreaterThanOrEqual(0);
-      for (let time = 0; time <= startAt + 1_300; time += 50) {
-        const returning = stateReturnFrame(time - startAt, returnFrom, desks[returner]!, 1_300, returnRoute);
+      for (let time = 0; time <= startAt! + 1_300; time += 50) {
+        const returning = stateReturnFrame(time - startAt!, returnFrom, desks[returner]!, 1_300, returnRoute);
         for (const reservation of ambient) {
           const visitorFrame = ambientOfficeFrame(
             reservation.elapsedAtRequest + time,
@@ -260,8 +261,9 @@ describe("virtual office status mapping", () => {
           const workstation = desks[deskIndices[index]!]!;
           const route = routes[index]!;
           const startAt = scheduleOfficeReturn(0, { from, workstation, route, durationMs: 1_300 }, reservations);
-          reservations.push({ startAt, from, workstation, route, durationMs: 1_300 });
-          return startAt;
+          expect(startAt).toBeDefined();
+          reservations.push({ startAt: startAt!, from, workstation, route, durationMs: 1_300 });
+          return startAt!;
         });
         const lastFinish = Math.max(...reservations.map(({ startAt, durationMs }) => startAt + durationMs));
 
@@ -292,7 +294,9 @@ describe("virtual office status mapping", () => {
       const route = planOfficeReturnRoute(from, workstation, desks, [...obstacles, ...occupiedStarts], layout.canvasHeight);
       expect(route, JSON.stringify({ count, from, workstation })).toBeDefined();
       const candidate = { from, workstation, route: route ?? [], durationMs: 1_300 };
-      const reservation: OfficeReturnReservation = { ...candidate, startAt: scheduleOfficeReturn(0, candidate, []) };
+      const startAt = scheduleOfficeReturn(0, candidate, []);
+      expect(startAt).toBeDefined();
+      const reservation: OfficeReturnReservation = { ...candidate, startAt: startAt! };
       const endAt = reservation.startAt + reservation.durationMs;
       for (let time = 0; time <= endAt; time += 25) {
         const returning = time >= reservation.startAt
@@ -317,10 +321,11 @@ describe("virtual office status mapping", () => {
     const crossing = { from: { x: 500, y: 100 }, workstation: { x: 100, y: 500 }, durationMs, route: stationaryRoute({ x: 500, y: 100 }, { x: 100, y: 500 }) };
     const existingCrossingPath: OfficeReturnReservation = { ...left, route: stationaryRoute({ x: 100, y: 100 }, { x: 500, y: 500 }), workstation: { x: 500, y: 500 }, startAt: 0 };
     const crossingStart = scheduleOfficeReturn(0, crossing, [existingCrossingPath]);
+    expect(crossingStart).toBeDefined();
     expect(crossingStart).toBeGreaterThan(0);
-    for (let elapsed = 0; elapsed <= crossingStart + durationMs; elapsed += 10) {
+    for (let elapsed = 0; elapsed <= crossingStart! + durationMs; elapsed += 10) {
       const firstFrame = stateReturnFrame(elapsed - existingCrossingPath.startAt, existingCrossingPath.from, existingCrossingPath.workstation, durationMs, existingCrossingPath.route);
-      const secondFrame = stateReturnFrame(elapsed - crossingStart, crossing.from, crossing.workstation, durationMs, crossing.route);
+      const secondFrame = stateReturnFrame(elapsed - crossingStart!, crossing.from, crossing.workstation, durationMs, crossing.route);
       expect(Math.abs(firstFrame.x - secondFrame.x) >= 60 || Math.abs(firstFrame.y - secondFrame.y) >= 64, JSON.stringify({ elapsed, firstFrame, secondFrame })).toBe(true);
     }
 
@@ -331,8 +336,27 @@ describe("virtual office status mapping", () => {
       const route = stationaryRoute(from, workstation);
       const startAt = scheduleOfficeReturn(0, { from, workstation, route, durationMs }, disjointReturns);
       expect(startAt, `disjoint route ${index} should not wait`).toBe(0);
-      disjointReturns.push({ startAt, from, workstation, route, durationMs });
+      disjointReturns.push({ startAt: startAt!, from, workstation, route, durationMs });
     }
+  });
+  it("does not release a return route when no collision-free start exists", () => {
+    const from = { x: 200, y: 400 };
+    const workstation = { x: 200, y: 500 };
+    const startAt = scheduleOfficeReturn(0, {
+      from,
+      workstation,
+      route: [from, workstation],
+      durationMs: 1_300,
+    }, [], [{
+      index: 0,
+      home: { x: from.x, y: from.y - 45 },
+      serviceCount: 1,
+      elapsedAtRequest: 0,
+      decorations: false,
+      route: [],
+    }]);
+
+    expect(startAt).toBeUndefined();
   });
   it("allocates state-return travel time by route distance instead of waypoint count", () => {
     const frame = stateReturnFrame(600, { x: 470, y: 70 }, { x: 146, y: 405 });

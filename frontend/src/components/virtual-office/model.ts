@@ -361,7 +361,7 @@ export function scheduleOfficeReturn(
   candidate: Omit<OfficeReturnReservation, "startAt">,
   reservations: OfficeReturnReservation[],
   ambientReservations: OfficeAmbientReservation[] = [],
-): number {
+): number | undefined {
   const durationMs = Math.max(1, candidate.durationMs);
   const sampleIntervalMs = 10;
   const latestReservationEnd = reservations.reduce((latest, reservation) => Math.max(latest, reservation.startAt + Math.max(1, reservation.durationMs)), requestedAt);
@@ -418,7 +418,9 @@ export function scheduleOfficeReturn(
     }
     if (safe) return startAt;
   }
-  return Math.max(requestedAt, latestReservationEnd);
+  // Never release an unchecked fallback. The caller keeps the character at
+  // its current position instead of executing a route that may overlap.
+  return undefined;
 }
 
 /** Plan once at a state transition, avoiding other desks and fixed decor. */

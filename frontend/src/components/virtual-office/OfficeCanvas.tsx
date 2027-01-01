@@ -351,7 +351,6 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             ...occupiedCharacterObstacles,
           ];
           const plannedReturn = returnToDesk ? planOfficeReturnRoute(from, home, desks, returnObstacles, layout.canvasHeight) : undefined;
-          const returnRoute = plannedReturn ?? (returnToDesk ? [] : undefined);
           const returnReservations = returnReservationsFor(index);
           const ambientReservations: OfficeAmbientReservation[] = list.flatMap((other, otherIndex) => {
             if (otherIndex === index || other.state !== "IDLE" || preferencesRef.current[other.service.id]?.animation === false) return [];
@@ -369,9 +368,13 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               loungeRoute: journey.loungeRoute,
             }];
           });
-          const returnStartedAt = returnToDesk && plannedReturn?.length
+          const scheduledReturnAt = returnToDesk && plannedReturn?.length
             ? scheduleOfficeReturn(now, { from, workstation: home, route: plannedReturn, durationMs: 1_300 }, returnReservations, ambientReservations)
-            : now;
+            : undefined;
+          const returnRoute = returnToDesk && plannedReturn?.length && scheduledReturnAt !== undefined
+            ? plannedReturn
+            : returnToDesk ? [] : undefined;
+          const returnStartedAt = scheduledReturnAt ?? now;
           const ambientRoute = item.state === "IDLE" ? meetingRouteFor(index) : undefined;
           const loungeRoute = item.state === "IDLE" ? loungeRouteFor(index) : undefined;
           const ambientJoinAt = item.state === "IDLE"
