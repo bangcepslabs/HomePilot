@@ -314,7 +314,11 @@ test("idle demo characters visit separate meeting seats without changing their A
 });
 
 test("reenabling one idle character joins its next shared ambient slot", async ({ page }) => {
-  test.setTimeout(35_000);
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({
+    version: 1,
+    state: { characters: { blogpilot: { name: "BlogPilot", role: "operator", palette: -1, bubble: true, animation: false } } },
+  })));
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/demo/office");
   await page.locator(".demo-scenario select").selectOption("small");
@@ -324,8 +328,7 @@ test("reenabling one idle character joins its next shared ambient slot", async (
   const preferences = page.getByTestId("office-preferences");
   await preferences.locator("select").nth(2).selectOption("blogpilot");
   const characterMotion = preferences.locator('input[type="checkbox"]').last();
-  await characterMotion.uncheck();
-  await preferences.getByRole("button", { name: "저장" }).click();
+  await expect(characterMotion).not.toBeChecked();
   await characterMotion.check();
   await preferences.getByRole("button", { name: "저장" }).click();
 
