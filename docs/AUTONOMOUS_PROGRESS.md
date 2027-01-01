@@ -937,3 +937,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - frontend Vitest 49개, ESLint, TypeScript typecheck, production build 통과. 기존 5/10/30 renderer Playwright 2개(desktop/mobile) 통과, 실행 시간 1.6분. 새 수치 JSON은 `artifacts/verification/product/office-performance/production-diagnostics-gate/`에 보존했다. 기존에 있던 캡처와 JSON은 그대로 복원해 덮어쓰지 않았다.
 - 새 표본은 Vite development server에서 수집했고 SwiftShader를 사용했다. DPR 1 desktop의 5/10/30 frame mean은 34.16/34.05/35.31ms, DPR 3 mobile은 34.12/34.03/35.62ms였다. ticker가 30FPS로 제한되고 보고 FPS가 30으로 반올림되므로 이 결과는 지속적인 30FPS 달성 또는 production 성능 향상을 입증하지 않는다. 실제 GPU, production browser 측정과 30-service 30FPS는 미완료다.
 - 이 검증 기록은 기준 SHA `fad738fd06b572fbcf515bea6b1673f9533a99fa`의 작업 디렉터리에서 생성한 것이다. 여기 기록한 frontend 검사와 renderer E2E는 로컬 결과이며 GitHub CI 결과를 대체하지 않는다. 전체 Goal은 미완료다.
+
+### 2027-01-01 실제 API 다중 서비스 사무실 상태 흐름
+
+- 기존 실제 Backend Integration Demo는 임시 FastAPI/SQLite와 loopback fixture를 사용했지만 두 번째·세 번째 서비스가 함께 서로 다른 확인 상태를 갖는 화면 증거는 없었다. 테스트 fixture에 서비스별 작업 상태를 제어하는 로컬 전용 경로를 추가하고, 실제 관측 저장 및 CharacterState API가 세 서비스를 각각 `SUCCESS`, `WORKING`, `UNKNOWN`으로 projection하도록 브라우저 E2E를 확장했다. DB 직접 삽입과 API 응답 가로채기는 사용하지 않는다.
+- desktop/mobile 접근성 서비스 목록에서 세 상태를 확인하고 고유 외형 배치를 증거로 캡처한다. 임시 SQLite/관리자와 loopback fixture만 사용하며 외부 AI 호출은 하지 않는다. 신규 캡처는 Linux workflow Artifact의 run별 격리 폴더에 저장한다.
+- 로컬 Python 3.14 환경에는 SQLAlchemy가 없어 실제 FastAPI harness와 전체 backend pytest를 실행할 수 없었다. Python compileall, frontend ESLint, Playwright test discovery는 통과했다. 전체 통합 검증은 push-triggered Linux Deployment Checks에서 확인한다. 이 기능은 workflow 성공 전까지 검증 미완료다.

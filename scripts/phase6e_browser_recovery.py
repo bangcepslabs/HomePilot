@@ -43,6 +43,7 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
     healthy = True
     recover = True
     task_state = "IDLE"
+    task_states = {}
     calls = 0
     lock = threading.Lock()
 
@@ -64,6 +65,22 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
                 self.end_headers()
                 return
             payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            task_states = payload.get("task_states")
+            allowed_service_ids = {
+                "phase8-office-fixture",
+                "phase8-office-idle-fixture",
+            }
+            if task_states is not None and (
+                not isinstance(task_states, dict)
+                or set(task_states) - allowed_service_ids
+                or any(
+                    value not in ("IDLE", "RUNNING", "SUCCESS")
+                    for value in task_states.values()
+                )
+            ):
+                self.send_response(422)
+                self.end_headers()
+                return
             with type(self).lock:
                 type(self).healthy = bool(payload["healthy"])
                 type(self).recover = bool(payload["recover"])
@@ -73,6 +90,8 @@ class FixtureHandler(GuardedExecutorHTTPHandler):
                         self.end_headers()
                         return
                     type(self).task_state = payload["task_state"]
+                if task_states is not None:
+                    type(self).task_states = dict(task_states)
             self.send_response(204)
             self.end_headers()
             return
@@ -119,6 +138,7 @@ def main() -> int:
     FixtureHandler.healthy = True
     FixtureHandler.recover = scenario != "circuit"
     FixtureHandler.task_state = "IDLE"
+    FixtureHandler.task_states = {}
     FixtureHandler.calls = 0
     fixture = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
     fixture_thread = threading.Thread(target=fixture.serve_forever, daemon=True)
@@ -176,11 +196,13 @@ def main() -> int:
                 return await original_observe_service(service, observe_settings)
             with FixtureHandler.lock:
                 healthy = FixtureHandler.healthy
-                task_state = (
-                    FixtureHandler.task_state
-                    if service.id == "phase8-office-fixture"
-                    else "IDLE"
-                )
+                task_state = FixtureHandler.task_states.get(service.id)
+                if task_state is None:
+                    task_state = (
+                        FixtureHandler.task_state
+                        if service.id == "phase8-office-fixture"
+                        else "IDLE"
+                    )
             now = datetime.now(UTC)
             return AdapterObservation(
                 source="TEST_FIXTURE",

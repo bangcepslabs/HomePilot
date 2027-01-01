@@ -11,6 +11,7 @@
 - `manual`: 실제 fixture 장애 관측, incident, Dry Run, 재인증/승인, TEST executor, 신규 HEALTHY 관측 및 복구 결과 확인
 - `automatic`: TEST 정책 평가, action 생성, Worker 실행과 신규 Health 기반 결과 확인
 - `circuit`: fixture 실패 반복, circuit breaker 차단, 관리자 reset 및 감사 로그 확인
+- `office`: 독립 FastAPI/SQLite에서 브라우저 로그인, fixture 서비스의 실제 관측 전이, Mock AI 결과 표시, 서비스 등록·캐릭터 자동 배치, 서비스별 동시 `SUCCESS`/`WORKING`/`UNKNOWN` projection 확인. 이 흐름은 API 응답을 가로채지 않으며 테스트 수집기가 기록한 관측을 사용한다.
 
 각 시나리오는 별도 프로세스와 임시 DB로 실행한다. 비밀번호와 token은 subprocess 환경에만 전달하며 JSON, Markdown, PNG 증거에 쓰지 않는다. 생성 증거는 `HOMEPILOT_PHASE6_EVIDENCE_DIR` 아래에 둔다.
 
@@ -22,6 +23,7 @@ Python backend 의존성과 `frontend` npm 의존성을 설치한 다음:
 python scripts/phase8_integration_demo.py manual
 python scripts/phase8_integration_demo.py automatic
 python scripts/phase8_integration_demo.py circuit
+python scripts/phase8_integration_demo.py office
 ```
 
 선택적으로 다음 환경 변수로 loopback 포트와 증거 위치를 바꿀 수 있다.

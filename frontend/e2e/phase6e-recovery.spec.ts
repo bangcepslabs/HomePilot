@@ -26,11 +26,21 @@ async function api<T>(page: Page, path: string, method = "GET", body?: unknown, 
   return result.value as T;
 }
 
-async function setFixture(healthy: boolean, recover: boolean, taskState?: "IDLE" | "RUNNING" | "SUCCESS") {
+async function setFixture(
+  healthy: boolean,
+  recover: boolean,
+  taskState?: "IDLE" | "RUNNING" | "SUCCESS",
+  taskStates?: Record<string, "IDLE" | "RUNNING" | "SUCCESS">,
+) {
   const response = await fetch(`http://127.0.0.1:${fixturePort}/__test_control`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Test-Control": fixtureToken },
-    body: JSON.stringify({ healthy, recover, ...(taskState ? { task_state: taskState } : {}) }),
+    body: JSON.stringify({
+      healthy,
+      recover,
+      ...(taskState ? { task_state: taskState } : {}),
+      ...(taskStates ? { task_states: taskStates } : {}),
+    }),
   });
   expect(response.status, "fixture test control failed").toBe(204);
 }
@@ -239,9 +249,29 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await expect(page.getByRole("button", { name: /격리 Office 상태 fixture/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /격리 Office 대기 fixture/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toBeVisible();
+  await setFixture(true, true, undefined, {
+    [service.id]: "SUCCESS",
+    [idleService.id]: "RUNNING",
+  });
+  const simultaneousStates = await waitFor(
+    page,
+    characterStates,
+    (items) => stateFor(items, service.id) === "SUCCESS"
+      && stateFor(items, idleService.id) === "WORKING"
+      && stateFor(items, addedService.id) === "UNKNOWN",
+    "independent API-backed multi-service character states",
+  );
+  await expect(page.getByRole("button", { name: /격리 Office 상태 fixture/ })).toContainText("최근 작업 완료");
+  await expect(page.getByRole("button", { name: /격리 Office 대기 fixture/ })).toContainText("확인된 작업 중");
+  await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toContainText("상태 확인 중");
+  await page.screenshot({ path: join(evidence, "phase8-live-office-multi-service-states-desktop.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
   await page.screenshot({ path: join(evidence, "phase8-live-office-three-services-desktop.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.getByRole("button", { name: /격리 Office 상태 fixture/ })).toContainText("최근 작업 완료");
+  await expect(page.getByRole("button", { name: /격리 Office 대기 fixture/ })).toContainText("확인된 작업 중");
+  await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toContainText("상태 확인 중");
+  await page.screenshot({ path: join(evidence, "phase8-live-office-multi-service-states-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
   await page.screenshot({ path: join(evidence, "phase8-live-office-three-services-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
-  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "IDLE", service_id: idleService.id, viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), simultaneous_service_states: { primary: stateFor(simultaneousStates, service.id), secondary: stateFor(simultaneousStates, idleService.id), added: stateFor(simultaneousStates, addedService.id), source: "SQLite-backed live API observations" }, browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "IDLE", service_id: idleService.id, viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }, { state: "SIMULTANEOUS_SUCCESS_WORKING_UNKNOWN", viewport: "desktop+mobile" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
 });
