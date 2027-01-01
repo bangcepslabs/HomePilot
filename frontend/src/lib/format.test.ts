@@ -23,7 +23,9 @@ describe("display formatting", () => {
   it("localizes known service events and keeps unknown types visible", () => {
     expect(eventTypeLabel("SERVICE_RECOVERED")).toBe("서비스 복구 확인");
     expect(eventTypeLabel("DATA_STALE")).toBe("관측 데이터 오래됨");
+    expect(eventTypeLabel("SERVICE_DISCOVERED")).toBe("서비스 발견 후보");
     expect(eventTypeLabel("FUTURE_EVENT")).toBe("FUTURE_EVENT");
+    expect(eventTypeLabel("toString")).toBe("toString");
     expect(eventTypeLabel(null)).toBe("이벤트 유형 확인 불가");
   });
 });

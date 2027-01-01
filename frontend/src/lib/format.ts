@@ -16,10 +16,12 @@ const eventTypeLabels: Record<string, string> = {
   DATA_STALE: "관측 데이터 오래됨",
   INCIDENT_OPENED: "장애 사건 시작",
   INCIDENT_RESOLVED: "장애 사건 복구",
+  SERVICE_DISCOVERED: "서비스 발견 후보",
 };
 export function eventTypeLabel(value: string | null | undefined): string {
   if (!value) return "이벤트 유형 확인 불가";
-  return eventTypeLabels[value] ?? value;
+  const label = eventTypeLabels[value];
+  return typeof label === "string" ? label : value;
 }
 export function when(value: string | null | undefined): string {
   if (!value) return "관측 기록 없음";
