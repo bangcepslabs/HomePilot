@@ -177,6 +177,17 @@ export function recoveryVisualState(status: string | null | undefined): Recovery
   }
 }
 
+/** Leave decorative rooms for any observed non-idle or recovery activity. */
+export function shouldReturnToDesk(
+  state: OfficeState,
+  recoveryState: RecoveryVisualState | null,
+  from: OfficePosition,
+  workstation: OfficePosition,
+): boolean {
+  return (state !== "IDLE" || recoveryState !== null)
+    && Math.hypot(from.x - workstation.x, from.y - workstation.y) > 8;
+}
+
 /** Decorative movement stays inside each workstation bay and never changes service/task state. */
 export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
   const cycleMs = 14_000;

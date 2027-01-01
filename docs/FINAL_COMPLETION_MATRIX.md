@@ -529,3 +529,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 선택 서비스 최근 이벤트 표시 | 보완 구현, 로컬 검증 | 주요 상태 이벤트를 한국어로 표시하고 모르는 유형은 원문으로 유지한다. Vitest 54개, typecheck, ESLint, production build 통과. 상태 말풍선 작업 이력 요약과 이번 변경 SHA의 Linux CI는 아직 검증되지 않았다. |
+
+### 2027-01-02 실제 상태 변화 시 캐릭터 책상 복귀
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| non-IDLE/복구 관측 시 충돌 회피 복귀 | 구현, 로컬 검증 | 상태가 바뀌어도 관측값을 유지하면서 현재 위치에서 책상으로 복귀하도록 기존 route planner/scheduler에 연결했다. 대상 model test 45개, 전체 Vitest 55개, typecheck, ESLint 통과. 이 코드 변경의 실제 브라우저/Linux CI는 확인 대기 중이다. |

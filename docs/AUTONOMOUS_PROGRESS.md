@@ -1080,3 +1080,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 선택 서비스의 최근 이벤트 목록에서 `SERVICE_RECOVERED`, `DATA_STALE`, `INCIDENT_OPENED` 등 알려진 유형을 한국어로 읽을 수 있게 했다. 미등록 유형은 원문을 유지하고, 이벤트 payload는 화면에 추가하지 않는다.
 - 이벤트 formatter 단위 테스트 4개, 전체 Vitest 54개, TypeScript typecheck, ESLint 및 production build가 로컬에서 통과했다. 이 변경의 Linux CI는 실행 중이어서 완료 근거로 사용하지 않는다.
 - 말풍선은 기존 상태/복구 요약으로 유지된다. 작업 이력 전체 말풍선 요약과 업무 기반 공간 이동은 미완료다. 전체 Goal은 계속 진행한다.
+
+### 2027-01-02 비-IDLE 및 복구 상태에서 사무실 복귀 경로 보완
+
+- 기존에는 IDLE 캐릭터가 장식 방문 중 WARNING/ERROR/UNKNOWN 등으로 바뀌어도 API-confirmed WORKING/SUCCESS가 아니면 경로 예약을 만들지 않아 책상으로 즉시 이동했다. recovery 상태 변화도 journey 전환에 포함되지 않았다.
+- 이제 관측된 non-IDLE 상태 또는 어떤 복구 상태가 새로 확인되면 현재 위치에서 해당 책상으로 복귀 경로를 계획하고 기존 충돌 회피 스케줄러를 사용한다. service/task/recovery 상태를 바꾸거나 의미를 추정하지 않는다.
+- 모델 테스트에서 WARNING, ERROR, UNKNOWN, PENDING, RUNNING 상태의 복귀 결정과 desk에 있을 때의 no-op를 확인했다. 대상 Vitest 45개, 전체 Vitest 55개, typecheck, ESLint 통과. Linux browser integration 및 최신 SHA CI 결과는 확인 대기 중이다.

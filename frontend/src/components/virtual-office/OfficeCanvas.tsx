@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -116,7 +116,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
   useEffect(() => {
     const mount = mountRef.current; if (!mount) return;
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined;
-    const stateJourneys = new Map<string, { state: string; startedAt: number; ambientJoinAt: number; ambientAnimationEnabled: boolean; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
+    const stateJourneys = new Map<string, { state: string; recoveryState: RecoveryVisualState | null; startedAt: number; ambientJoinAt: number; ambientAnimationEnabled: boolean; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
     let ambientEpoch: number | null = null;
     let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; recoveryState: RecoveryVisualState | null; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = ""; let layoutSignature: string | null = null; let layoutReplanCount = 0; let rendererResizeCount = 0; let drawCount = 0; let appliedTheme: string | null = null; let renderedHeight: number | null = null; let renderedRendererHeight: number | null = null; let renderedRendererResolution: number | null = null;
@@ -407,6 +407,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       mount.dataset.recoveryRunningCount = String(list.filter((item) => recoveryVisualState(item.character?.recovery_status) === "RUNNING").length);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const home = { x: pos.x, y: pos.y + 45 }; const previousJourney = stateJourneys.get(id);
+        const currentRecoveryState = recoveryVisualState(item.character?.recovery_status);
         const ambientAnimationEnabled = preferencesRef.current[id]?.animation !== false;
         if (!previousJourney) {
           const ambientRoute = item.state === "IDLE" ? meetingRouteFor(index) : undefined;
@@ -415,12 +416,11 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const ambientJoinAt = item.state === "IDLE" && !initialJourneys
             ? nextAmbientJoinAt(now, epoch, { index, home: { x: pos.x, y: pos.y }, serviceCount: list.length, decorations: decorationsRef.current, route: ambientRoute, loungeRoute }, activeReturns)
             : epoch;
-          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute, loungeRoute });
+          stateJourneys.set(id, { state: item.state, recoveryState: currentRecoveryState, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt: now, from: home, current: home, returnToDesk: false, ambientRoute, loungeRoute });
         }
-        else if (previousJourney.state !== item.state) {
+        else if (previousJourney.state !== item.state || previousJourney.recoveryState !== currentRecoveryState) {
           const from = previousJourney.current;
-          const confirmedTaskState = item.state === "WORKING" || item.state === "SUCCESS";
-          const returnToDesk = confirmedTaskState && Math.hypot(from.x - home.x, from.y - home.y) > 8;
+          const returnToDesk = shouldReturnToDesk(item.state, currentRecoveryState, from, home);
           const occupiedCharacterObstacles = priorPositions.flatMap((position, otherIndex) =>
             otherIndex !== index && list[otherIndex]?.state !== "OFFLINE"
               ? [{ ...position, halfWidth: 30, halfHeight: 64 }]
@@ -461,7 +461,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const ambientJoinAt = item.state === "IDLE"
             ? nextAmbientJoinAt(now, epoch, { index, home: { x: pos.x, y: pos.y }, serviceCount: list.length, decorations: decorationsRef.current, route: ambientRoute, loungeRoute }, returnReservations)
             : previousJourney.ambientJoinAt;
-          stateJourneys.set(id, { state: item.state, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute, loungeRoute });
+          stateJourneys.set(id, { state: item.state, recoveryState: currentRecoveryState, startedAt: now, ambientJoinAt, ambientAnimationEnabled, returnStartedAt, from, current: from, returnToDesk, returnRoute, ambientRoute, loungeRoute });
         } else if (previousJourney.ambientAnimationEnabled !== ambientAnimationEnabled) {
           previousJourney.ambientAnimationEnabled = ambientAnimationEnabled;
           previousJourney.ambientJoinAt = item.state === "IDLE" && ambientAnimationEnabled
@@ -481,7 +481,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         deskFurniture.roundRect(pos.x - 19, pos.y + 29, 38, 6, 2).fill(0xd8c9ab); deskFurniture.rect(pos.x - 8, pos.y + 31, 17, 2).fill(0x667583);
         deskFurniture.roundRect(pos.x - 24, pos.y + 76, 48, 20, 6).fill(0x394b5a); deskFurniture.rect(pos.x - 20, pos.y + 80, 40, 4).fill(0x5b7180); deskFurniture.rect(pos.x - 5, pos.y + 96, 10, 5).fill(0x6b737b);
         const preference = preferencesRef.current[id];
-        const recoveryState = recoveryVisualState(item.character?.recovery_status);
+        const recoveryState = currentRecoveryState;
         const recoveryIsRunning = recoveryState === "RUNNING";
         let canvasCharacter: (typeof characters)[number] | undefined;
         if ((item.state !== "OFFLINE" || recoveryState !== null) && characterFrames.length) {

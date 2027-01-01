@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -24,6 +24,18 @@ describe("virtual office status mapping", () => {
     expect(recoveryVisualState("SIMULATED")).toBe("SIMULATED");
     expect(recoveryVisualState("FUTURE_STATUS")).toBe("UNKNOWN");
     expect(recoveryVisualState(null)).toBeNull();
+  });
+
+  it("returns idle visitors to their desk for observed alerts, stale state, and recovery activity", () => {
+    const meetingSeat = { x: 470, y: 70 };
+    const workstation = { x: 146, y: 405 };
+    expect(shouldReturnToDesk("WARNING", null, meetingSeat, workstation)).toBe(true);
+    expect(shouldReturnToDesk("ERROR", null, meetingSeat, workstation)).toBe(true);
+    expect(shouldReturnToDesk("UNKNOWN", null, meetingSeat, workstation)).toBe(true);
+    expect(shouldReturnToDesk("IDLE", "PENDING", meetingSeat, workstation)).toBe(true);
+    expect(shouldReturnToDesk("IDLE", "RUNNING", meetingSeat, workstation)).toBe(true);
+    expect(shouldReturnToDesk("IDLE", null, meetingSeat, workstation)).toBe(false);
+    expect(shouldReturnToDesk("WARNING", null, workstation, workstation)).toBe(false);
   });
 
   it("flips a sprite without replacing its fitted atlas scale", () => {
