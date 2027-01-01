@@ -87,6 +87,7 @@
 - Service dependency relation 저장·조회·편집 및 recovery 정책 평가 연동은 구현됐다. Ubuntu 운영 환경의 실서비스 dependency graph는 미검증이다.
 - AI Runner bubblewrap은 Linux runner에서 OS sandbox boundary 테스트를 통과했다. production container 경로와 실제 외부 provider 실행·credential 전달은 미검증이며 비활성 상태다.
 - 27개 완료 매트릭스의 전체 상태는 `FINAL_COMPLETION_MATRIX.md`를 기준으로 하며, Phase 9 장기 운영 자동화와 90분 Full Soak은 남아 있다.
+- 2027-01-02에는 IDLE 서비스의 recovery projection이 장식 이동 루프를 우선하지 않도록 수정했다. 복구 중 상태 표현을 개선했지만 실제 운영 복구/Executor 연결을 검증한 것은 아니다.
  - 2026-12-30 기준 이전 복원 lifecycle 대기 기록은 Deployment Linux Checks `52745686234` 전체 성공으로 supersede 됐다. 최신 후속 commit `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI, Docker 통합·보안 및 Linux Deployment Checks도 각각 `52747183104`, `52747183182`, `52747183180`에서 전체 성공했다.
 
 ## 2026-12-30 자동화 관측 UI 보완

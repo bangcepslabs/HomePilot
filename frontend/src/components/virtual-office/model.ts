@@ -188,6 +188,11 @@ export function shouldReturnToDesk(
     && Math.hypot(from.x - workstation.x, from.y - workstation.y) > 8;
 }
 
+/** Decorative room visits are reserved for services with no recovery activity. */
+export function usesIdleAmbientMovement(state: string, recoveryState: RecoveryVisualState | null): boolean {
+  return state === "IDLE" && recoveryState === null;
+}
+
 /** Decorative movement stays inside each workstation bay and never changes service/task state. */
 export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
   const cycleMs = 14_000;

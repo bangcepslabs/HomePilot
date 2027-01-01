@@ -534,4 +534,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| non-IDLE/복구 관측 시 충돌 회피 복귀 | 구현, 로컬 검증 | 상태가 바뀌어도 관측값을 유지하면서 현재 위치에서 책상으로 복귀하도록 기존 route planner/scheduler에 연결했다. 대상 model test 45개, 전체 Vitest 55개, typecheck, ESLint 통과. 이 코드 변경의 실제 브라우저/Linux CI는 확인 대기 중이다. |
+| non-IDLE/복구 관측 시 충돌 회피 복귀 | 구현, 로컬 검증 | 상태가 바뀌어도 관측값을 유지하면서 현재 위치에서 책상으로 복귀하도록 기존 route planner/scheduler에 연결했다. IDLE+복구상태에서 장식 이동이 복귀를 가로채지 않도록 보완했다. 전체 Vitest 56개, typecheck, ESLint, production build 통과. 이 코드 변경의 실제 브라우저/Linux CI는 아직 미실행이다. |
+
+### 2027-01-02 복구 상태와 장식 이동 분리
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| IDLE + 복구 상태 중 ambient room 이동 차단 | 구현, 로컬 회귀 검증 | 실제 서비스 상태를 IDLE로 유지하더라도 PENDING/RUNNING/SUCCEEDED/FAILED/BLOCKED/UNKNOWN/SIMULATED 복구 projection이 있으면 장식 방문 루프에 들어가지 않도록 제한했다. 복귀 경로와 완료/실패 자세가 우선된다. 대상 모델 테스트, typecheck, ESLint 통과; 실제 browser에서 타이밍 조합을 확인하는 Linux CI는 진행 중이다. |

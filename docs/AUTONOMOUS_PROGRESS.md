@@ -1085,4 +1085,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 기존에는 IDLE 캐릭터가 장식 방문 중 WARNING/ERROR/UNKNOWN 등으로 바뀌어도 API-confirmed WORKING/SUCCESS가 아니면 경로 예약을 만들지 않아 책상으로 즉시 이동했다. recovery 상태 변화도 journey 전환에 포함되지 않았다.
 - 이제 관측된 non-IDLE 상태 또는 어떤 복구 상태가 새로 확인되면 현재 위치에서 해당 책상으로 복귀 경로를 계획하고 기존 충돌 회피 스케줄러를 사용한다. service/task/recovery 상태를 바꾸거나 의미를 추정하지 않는다.
-- 모델 테스트에서 WARNING, ERROR, UNKNOWN, PENDING, RUNNING 상태의 복귀 결정과 desk에 있을 때의 no-op를 확인했다. 대상 Vitest 45개, 전체 Vitest 55개, typecheck, ESLint 통과. Linux browser integration 및 최신 SHA CI 결과는 확인 대기 중이다.
+- 모델 테스트에서 WARNING, ERROR, UNKNOWN, PENDING, RUNNING 상태의 복귀 결정과 desk에 있을 때의 no-op를 확인했다. IDLE + recovery 상태에서 장식 이동이 거부되는 회귀도 추가했다. 전체 Vitest 56개, typecheck, ESLint, production build가 로컬 통과했다. 이 수정의 Linux browser integration 및 CI는 아직 실행되지 않았다.
+- 후속 코드 추적에서 PENDING/SUCCEEDED 등 IDLE 서비스의 복구 상태는 복귀 경로를 계산해도 ticker가 IDLE ambient 방문을 우선할 수 있음을 확인했다. 렌더 분기를 `IDLE && recoveryState 없음`으로 한정해 복구 상태가 있는 동안 회의실·라운지 이동을 막고 복귀/작업 표시 분기로 보낸다. Vitest 회귀에서 IDLE만 ambient를 허용하고 모든 recovery visual 상태는 거부하는 것을 확인했다. 전체 Goal은 계속 진행한다.

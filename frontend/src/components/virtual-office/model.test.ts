@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -36,6 +36,14 @@ describe("virtual office status mapping", () => {
     expect(shouldReturnToDesk("IDLE", "RUNNING", meetingSeat, workstation)).toBe(true);
     expect(shouldReturnToDesk("IDLE", null, meetingSeat, workstation)).toBe(false);
     expect(shouldReturnToDesk("WARNING", null, workstation, workstation)).toBe(false);
+  });
+
+  it("reserves decorative room visits for idle services without recovery activity", () => {
+    expect(usesIdleAmbientMovement("IDLE", null)).toBe(true);
+    for (const recovery of ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "BLOCKED", "UNKNOWN", "SIMULATED"] as const) {
+      expect(usesIdleAmbientMovement("IDLE", recovery)).toBe(false);
+    }
+    expect(usesIdleAmbientMovement("WORKING", null)).toBe(false);
   });
 
   it("flips a sprite without replacing its fitted atlas scale", () => {
