@@ -831,3 +831,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - SHA `55140e4bdbaa2e973aa56d1d322afbac0c5d6e23`의 Docker 통합·보안 run `53096686870`은 전체 성공했으며, 기본 CI run `53096686877`은 frontend Playwright 46 passed/3 skipped였지만 desktop의 90표본 ambient overlap 테스트가 60초를 넘었다. `page.waitForTimeout(100)`과 90회 개별 CDP read의 원격 왕복·renderer 부하가 원인이었다. 이동 충돌 assertion 실패는 아니었고 mobile 동일 검사는 13.1초에 통과했다.
 - 90개 표본/약 9초 조건과 같은-frame 동시성 assertion은 유지하고 browser-context 내부 `setInterval`에서 표본을 수집하도록 바꿨다. 로컬 desktop/mobile은 11.0/10.7초에 통과했고 Vitest 44, typecheck, ESLint, production build도 통과했다.
 - 수정 코드 SHA `1ea680a8c2c90f29abdae711ba7bf5ddaa66256d`의 기본 CI [53097877829](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877829)와 Docker 통합·보안 [53097877809](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877809)가 전체 성공했다. 기본 CI backend, frontend 전체 Playwright 47 passed/3 conditional skip, production build, audit, Trivy runtime 검사 통과. Docker integration, AuthZ daemon, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy 및 SBOM도 통과했다. Full Soak은 수동 trigger라 skip됐다.
+
+### 2027-01-01 예약 백업 최신성 UI
+
+- 예약 백업 API가 계산하는 최근 실행 경과(`age_seconds`)를 환경 설정 화면에 표시한다. 값이 없거나 유효하지 않으면 `확인 불가`로 남기며 백업/복원 동작이나 freshness 임계값은 변경하지 않았다.
+- 운영 자동화 화면 desktop/mobile E2E에서 경과 60초가 `1분`으로 나타나는지 확인했다. Vitest 44, TypeScript, ESLint, production build 통과. 실제 Ubuntu timer·백업 저장소 및 장기 실행은 미검증이다.
+- 해당 UI 변경 SHA의 원격 CI는 push 후 확인한다.

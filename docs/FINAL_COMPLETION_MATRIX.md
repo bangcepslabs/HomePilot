@@ -353,3 +353,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | 90표본 ambient overlap 검증 | 원격 timeout 근본 원인 수정 및 전체 CI 통과 | SHA `55140e4` 기본 CI의 desktop에서 90회 CDP 왕복이 60초를 초과했다. browser-context interval에서 같은 90개 frame을 수집하도록 수정해 로컬 desktop/mobile 11.0/10.7초, 후속 SHA `1ea680a`의 기본 CI [53097877829](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877829) 및 Docker·보안 [53097877809](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877809) 전체 성공. 표본·동시성 기준은 유지했다. Full Soak은 skip. |
+
+### 2027-01-01 예약 백업 최신성 UI
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 최근 백업 실행 경과 표시 | 구현 및 로컬 검증 통과 | 기존 `/api/v1/automation/backup`의 `age_seconds`를 환경 설정 화면에 표시하고 누락값은 확인 불가로 보인다. desktop/mobile E2E, Vitest 44, typecheck, ESLint, production build 통과. Ubuntu timer·실제 저장소·복원은 미검증이며 이 UI 변경 SHA의 원격 CI는 대기 중이다. |

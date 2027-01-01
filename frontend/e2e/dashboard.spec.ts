@@ -655,6 +655,8 @@ test("Preferences distinguish configured components from verified security bound
   await expect(serviceMonitorRow).toContainText("최근 heartbeat");
   await expect(page.getByRole("heading", { name: "예약 백업 상태" })).toBeVisible();
   await expect(page.locator(".backup-automation-status")).toContainText("SUCCEEDED");
+  await expect(page.locator(".backup-automation-status")).toContainText("최근 실행 경과");
+  await expect(page.locator(".backup-automation-status")).toContainText("1분");
   await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
   await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
   const workerTimeline = page.getByRole("img", { name: /Service monitor 최근 24시간 상태/ });
