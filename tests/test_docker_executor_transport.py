@@ -11,10 +11,32 @@ from uuid import uuid4
 
 import pytest
 from homepilot.services.docker_executor import DockerExecutorTarget, DockerTLSExecutor
+from homepilot.services import docker_executor
 from homepilot.services.executor_boundary import ExecutorAction, ExecutorEnvelope
 
 CONTAINER_ID = "abcdef0123456789"
 FINGERPRINT = "a" * 64
+
+
+def test_security_file_replacement_between_stat_and_open_is_rejected(tmp_path, monkeypatch):
+    path = tmp_path / "allowlist.json"
+    replacement = tmp_path / "replacement.json"
+    path.write_text("[]", encoding="utf-8")
+    replacement.write_text("[{}]", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_then_open(target, flags, mode=0o777, *, dir_fd=None):
+        nonlocal replaced
+        if os.fspath(target) == os.fspath(path) and not replaced:
+            replacement.replace(path)
+            replaced = True
+        return real_open(target, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(docker_executor.os, "open", replace_then_open)
+    with pytest.raises(ValueError, match="must be regular"):
+        DockerTLSExecutor._open_verified_file(str(path), private=False)
+    assert replaced
 
 
 def test_executor_process_refuses_to_start_outside_test_mode():

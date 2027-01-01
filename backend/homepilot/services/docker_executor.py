@@ -102,17 +102,16 @@ class DockerTLSExecutor:
         timeout_seconds: float = 5,
         connection_factory=HTTPSConnection,
     ) -> DockerTLSExecutor:
-        for value, private in (
-            (ca_file, False),
-            (client_cert_file, False),
-            (client_key_file, True),
-            (allowlist_file, False),
-        ):
-            cls._validate_file(value, private=private)
+        opened: dict[str, int] = {}
         try:
-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-            fd = os.open(allowlist_file, flags)
-            with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            for label, value, private in (
+                ("ca", ca_file, False),
+                ("certificate", client_cert_file, False),
+                ("private_key", client_key_file, True),
+                ("allowlist", allowlist_file, False),
+            ):
+                opened[label] = cls._open_verified_file(value, private=private)
+            with os.fdopen(opened.pop("allowlist"), "r", encoding="utf-8") as stream:
                 payload = json.load(stream)
             if not isinstance(payload, list) or not 1 <= len(payload) <= 100:
                 raise ValueError
@@ -132,8 +131,18 @@ class DockerTLSExecutor:
                     container_id=item["container_id"],
                     fingerprint=item["target_fingerprint"],
                 )
-            context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_file)
-            context.load_cert_chain(certfile=client_cert_file, keyfile=client_key_file)
+            # On POSIX, pass stable references to the already verified open files.
+            # Reopening the original names after lstat would reintroduce a path swap.
+            if os.name != "nt" and os.path.isdir("/proc/self/fd"):
+                ca_source = f"/proc/self/fd/{opened['ca']}"
+                cert_source = f"/proc/self/fd/{opened['certificate']}"
+                key_source = f"/proc/self/fd/{opened['private_key']}"
+            else:
+                # Windows is the development path; deployment uses Linux and the
+                # stable descriptor references above.
+                ca_source, cert_source, key_source = ca_file, client_cert_file, client_key_file
+            context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_source)
+            context.load_cert_chain(certfile=cert_source, keyfile=key_source)
             return cls(
                 endpoint,
                 ssl_context=context,
@@ -150,19 +159,38 @@ class DockerTLSExecutor:
             ValueError,
         ) as exc:
             raise ValueError("Docker Executor security configuration is unavailable") from exc
+        finally:
+            for descriptor in opened.values():
+                os.close(descriptor)
 
     @staticmethod
-    def _validate_file(value: str, *, private: bool) -> None:
+    def _open_verified_file(value: str, *, private: bool) -> int:
+        descriptor: int | None = None
         try:
-            info = os.lstat(value)
+            before = os.lstat(value)
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            descriptor = os.open(value, flags)
+            after = os.fstat(descriptor)
         except OSError as exc:
+            if descriptor is not None:
+                os.close(descriptor)
             raise ValueError("Docker Executor security file is unavailable") from exc
-        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        if (
+            not stat.S_ISREG(before.st_mode)
+            or not stat.S_ISREG(after.st_mode)
+            or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)
+            or after.st_size > 1_048_576
+        ):
+            os.close(descriptor)
             raise ValueError("Docker Executor security file must be regular")
-        if os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        if os.name != "nt" and after.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            os.close(descriptor)
             raise ValueError("Docker Executor security file is writable by other users")
-        if private and os.name != "nt" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+        if private and os.name != "nt" and after.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+            os.close(descriptor)
             raise ValueError("Docker Executor private key permissions are too broad")
+        assert descriptor is not None
+        return descriptor
 
     def execute(self, envelope: ExecutorEnvelope) -> str:
         target = self._targets.get((envelope.compose_project, envelope.service_id))
