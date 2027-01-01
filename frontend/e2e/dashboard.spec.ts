@@ -241,10 +241,14 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     await page.waitForTimeout(2000);
     const samples = [];
     for (let sample = 0; sample < 8; sample += 1) {
+      await expect(mount, "renderer resize instrumentation is available").toHaveAttribute("data-renderer-resize-count", /^\d+$/);
+      const resizeCountBefore = Number(await mount.getAttribute("data-renderer-resize-count"));
       const before = await performanceMetrics();
       const processesBefore = await processMetrics();
       await page.waitForTimeout(1000);
       const after = await performanceMetrics();
+      const resizeCountAfter = Number(await mount.getAttribute("data-renderer-resize-count"));
+      expect(resizeCountAfter, "steady-size animation must not resize the Pixi renderer each frame").toBe(resizeCountBefore);
       const processesAfter = await processMetrics();
       const sampleSeconds = (after.get("Timestamp") ?? 0) - (before.get("Timestamp") ?? 0);
       const pageRendererCpuPercent = sampleSeconds > 0 && before.has("ProcessTime") && after.has("ProcessTime")
