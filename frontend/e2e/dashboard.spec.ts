@@ -332,18 +332,17 @@ test("reenabling one idle character joins its next shared ambient slot", async (
   await characterMotion.check();
   await preferences.getByRole("button", { name: "저장" }).click();
 
-  const overlapSamples: Array<{ walking: number; meetings: number; lounge: number }> = [];
-  for (let sample = 0; sample < 90; sample += 1) {
-    await page.waitForTimeout(100);
-    const frame = await canvas.evaluate((element) => {
-      const data = (element as HTMLElement).dataset;
-      return {
-        walking: Number(data.walkingCount),
-        meetings: Number(data.meetingVisitors),
-        lounge: Number(data.loungeVisitors),
-      };
-    });
-    overlapSamples.push(frame);
+  const overlapSamples = await page.evaluate(() => new Promise<Array<{ walking: number; meetings: number; lounge: number }>>((resolve, reject) => {
+    const element = document.querySelector<HTMLElement>('[data-testid="office-canvas"]');
+    if (!element) { reject(new Error("office canvas not found during ambient sampling")); return; }
+    const samples: Array<{ walking: number; meetings: number; lounge: number }> = [];
+    const timer = window.setInterval(() => {
+      const data = element.dataset;
+      samples.push({ walking: Number(data.walkingCount), meetings: Number(data.meetingVisitors), lounge: Number(data.loungeVisitors) });
+      if (samples.length >= 90) { window.clearInterval(timer); resolve(samples); }
+    }, 100);
+  }));
+  for (const [sample, frame] of overlapSamples.entries()) {
     expect(frame.walking + frame.meetings + frame.lounge, JSON.stringify({ sample, frame })).toBeLessThanOrEqual(1);
   }
   expect(overlapSamples.some((frame) => frame.walking + frame.meetings + frame.lounge === 1)).toBe(true);

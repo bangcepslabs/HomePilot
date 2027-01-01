@@ -347,3 +347,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 캐릭터 이름·역할·외형·표시 설정 복원 | 구현 보완 및 로컬 검증 통과 | 누락/비유한 팔레트는 자동 배정(-1), 유한 숫자는 기존 범위 0–29로 제한한다. 이름과 역할도 같은 정규화 경로로 안전하게 복원한다. 전용 단위 2개, Vitest 44개, TypeScript, ESLint, production build 및 30번째 외형 저장/reload Chromium desktop E2E가 통과했다. 이는 localStorage 데이터 정합성만 검증한다. 이번 source SHA의 CI는 아직 실행 전이다. |
 | 전체 Goal 완료 상태 | 미완료 | 전 캐릭터 동적 충돌·업무 기반 방 이동, 하드웨어 GPU/30FPS, 운영 Executor·Docker 권한 경계, Phase 9 장기 검증 및 운영 환경 확인이 남아 있다. |
+
+### 2027-01-01 ambient 재합류 E2E 원격 계측 보완
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 90표본 ambient overlap 검증 | 원격 timeout 근본 원인 수정, 로컬 desktop/mobile 통과 | SHA `55140e4`의 Docker·보안 workflow 전체 성공. 기본 CI frontend에서는 desktop 90회 CDP/timeout 기반 루프가 60초를 초과했으며 mobile은 통과. browser-context interval에서 동일 90개 frame을 수집하도록 수정해 로컬 2개 통과(11.0/10.7초). 표본/동시성 기준은 유지했다. 후속 SHA의 원격 CI 검증 대기. |

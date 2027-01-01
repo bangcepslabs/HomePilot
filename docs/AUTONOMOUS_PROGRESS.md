@@ -823,5 +823,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 브라우저 저장값에서 캐릭터 팔레트가 누락되거나 숫자가 아닌 값이면 기존 정규화가 `0`으로 바꿔 첫 외형을 임의 선택했다. 범위 밖 정수는 저장 경로 계약대로 0–29에 제한하고, 누락/비유한 값은 `-1` 자동 배정으로 복원하도록 이름·역할·팔레트·말풍선·모션 정규화를 한 함수로 모았다.
 - 설정 정규화 회귀 2개와 전체 Vitest 44개, TypeScript, ESLint, production build가 통과했다. 5/10/30 서비스 설정 화면에서 30번째 외형을 저장하고 reload 뒤 복원하는 Chromium desktop E2E도 통과했다.
-- 기존 커밋 `7d7f4ea7f0fe549c3d4cefc3221867c05baf5381`의 backend CI job과 Docker 통합·보안 workflow `53095944575` 전체는 성공했다. 기본 CI `53095944571`의 frontend job은 보고서 작성 시점에 실행 중이었다. 이번 변경은 아직 원격에 반영되지 않아 이 커밋 CI를 통과했다고 표시하지 않는다.
+- 기준 커밋 `7d7f4ea7f0fe549c3d4cefc3221867c05baf5381`은 기본 CI run `53095944571`과 Docker 통합·보안 run `53095944575`가 모두 전체 성공했다.
 - 이 변경은 UI의 로컬 저장 복원만 다룬다. 서비스 식별·관측 상태 및 운영 API에는 영향이 없다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-01 ambient 재합류 CI 계측 timeout 수정
+
+- SHA `55140e4bdbaa2e973aa56d1d322afbac0c5d6e23`의 Docker 통합·보안 run `53096686870`은 전체 성공했으며, 기본 CI run `53096686877`은 frontend Playwright 46 passed/3 skipped였지만 desktop의 90표본 ambient overlap 테스트가 60초를 넘었다. `page.waitForTimeout(100)`과 90회 개별 CDP read의 원격 왕복·renderer 부하가 원인이었다. 이동 충돌 assertion 실패는 아니었고 mobile 동일 검사는 13.1초에 통과했다.
+- 90개 표본/약 9초 조건과 같은-frame 동시성 assertion은 유지하고 browser-context 내부 `setInterval`에서 표본을 수집하도록 바꿨다. 로컬 desktop/mobile은 11.0/10.7초에 통과했고 Vitest 44, typecheck, ESLint, production build도 통과했다. 이 수정 SHA의 CI는 push 뒤 확인한다.
