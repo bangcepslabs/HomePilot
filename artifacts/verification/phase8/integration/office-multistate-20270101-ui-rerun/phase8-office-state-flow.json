@@ -1,0 +1,49 @@
+{
+  "scenario": "office",
+  "source": "LOOPBACK_TEST_FIXTURE",
+  "backend": "FastAPI + isolated SQLite service monitor",
+  "service_states": [
+    {
+      "primary": "IDLE",
+      "independent_idle": "IDLE"
+    },
+    {
+      "primary": "WORKING",
+      "independent_idle": "IDLE"
+    },
+    {
+      "primary": "SUCCESS",
+      "independent_idle": "IDLE"
+    }
+  ],
+  "browser_ui": [
+    {
+      "state": "WORKING",
+      "viewport": "desktop"
+    },
+    {
+      "state": "IDLE",
+      "service_id": "phase8-office-idle-fixture",
+      "viewport": "desktop"
+    },
+    {
+      "state": "SUCCESS",
+      "viewport": "390x844"
+    },
+    {
+      "state": "MOCK_AI_SUCCEEDED",
+      "provider": "MOCK",
+      "viewport": "desktop"
+    },
+    {
+      "state": "SERVICE_ADDED_AND_AUTO_PLACED",
+      "service_id": "phase8-office-added-fixture",
+      "service_count": 3,
+      "distinct_appearances": 3,
+      "viewport": "desktop"
+    }
+  ],
+  "mobile_document_width": 390,
+  "external_services": false,
+  "ai_external_call": false
+}

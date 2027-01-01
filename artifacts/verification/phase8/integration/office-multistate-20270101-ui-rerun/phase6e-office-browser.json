@@ -1,0 +1,7 @@
+{
+  "scenario": "office",
+  "browser_exit_code": 0,
+  "action_states": [],
+  "executor_calls": 0,
+  "unexpected_worker_errors": []
+}

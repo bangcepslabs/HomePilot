@@ -20,7 +20,7 @@
 | 14 | 재인증·승인·감사 | 구현·격리 검증 | 운영 절차와 계정 정책 확인 |
 | 15 | Circuit breaker | 구현·격리 검증 | 실제 운영 incident 패턴 미검증 |
 | 16 | AI provider 추상화 | Rule/Mock provider 경로 구현, test-only Mock AI job을 실제 Backend Integration Demo에서 UI까지 검증 | 실제 Codex CLI/provider 연동, 외부 provider 및 비용 설정 미검증. Demo 증거 `artifacts/verification/phase8/integration/phase8-office-state-flow.json`은 별도 캐릭터 AI 상태 계약을 뜻하지 않음 |
-| 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
+| 17 | Codex CLI provider | Linux bubblewrap에서 host 경로·network·environment·runtime write 차단, capability 0, nested user namespace 차단 및 자식 프로세스 CPU/address-space/file-size/open-file/core limit 실값을 deployment run `52832199624`에서 통과. 최신 코드 SHA `fa0b313730901aa029272d3b662c69b4c1e86398`의 Linux deployment run [53110642900](https://github.com/bangcepslabs/HomePilot/actions/runs/53110642900)에서도 OS 격리 검증 step 및 전체 workflow 성공 | 실제 provider 연결 및 credential 전달은 Goal 범위 밖, production container 실행과 production 활성화는 미검증·비활성 |
 | 18 | 통계 이상징후 | Phase 7 구현 보고 대상 | 장기 실제 운영 데이터로 품질 검증 |
 | 19 | 반응형 대시보드 | 구현, UI 검증 일부 | 화면별 실 API 상태 증거 보완 |
 | 20 | PixiJS 렌더링 성능 | 현재 no-cache SwiftShader 표본의 30서비스 평균 FPS는 desktop DPR 1 28.75, mobile profile DPR 3 27.5; frame 평균 37.01/38.94ms. Browser process CPU 795.4/748.1%/core, GPU process 778.0/734.6%/core, JS heap 20.09/20.84MiB다. 실험 캐시의 FPS 이득은 재현되지 않아 코드를 철회했다. 30FPS 지속 목표는 미달이며 desktop/mobile DPR이 다르다. | 실제 GPU 및 host RSS/CPU/RAM 측정, 낮은 사양 장치의 별도 profile. |
@@ -376,8 +376,8 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| 실제 FastAPI/SQLite 다중 서비스 상태 반영 | 부분 완료, 로컬 Chromium 통과 | 격리 loopback fixture 두 개를 실제 수집기와 SQLite에 등록했다. 주 서비스는 IDLE → WORKING → SUCCESS로 전이하고 동료 서비스는 각 표본에서 IDLE을 유지했다. 브라우저에서 주 서비스를 선택해 상태 UI를 확인했다. |
-| 실제 API 기반 서비스 추가와 사무실 자동 배치 | 검증 통과 | 세 번째 fixture 서비스를 실제 API로 추가한 뒤 사무실 요약 3개 등록 서비스 및 3개 외형, desktop/mobile 폭을 확인했다. 최초 통과 및 최신 재실행 JSON/PNG 증거는 `artifacts/verification/phase8/integration/office-multistate-20270101-final/`와 `...-final-rerun/`에 있다. |
+| 실제 FastAPI/SQLite 다중 서비스 상태 반영 | 부분 완료, 로컬 Chromium 통과 | 격리 loopback fixture 두 개를 실제 수집기와 SQLite에 등록했다. 주 서비스는 IDLE → WORKING → SUCCESS로 전이하고 동료 서비스는 각 표본에서 IDLE을 유지했다. 두 서비스 화면을 번갈아 선택해 작업 중/휴식 중 표기도 확인했다. |
+| 실제 API 기반 서비스 추가와 사무실 자동 배치 | 검증 통과 | 세 번째 fixture 서비스를 실제 API로 추가한 뒤 사무실 요약 3개 등록 서비스 및 3개 외형, desktop/mobile 폭을 확인했다. 최초 통과, 재실행, 동료 UI 검증 JSON/PNG는 `artifacts/verification/phase8/integration/office-multistate-20270101-final/`, `...-final-rerun/`, `...-ui-rerun/`에 있다. |
 | 전체 Goal 완료 상태 | 미완료 | 실제 운영 작업 상태 adapter, 전체 캐릭터의 동시 이동과 임의 배치 충돌, AI Runner OS 격리, 운영 Docker 권한 경계/Executor, GPU 30FPS 및 Phase 9 장기 검증이 남아 있다. 변경 SHA의 CI도 아직 실행 전이다. |
 
 

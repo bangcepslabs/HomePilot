@@ -189,6 +189,10 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await setFixture(true, true, "RUNNING");
   const running = await waitFor(page, characterStates, (items) => stateFor(items, service.id) === "WORKING" && stateFor(items, idleService.id) === "IDLE", "collector persisted independent running/idle observations");
   await expect(page.getByTestId("office-character-state")).toContainText("작업 중", { timeout: 20_000 });
+  await page.getByRole("button", { name: /격리 Office 대기 fixture/ }).click();
+  await expect(page.getByTestId("office-character-state")).toContainText("휴식 중");
+  await page.getByRole("button", { name: /격리 Office 상태 fixture/ }).click();
+  await expect(page.getByTestId("office-character-state")).toContainText("작업 중");
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: join(evidence, "phase8-live-office-working.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
 
@@ -239,5 +243,5 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: join(evidence, "phase8-live-office-three-services-mobile.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
-  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
+  await writeFile(join(evidence, "phase8-office-state-flow.json"), `${JSON.stringify({ scenario: "office", source: "LOOPBACK_TEST_FIXTURE", backend: "FastAPI + isolated SQLite service monitor", service_states: [initial, running, success].map((items) => ({ primary: stateFor(items, service.id), independent_idle: stateFor(items, idleService.id) })), browser_ui: [{ state: "WORKING", viewport: "desktop" }, { state: "IDLE", service_id: idleService.id, viewport: "desktop" }, { state: "SUCCESS", viewport: "390x844" }, { state: "MOCK_AI_SUCCEEDED", provider: completedAnalysis.provider, viewport: "desktop" }, { state: "SERVICE_ADDED_AND_AUTO_PLACED", service_id: addedService.id, service_count: 3, distinct_appearances: 3, viewport: "desktop" }], mobile_document_width: 390, external_services: false, ai_external_call: false }, null, 2)}\n`, "utf8");
 });
