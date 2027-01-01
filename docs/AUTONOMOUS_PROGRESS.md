@@ -1228,5 +1228,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - `urllib.parse.urlsplit()`은 경로 검사 전에 ASCII 탭, CR, LF를 제거한다. Collector와 Executor URI에 이 문자가 있어도 허용 경로로 정규화될 수 있음을 회귀 테스트로 재현했다. 실제 허용 동작은 고정 method/path allowlist에 한정되지만, 비정규 원문 URI를 받아들이는 것은 fail-closed 경계를 약화한다.
 - 두 identity의 원문 URI를 파싱 전에 검사하여 모든 C0 제어 문자와 DEL을 거부하는 공통 검사를 추가했다. 허용 Docker 경로와 운영 활성화 설정은 바꾸지 않았다.
-- 두 identity 경로에서 32개 ASCII 제어 문자 전체를 검사했다. 전체 backend suite는 259 passed, Windows/환경 조건부 skip 4개였고 저장소 Ruff와 Python compileall도 통과했다. Linux Unix-socket/AuthZ 통합 검사는 격리 Linux workflow에서 확인해야 하며 이번 변경 SHA에서는 아직 실행하지 않았다.
+- 두 identity 경로에서 32개 ASCII 제어 문자 전체를 검사했다. 전체 backend suite는 259 passed, Windows/환경 조건부 skip 4개였고 저장소 Ruff와 Python compileall도 통과했다. 코드 SHA `04c28e1e9a10149bcf87d46df7c5a3262e24bfac`의 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943807), [Docker 통합·보안](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943979), [Linux Deployment Checks](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943926)가 모두 성공했다. Linux daemon AuthZ negative/recovery job, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy 및 CycloneDX SBOM 단계도 성공했다. Full Soak은 manual-only라 skip됐다.
 - 전체 제품 Goal은 미완료다.
