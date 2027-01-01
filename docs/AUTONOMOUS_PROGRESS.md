@@ -857,5 +857,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 제품 감사표가 추가 캐릭터 24종의 보행 atlas 연결과 작업 보조 frame을 누락하고 있어 실제 `OfficeCanvas` atlas 사용과 E2E 근거에 맞춰 수정했다. 좌석 이동 저장/복원 기능도 기존 편집 UI와 desktop/mobile E2E 근거에 맞춰 기술했다.
 - WARNING 작업 상태에는 캐릭터별 위상이 다른 저진폭 지속 자세 움직임을, ERROR 작업 상태에는 상태 진입 시 감쇠하는 짧은 반응을 연결했다. 서비스 Health와 Character task 상태 모델은 변경하지 않았고 reduced-motion/편집 상태에서는 기존처럼 Pixi ticker를 멈춘다.
-- 변경 후 Vitest 전체 46개, TypeScript typecheck, ESLint, production build 및 fixture 기반 API character-state E2E desktop/mobile 2개가 통과했다. 해당 E2E는 응답을 fixture로 제공하므로 실제 운영 API 검증으로 해석하지 않는다. 스크린샷 출력은 반복 테스트로 픽셀 차이가 생겨 기존 증거를 보존하고 작업 트리에서 제외했다.
+- 변경 후 Vitest 전체 46개, TypeScript typecheck, ESLint, production build 및 fixture 기반 API character-state E2E desktop/mobile 2개가 통과했다. E2E에서 WARNING만 animating 상태로 고정하고 두 캔버스 frame을 비교해 변화가 확인됐다. 화면 증거 `artifacts/verification/product/character-status-motions/desktop-warning.png` 및 `mobile-warning.png`를 저장했다. 해당 E2E는 응답을 fixture로 제공하므로 실제 운영 API 검증으로 해석하지 않는다. 기존 작업 pose 스크린샷은 테스트 재생성 과정의 바이트 차이를 되돌려 보존했다.
 - 전체 Goal은 미완료다. 신규 캐릭터의 별도 WARNING/ERROR 그림, 실제 API 기반 다중 서비스 상태 전이, 업무 의미에 따른 방 이동, 전면 동적 충돌, 실제 GPU 30FPS와 장기 측정은 남아 있다.

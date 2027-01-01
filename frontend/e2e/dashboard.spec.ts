@@ -518,11 +518,16 @@ test("virtual office expands a crowded saved layout and renders 30 working ident
 
 test("virtual office fixture presents each API character state without inferred work", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript(() => localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({ version: 1, state: { characters: { "state-working": { name: "WORKING legacy", role: "operator", palette: 0, bubble: true, animation: true } } } })));
+  const states = ["UNKNOWN", "IDLE", "WORKING", "SUCCESS", "WARNING", "ERROR", "OFFLINE"] as const;
+  await page.addInitScript((ids) => {
+    const characters = Object.fromEntries(ids.map((state) => [`state-${state.toLowerCase()}`, { name: `${state} fixture`, role: "operator", palette: -1, bubble: true, animation: false }]));
+    characters["state-working"] = { name: "WORKING legacy", role: "operator", palette: 0, bubble: true, animation: true };
+    characters["state-warning"] = { name: "WARNING fixture", role: "operator", palette: -1, bubble: true, animation: true };
+    localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({ version: 1, state: { characters } }));
+  }, states);
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "character-fixture" } }));
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
-  const states = ["UNKNOWN", "IDLE", "WORKING", "SUCCESS", "WARNING", "ERROR", "OFFLINE"] as const;
   const now = new Date().toISOString();
   const services = states.map((state) => ({ id: `state-${state.toLowerCase()}`, name: `${state} fixture`, service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "HTTP", enabled: true, execution_state: "UNKNOWN", health_state: "HEALTHY", task_state: "UNKNOWN", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }));
   await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
@@ -542,6 +547,12 @@ test("virtual office fixture presents each API character state without inferred 
   mkdirSync("../artifacts/verification/product/character-work-poses", { recursive: true });
   await canvas.scrollIntoViewIfNeeded();
   await expect(canvas).toHaveAttribute("data-working-alternate-available-count", "1");
+  const firstWarningFrame = await canvas.locator("canvas").screenshot();
+  await page.waitForTimeout(520);
+  const laterWarningFrame = await canvas.locator("canvas").screenshot();
+  expect(Buffer.compare(firstWarningFrame, laterWarningFrame)).not.toBe(0);
+  mkdirSync("../artifacts/verification/product/character-status-motions", { recursive: true });
+  await canvas.locator("canvas").screenshot({ path: `../artifacts/verification/product/character-status-motions/${test.info().project.name}-warning.png` });
   await expect.poll(async () => Number(await canvas.getAttribute("data-working-main-frame-count")), { timeout: 5000 }).toBe(1);
   await page.screenshot({ path: `../artifacts/verification/product/character-work-poses/${test.info().project.name}-work-main.png`, fullPage: true });
   await expect.poll(async () => Number(await canvas.getAttribute("data-working-alternate-frame-count")), { timeout: 5000 }).toBe(1);
