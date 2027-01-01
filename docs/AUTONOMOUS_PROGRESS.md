@@ -895,3 +895,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `OfficeCanvas`가 해석된 서비스 ID, workstation 좌표, scene 높이 및 장식 설정의 layout signature를 추적하도록 했다. 첫 렌더링 이후 signature가 바뀌면 위치에 의존하는 ambient/return 경로 캐시만 폐기하고 새 layout 기준으로 다시 계획한다. 서비스 상태는 API projection에서 계속 가져오므로 위치 편집이 IDLE/WORKING 등의 실제 상태를 바꾸지 않는다.
 - `virtual office replans decorative routes after saving a moved workstation` Playwright fixture E2E를 추가했다. 배치를 이동·저장한 뒤 replan count 증가와 선택된 캐릭터의 IDLE 상태 보존을 확인한다. 전체 frontend Vitest 48개, TypeScript typecheck, ESLint, production build가 통과했다. 가상 사무실 desktop/mobile Playwright 18개 중 17개 통과, 기존 조건부 mobile pinch zoom skip 1개로 종료했다(2분 36초).
 - 이번 검증은 fixture 상태와 브라우저 layout 동작 검증이다. 실제 FastAPI 다중 서비스 상태, 모든 캐릭터 간 동적 충돌, 실제 GPU 성능은 입증하지 않는다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-01 layout 경로 재계획과 실제 상태 전환 보존
+
+- 새 layout이 서비스 수 변경을 동반할 때 기존 stateJourneys를 초기화하던 문제를 CI에서 확인했다. 5개 IDLE 서비스의 회의 경로 중 8개 WORKING 서비스로 전환하면 layout signature 변경이 상태 전환·복귀 기록까지 지워 두 desktop/mobile E2E가 실패했다. 원인을 환경 flake로 처리하지 않았다.
+- 수정은 현재 journey 상태와 sprite 위치를 보존하고 desk 기반 meeting/lounge/return 경로만 새 layout에 맞춰 재계산한다. 기존 IDLE visitor가 새 workstation에서 벗어나 있으면 우선 새 책상으로 복귀시키고 다음 ambient visit을 지연한다.
+- 실패를 재현했던 상태 전환 E2E와 저장 배치 replan E2E를 desktop/mobile에서 다시 실행해 4개 모두 통과했다. Vitest 48개, typecheck, ESLint, production build도 통과. 수정 커밋 및 최신 CI 확인은 계속 진행한다.

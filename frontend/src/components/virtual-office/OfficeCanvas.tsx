@@ -207,11 +207,8 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const epoch = ambientEpoch;
       const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current, decorationsRef.current); const height = layout.canvasHeight; currentSceneHeight = layout.height;
       const nextLayoutSignature = JSON.stringify({ serviceIds: list.map((item) => item.service.id), positions: layout.positions, height: layout.height, decorations: decorationsRef.current });
-      if (layoutSignature !== null && layoutSignature !== nextLayoutSignature) {
-        // Routes are planned from workstation coordinates. Discard only the
-        // decorative journey cache so the next draw plans against this layout;
-        // service/task state remains authoritative in servicesRef.
-        stateJourneys.clear();
+      const layoutChanged = layoutSignature !== null && layoutSignature !== nextLayoutSignature;
+      if (layoutChanged) {
         layoutReplanCount += 1;
       }
       layoutSignature = nextLayoutSignature;
@@ -266,6 +263,38 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const route = planOfficeDepartureRoute(home, target, desks, obstacles, layout.canvasHeight);
         return route ?? [];
       };
+      if (layoutChanged) {
+        // Rebuild position-dependent routes without discarding confirmed state
+        // transitions or the current sprite position. An idle visitor returns
+        // to the new workstation before its next ambient trip.
+        const returnObstacles = [
+          ...officeCollisionObstacles(layout.height, decorationsRef.current),
+          ...officeLoungeObstacles(layout.height),
+        ];
+        list.forEach((item, index) => {
+          const previous = stateJourneys.get(item.service.id);
+          const home = desks[index];
+          if (!previous || !home) return;
+          const ambientRoute = item.state === "IDLE" ? meetingRouteFor(index) : undefined;
+          const loungeRoute = item.state === "IDLE" ? loungeRouteFor(index) : undefined;
+          const awayFromDesk = Math.hypot(previous.current.x - home.x, previous.current.y - home.y) > 8;
+          if ((previous.returnToDesk || (previous.state === "IDLE" && awayFromDesk)) && previous.state === "IDLE") {
+            const returnRoute = planOfficeReturnRoute(previous.current, home, desks, returnObstacles, layout.canvasHeight) ?? [];
+            stateJourneys.set(item.service.id, {
+              ...previous,
+              from: previous.current,
+              returnStartedAt: now,
+              returnToDesk: awayFromDesk,
+              returnRoute,
+              ambientJoinAt: awayFromDesk ? now + 1_300 : previous.ambientJoinAt,
+              ambientRoute,
+              loungeRoute,
+            });
+          } else {
+            stateJourneys.set(item.service.id, { ...previous, ambientRoute, loungeRoute });
+          }
+        });
+      }
       const activeServiceIds = new Set(list.map((item) => item.service.id));
       for (const serviceId of stateJourneys.keys()) if (!activeServiceIds.has(serviceId)) stateJourneys.delete(serviceId);
       const automaticAppearances = automaticCharacterAppearances(list.map((item) => item.service.id));
