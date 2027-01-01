@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficePositions, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -548,6 +548,22 @@ describe("virtual office status mapping", () => {
     expect(new Set(positions.map(({ x, y }) => `${x}:${y}`)).size).toBe(3);
     expect(positions.every((position, index) => isOfficePositionAvailable(position, positions.slice(0, index)))).toBe(true);
     expect(positions[2]).toBeDefined();
+  });
+  it("keeps automatically assigned desks stable when services are added or reordered", () => {
+    for (const count of [5, 10, 30]) {
+      const originalIds = Array.from({ length: count }, (_, index) => `service-${index}`);
+      const initial = completeOfficePositions(originalIds, {});
+      const reorderedWithNew = ["a-new-service", ...[...originalIds].reverse()];
+      const updated = completeOfficePositions(reorderedWithNew, initial);
+
+      for (const id of originalIds) expect(updated[id], `${count} services: ${id}`).toEqual(initial[id]);
+      const updatedPositions = reorderedWithNew.map((id) => updated[id]!);
+      expect(updatedPositions.every((position, index) => isOfficePositionAvailable(
+        { x: position.x, y: position.y + 45 },
+        updatedPositions.slice(0, index).map((other) => ({ x: other.x, y: other.y + 45 })),
+        officeCollisionObstacles(resolveOfficeLayout(reorderedWithNew, updated).height),
+      )), `${count} services: automatic allocation collision`).toBe(true);
+    }
   });
   it("extends the floor for dense saved layouts instead of overlapping new services", () => {
     const ids = Array.from({ length: 30 }, (_, index) => `service-${index}`);

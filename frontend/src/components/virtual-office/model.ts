@@ -744,6 +744,22 @@ export function resolveOfficeLayout(
   };
 }
 
+/** Complete a saved layout once so later service additions cannot reshuffle existing desks. */
+export function completeOfficePositions(
+  ids: string[],
+  saved: Record<string, OfficePosition>,
+  columns = 5,
+  decorations = true,
+): Record<string, OfficePosition> {
+  const layout = resolveOfficeLayout(ids, saved, columns, decorations);
+  const completed: Record<string, OfficePosition> = {};
+  ids.forEach((id, index) => {
+    const position = layout.positions[index];
+    if (id && position) completed[id] = position;
+  });
+  return completed;
+}
+
 export function automaticCharacterAppearances(ids: string[]): Map<string, number> {
   const appearances = new Map<string, number>();
   const used = new Set<number>();

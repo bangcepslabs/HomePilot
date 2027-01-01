@@ -988,3 +988,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Added process-level negative checks for a signed but unlisted service and a stale target fingerprint. Both must be rejected before the fake Docker mTLS endpoint sees another request; durable replay after Executor restart remains checked.
 - Commit `fea003911407c30947a3cf33d9eeeaa3eb625be6`: base CI [53146808131](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808131) and Docker integration/security [53146808129](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808129) both passed. Docker integration pytest reported 254 passed, 1 skipped. Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy, image SBOM and disposable Docker AuthZ/integration jobs passed. Full Soak remained skipped by manual condition.
 - This only proves the TEST transport boundary on an isolated Linux runner. Production Docker daemon authorization, OS sandbox for the Executor, independent human approval and Ubuntu operations remain unverified.
+
+### 2027-01-01 안정적인 서비스 자동 배치
+
+- 가상 사무실은 서비스 목록 인덱스로 기본 좌석을 계산해, 서비스가 추가되거나 정렬 순서가 바뀌면 저장되지 않은 기존 캐릭터 좌석이 이동할 수 있었다. 화면을 처음 열었을 때 계산된 좌석을 서비스 ID별 로컬 설정으로 한 번 저장하고, 이후 추가된 서비스만 현재 점유 좌석과 고정 가구를 확인해 빈 자리에 배치하도록 보완했다. 사용자가 저장한 좌표는 자동 저장 과정에서 덮어쓰지 않는다.
+- Vitest 50개, TypeScript typecheck, ESLint, production build가 통과했다. 데스크톱/모바일 Chromium fixture E2E에서 첫 좌석 저장, 수동 이동 후 재로드, 서비스 목록 앞에 신규 서비스 삽입, 기존 좌석 보존 및 새 좌석 충돌 회피를 확인했다. 이는 fixture 검증이며 실제 서비스 추가 API 호출은 포함하지 않는다.
+- 전체 Goal은 미완료다. 임의 사용자 배치의 전체 이동 충돌, 업무 기반 방 이동, 실제 GPU/안정적인 30FPS, 운영 Docker 권한 경계, Ubuntu 운영 검증, Full Soak은 남아 있다.

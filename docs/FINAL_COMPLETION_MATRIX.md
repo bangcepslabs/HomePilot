@@ -442,3 +442,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | Item | Status | Evidence / limit |
 |---|---|---|
 | Separate TEST process, independent allowlists and durable replay connection | Linux CI passed at `fea003911407c30947a3cf33d9eeeaa3eb625be6` | Docker integration/security run [53146808129](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808129) and base CI [53146808131](https://github.com/bangcepslabs/HomePilot/actions/runs/53146808131) passed. Linux test verified fixed restart over fake mTLS, rejection of unlisted service and stale fingerprint before daemon request, and replay rejection after process restart. Windows still skips mTLS setup because OpenSSL is unavailable. OS sandbox, daemon authorization boundary and operational enablement remain incomplete. |
+
+### 보완 검증: 서비스 추가 시 기존 캐릭터 좌석 안정성
+
+최초 계산 좌석을 ID별 브라우저 설정에 저장하고 신규 서비스만 점유 좌석을 피해 자동 배치한다. Desktop/mobile E2E에서 서비스 목록 재정렬과 앞쪽 삽입 후 기존 좌석 보존, 신규 좌석 충돌 회피를 확인했다. 실제 backend 등록 API 흐름과 전체 임의 배치 collision은 미검증이다.

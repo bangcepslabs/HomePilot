@@ -134,7 +134,8 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-fixture" } }));
   await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
   await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: "2026-12-22T00:00:00Z", uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: null, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
-  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: 1, limit: 100, offset: 0, items: [{ id: "blogpilot-fixture", name: "BlogPilot fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "BLOGPILOT", enabled: true, execution_state: "RUNNING", health_state: "STALE", task_state: "RUNNING", task_name: "fixture task", source: "MOCK", quality: "MOCK", last_observed_at: "2026-12-21T00:00:00Z", response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }] } }));
+  const serviceItems = [{ id: "blogpilot-fixture", name: "BlogPilot fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "BLOGPILOT", enabled: true, execution_state: "RUNNING", health_state: "STALE", task_state: "RUNNING", task_name: "fixture task", source: "MOCK", quality: "MOCK", last_observed_at: "2026-12-21T00:00:00Z", response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }];
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: serviceItems.length, limit: 100, offset: 0, items: serviceItems } }));
   await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: "blogpilot-fixture", state: "WORKING", reason: "fixture only", observed_at: "2026-12-21T00:00:00Z", task_completed_at: null }] }));
   await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
@@ -173,6 +174,7 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.mouse.up();
   await page.getByTestId("office-layout-save").click();
   const savedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
+  expect(savedLayout["blogpilot-fixture"]).toBeDefined();
   expect(savedLayout["blogpilot-fixture"].x).toBeGreaterThan(600);
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
@@ -182,6 +184,14 @@ test("virtual office shows registered services, keeps stale separate, and provid
   await page.getByTestId("office-layout-save").click();
   const nudgedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
   expect(nudgedLayout["blogpilot-fixture"].x).toBeGreaterThan(savedLayout["blogpilot-fixture"].x);
+  serviceItems.unshift({ ...serviceItems[0]!, id: "new-api-service", name: "New API service", health_state: "UNKNOWN", task_state: "UNKNOWN", task_name: null });
+  await page.reload();
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  const expandedLayout = await page.evaluate(() => JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state.positions);
+  expect(expandedLayout["blogpilot-fixture"]).toEqual(nudgedLayout["blogpilot-fixture"]);
+  expect(expandedLayout["new-api-service"]).toBeDefined();
+  expect(Math.abs(expandedLayout["blogpilot-fixture"].x - expandedLayout["new-api-service"].x) >= 128
+    || Math.abs(expandedLayout["blogpilot-fixture"].y - expandedLayout["new-api-service"].y) >= 108).toBe(true);
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/office-fixture-${test.info().project.name}.png`, fullPage: true });
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

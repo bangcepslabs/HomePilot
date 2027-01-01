@@ -6,7 +6,7 @@ import { api } from "../../lib/api";
 import { when } from "../../lib/format";
 import { useTheme } from "../../lib/theme";
 import { Badge, Card, CardHeading, Empty, ErrorState, Loading } from "../ui";
-import { combineOfficeServices, serviceRole } from "./model";
+import { combineOfficeServices, completeOfficePositions, serviceRole } from "./model";
 import OfficePreferencesPanel from "./OfficePreferencesPanel";
 import { useOfficePreferences } from "./officePreferences";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
@@ -46,6 +46,17 @@ export default function VirtualOfficePage() {
       return (ai < 0 ? Number.MAX_SAFE_INTEGER : ai) - (bi < 0 ? Number.MAX_SAFE_INTEGER : bi);
     });
   }, [servicesQuery.data, statesQuery.data, order]);
+  const completedPositions = useMemo(
+    () => completeOfficePositions(services.map((item) => item.service.id), positions, columns, decorations),
+    [services, positions, columns, decorations],
+  );
+  useEffect(() => {
+    if (!servicesQuery.data || servicesQuery.isError) return;
+    const missing = Object.fromEntries(
+      Object.entries(completedPositions).filter(([id]) => !positions[id]),
+    );
+    if (Object.keys(missing).length) savePositions({ ...positions, ...missing });
+  }, [completedPositions, positions, savePositions, servicesQuery.data, servicesQuery.isError]);
   const officeTheme = officeLook === "DAY" ? "light" : officeLook === "NIGHT" ? "dark" : theme;
   const [canvasReady, setCanvasReady] = useState(true);
   const prefersReducedMotion = usePrefersReducedMotion();
