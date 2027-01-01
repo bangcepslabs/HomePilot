@@ -623,6 +623,7 @@ test("Preferences distinguish configured components from verified security bound
   await page.route("**/api/v1/automation/backup", (route) => route.fulfill({ json: {
     configured: true, status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z",
     backup_size_bytes: 4096, age_seconds: 60, history: [{ status: "SUCCEEDED", started_at_utc: "2026-12-30T00:00:00Z", finished_at_utc: "2026-12-30T00:01:00Z", backup_size_bytes: 4096 }],
+    restore_verification: { status: "SUCCEEDED", started_at_utc: "2026-12-29T23:00:00Z", finished_at_utc: "2026-12-29T23:05:00Z", backup_size_bytes: 4096 },
   } }));
   await page.route("**/api/v1/automation/workers/history?hours=**", (route) => {
     const week = new URL(route.request().url()).searchParams.get("hours") === "168";
@@ -657,6 +658,8 @@ test("Preferences distinguish configured components from verified security bound
   await expect(page.locator(".backup-automation-status")).toContainText("SUCCEEDED");
   await expect(page.locator(".backup-automation-status")).toContainText("최근 실행 경과");
   await expect(page.locator(".backup-automation-status")).toContainText("1분");
+  await expect(page.locator(".backup-automation-status")).toContainText("복원 검증 완료 시각");
+  await expect(page.locator(".backup-automation-status")).toContainText("26. 12. 30.");
   await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
   await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
   const workerTimeline = page.getByRole("img", { name: /Service monitor 최근 24시간 상태/ });

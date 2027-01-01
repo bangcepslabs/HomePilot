@@ -359,3 +359,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | 최근 백업 실행 경과 표시 | 구현 및 로컬 검증 통과 | 기존 `/api/v1/automation/backup`의 `age_seconds`를 환경 설정 화면에 표시하고 누락값은 확인 불가로 보인다. desktop/mobile E2E, Vitest 44, typecheck, ESLint, production build 통과. Ubuntu timer·실제 저장소·복원은 미검증이며 이 UI 변경 SHA의 원격 CI는 대기 중이다. |
+
+### 2027-01-01 백업 복원 확인 시각
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 격리 복원 검증 시각 UI | 구현 및 로컬 검증 통과 | 예약 백업 카드가 기존 `restore_verification.finished_at_utc`를 표시한다. desktop/mobile Preferences E2E 2개, Vitest 44개, typecheck, ESLint 및 production build 통과. 실제 Ubuntu timer/백업 저장소/복원은 미검증이며 코드 변경 SHA의 원격 기본 CI는 확인 대기 중. |
+| 전체 Goal | 미완료 | AI Runner OS 격리, 운영 Docker 권한 경계 및 Executor, 공간 이동·동적 충돌, 하드웨어 GPU/30FPS, Phase 9 운영 검증 및 Full Soak이 남아 있다. |

@@ -837,3 +837,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 예약 백업 API가 계산하는 최근 실행 경과(`age_seconds`)를 환경 설정 화면에 표시한다. 값이 없거나 유효하지 않으면 `확인 불가`로 남기며 백업/복원 동작이나 freshness 임계값은 변경하지 않았다.
 - 운영 자동화 화면 desktop/mobile E2E에서 경과 60초가 `1분`으로 나타나는지 확인했다. Vitest 44, TypeScript, ESLint, production build 통과. 실제 Ubuntu timer·백업 저장소 및 장기 실행은 미검증이다.
 - 해당 UI 변경 SHA의 원격 CI는 push 후 확인한다.
+
+### 2027-01-01 복원 검증 시각 노출
+
+- Preferences의 예약 백업 카드가 기존 복원 검증 상태만 보여 주던 것을 완료 시각까지 표시하도록 보완했다. UI는 이미 API가 제공하는 안전한 UTC 완료 시각을 사용하며 백업 실행·복원·보존 정책이나 운영 일정을 변경하지 않는다.
+- fixture E2E에 완료 시각을 포함하고 desktop/mobile 두 브라우저 프로젝트에서 표시를 확인했다. TypeScript typecheck, ESLint, Vitest 44개, production build도 통과했다. Vitest/정적 검사/빌드는 변경 후 실행했고, 날짜 assertion은 화면 포맷에 맞춰 수정한 뒤 E2E 2개를 재실행해 통과했다.
+- 최신 이전 커밋 `4203c1cdd8a250100b789b95372d25ab7e9eabb4`의 Docker 통합·보안 workflow `53098930441`은 전체 성공했다. 기본 CI `53098930450`은 frontend Playwright 단계가 실행 중이며 아직 전체 결과가 확정되지 않았다.
+- 이 작업은 Phase 9 상태 표시의 일부 보완이다. 실제 Ubuntu systemd 및 저장소, 실제 백업 복원, AI Runner 격리, 운영 Docker 권한 경계, 전 캐릭터 공간 상호작용과 Full Soak은 미완료다.
