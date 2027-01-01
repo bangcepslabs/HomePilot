@@ -119,6 +119,10 @@ HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/rollback.sh" -
 curl --retry 30 --retry-delay 2 --retry-connrefused --fail --silent "http://127.0.0.1:$port/ready" >/dev/null
 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/status.sh"
 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/diagnose.sh"
+if docker volume ls --quiet --filter label=com.homepilot.temporary=migration-check | grep -q .; then
+  echo "Update left a temporary migration-check volume behind." >&2
+  exit 1
+fi
 
 cat > "$evidence" <<EOF
 # Phase 8 isolated deployment lifecycle
@@ -126,6 +130,7 @@ cat > "$evidence" <<EOF
 - Linux runner: $(uname -a)
 - Deployment: passed using isolated project homepilot, test port $port, and dedicated volume $volume.
 - Update: passed after migration check on a disposable SQLite copy.
+- Update migration check: copied the backup into a private, uniquely named HomePilot scratch volume; the workflow verified that the scratch volume was removed after update.
 - Online backup: passed and SQLite integrity check passed.
 - Restore: passed to a separate database file; active DB was retained.
 - Isolated restore verification: passed SQLite integrity check, Alembic head migration, and post-migration integrity check in a network-disabled, read-only container with a disposable scratch database.
