@@ -321,16 +321,17 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   const dependencySaveResponse = await dependencySave;
   expect(dependencySaveResponse.status(), "service dependency editor saves through the real API").toBe(200);
   const savedDependencyGraph = await dependencySaveResponse.json() as {
-    requires: Array<{ id: string }>;
+    requires: Array<{ id: string; quality: string }>;
     dependencies_ready: boolean;
     blockers: Array<{ id: string; reason: string }>;
   };
   expect(savedDependencyGraph.requires.map((item) => item.id)).toContain(service.id);
+  expect(savedDependencyGraph.requires.find((item) => item.id === service.id)?.quality).toBe("TEST_FIXTURE");
   expect(savedDependencyGraph.dependencies_ready).toBe(false);
   expect(savedDependencyGraph.blockers).toContainEqual({ id: service.id, reason: "untrusted_quality" });
   await page.reload();
-  await expect(dependencyPanel.locator(".dependency-node")).toContainText(service.id);
-  const persistedDependencies = await api<{ requires: Array<{ id: string }> }>(
+  await expect(dependencyPanel.locator(".dependency-node")).toContainText("격리 Office 상태 fixture");
+  const persistedDependencies = await api<{ requires: Array<{ id: string; quality: string }> }>(
     page,
     `/api/v1/services/${addedService.id}/dependencies`,
   );
