@@ -829,4 +829,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 ### 2027-01-01 ambient 재합류 CI 계측 timeout 수정
 
 - SHA `55140e4bdbaa2e973aa56d1d322afbac0c5d6e23`의 Docker 통합·보안 run `53096686870`은 전체 성공했으며, 기본 CI run `53096686877`은 frontend Playwright 46 passed/3 skipped였지만 desktop의 90표본 ambient overlap 테스트가 60초를 넘었다. `page.waitForTimeout(100)`과 90회 개별 CDP read의 원격 왕복·renderer 부하가 원인이었다. 이동 충돌 assertion 실패는 아니었고 mobile 동일 검사는 13.1초에 통과했다.
-- 90개 표본/약 9초 조건과 같은-frame 동시성 assertion은 유지하고 browser-context 내부 `setInterval`에서 표본을 수집하도록 바꿨다. 로컬 desktop/mobile은 11.0/10.7초에 통과했고 Vitest 44, typecheck, ESLint, production build도 통과했다. 이 수정 SHA의 CI는 push 뒤 확인한다.
+- 90개 표본/약 9초 조건과 같은-frame 동시성 assertion은 유지하고 browser-context 내부 `setInterval`에서 표본을 수집하도록 바꿨다. 로컬 desktop/mobile은 11.0/10.7초에 통과했고 Vitest 44, typecheck, ESLint, production build도 통과했다.
+- 수정 코드 SHA `1ea680a8c2c90f29abdae711ba7bf5ddaa66256d`의 기본 CI [53097877829](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877829)와 Docker 통합·보안 [53097877809](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877809)가 전체 성공했다. 기본 CI backend, frontend 전체 Playwright 47 passed/3 conditional skip, production build, audit, Trivy runtime 검사 통과. Docker integration, AuthZ daemon, Gitleaks, runtime/dev pip-audit, runtime/Collector Trivy 및 SBOM도 통과했다. Full Soak은 수동 trigger라 skip됐다.

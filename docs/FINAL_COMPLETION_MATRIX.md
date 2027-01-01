@@ -352,4 +352,4 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| 90표본 ambient overlap 검증 | 원격 timeout 근본 원인 수정, 로컬 desktop/mobile 통과 | SHA `55140e4`의 Docker·보안 workflow 전체 성공. 기본 CI frontend에서는 desktop 90회 CDP/timeout 기반 루프가 60초를 초과했으며 mobile은 통과. browser-context interval에서 동일 90개 frame을 수집하도록 수정해 로컬 2개 통과(11.0/10.7초). 표본/동시성 기준은 유지했다. 후속 SHA의 원격 CI 검증 대기. |
+| 90표본 ambient overlap 검증 | 원격 timeout 근본 원인 수정 및 전체 CI 통과 | SHA `55140e4` 기본 CI의 desktop에서 90회 CDP 왕복이 60초를 초과했다. browser-context interval에서 같은 90개 frame을 수집하도록 수정해 로컬 desktop/mobile 11.0/10.7초, 후속 SHA `1ea680a`의 기본 CI [53097877829](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877829) 및 Docker·보안 [53097877809](https://github.com/bangcepslabs/HomePilot/actions/runs/53097877809) 전체 성공. 표본·동시성 기준은 유지했다. Full Soak은 skip. |
