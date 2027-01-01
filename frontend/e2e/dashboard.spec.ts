@@ -406,6 +406,7 @@ test("idle demo characters visit separate meeting seats without changing their A
   await page.getByLabel("시나리오").selectOption("small");
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await canvas.scrollIntoViewIfNeeded();
   await expect.poll(async () => Number(await canvas.getAttribute("data-unique-walking-pose-count"))).toBeGreaterThan(0);
   await expect.poll(async () => Number(await canvas.getAttribute("data-unique-walking-active-count")), { timeout: 15000 }).toBeGreaterThan(0);
   mkdirSync("../artifacts/verification/autonomous/office-movement", { recursive: true });
