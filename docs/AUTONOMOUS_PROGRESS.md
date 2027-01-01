@@ -952,3 +952,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Linux `browser-integration-demo`: 실제 FastAPI·격리 SQLite·수집기·loopback fixture 사용, `office` 시나리오 1 passed와 해당 없는 recovery 시나리오 1 skipped, browser exit code 0. API에서 세 서비스 `SUCCESS`, `WORKING`, `UNKNOWN`을 확인하고 최신 페이지 재조회 후 desktop/mobile 화면을 확인했다. Executor 호출 0, Worker 예상 밖 오류 0. 증거는 GitHub Actions run `53130934720` artifact에 저장됐다.
 - Docker/security workflow는 daemon AuthZ, Docker integration의 collector 중단·복구 및 재생성 테스트, Gitleaks checkout 1 commit/약 4.06 MB/leak 0, runtime/dev pip-audit, runtime·Collector Trivy(High/Critical 0), CycloneDX image SBOM 두 건을 성공했다. Full Soak은 수동 실행 조건으로 skip됐으며 Trivy DB revision 값은 이 결과에서 별도 기록하지 않았다.
 - 제한: 이 E2E는 운영 서비스의 실제 작업 상태나 장애/복구 전이가 아닌 격리된 다중 서비스 상태 표시를 검증한다. 전체 Git 이력 Gitleaks, GPU/30FPS, Ubuntu 운영 환경, Phase 9 장기 검증 및 Full Soak은 미완료다. 전체 Goal은 계속 진행한다.
+
+### 2027-01-01 실제 관측 상태에서 작업 pose 렌더링 단언 추가
+
+- 실제 API 상태 변경 후 접근성 텍스트뿐 아니라 `office-canvas` 개발 계측의 `data-working-main-frame-count`가 양수인지 확인하도록 integration E2E를 보완했다. 이 값은 Pixi ticker가 WORKING character frame을 실제로 그린 경우에만 증가한다. 목적은 SQLite-backed task state와 화면 pose 사이의 연결을 증거화하는 것이며, 운영 GPU 성능 수치로 취급하지 않는다.
+- frontend ESLint, TypeScript typecheck, Playwright test discovery 통과. 실제 backend/SQLite browser harness는 로컬 Python에 SQLAlchemy가 없어 실행하지 않았고, isolated Linux Deployment Checks에서 실행하도록 남겼다. 운영 서비스, API interception 및 DB 직접 삽입은 사용하지 않았다.

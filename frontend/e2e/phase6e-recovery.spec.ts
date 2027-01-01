@@ -199,6 +199,10 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await setFixture(true, true, "RUNNING");
   const running = await waitFor(page, characterStates, (items) => stateFor(items, service.id) === "WORKING" && stateFor(items, idleService.id) === "IDLE", "collector persisted independent running/idle observations");
   await expect(page.getByTestId("office-character-state")).toContainText("작업 중", { timeout: 20_000 });
+  await expect.poll(async () => Number(await page.getByTestId("office-canvas").getAttribute("data-working-main-frame-count") ?? 0), {
+    message: "SQLite-backed WORKING observation must render a working character frame",
+    timeout: 10_000,
+  }).toBeGreaterThan(0);
   await page.getByRole("button", { name: /격리 Office 대기 fixture/ }).click();
   await expect(page.getByTestId("office-character-state")).toContainText("휴식 중");
   await page.getByRole("button", { name: /격리 Office 상태 fixture/ }).click();
