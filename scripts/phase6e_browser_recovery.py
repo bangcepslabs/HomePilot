@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -229,6 +230,20 @@ def main() -> int:
                 task_completed_at=now if task_state == "SUCCESS" else None,
             )
 
+        async def observe_manual_fixture_service(service, observe_settings):
+            observation = await original_observe_service(service, observe_settings)
+            if service.id != "phase6-fixture":
+                return observation
+            with FixtureHandler.lock:
+                task_state = FixtureHandler.task_state
+            return replace(
+                observation,
+                task_state=task_state,
+                task_name=None,
+                task_started_at=None,
+                task_completed_at=None,
+            )
+
         if scenario == "office":
             service_engine.observe_service = observe_test_office_service
             original_next_due = service_engine._next_due
@@ -239,6 +254,8 @@ def main() -> int:
                 return False if paused else original_next_due(service, latest)
 
             service_engine._next_due = next_due_except_stale_fixture
+        elif scenario == "manual":
+            service_engine.observe_service = observe_manual_fixture_service
         Base.metadata.create_all(app.state.engine)
         with app.state.session_factory.begin() as session:
             session.add(

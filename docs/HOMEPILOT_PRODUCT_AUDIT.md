@@ -89,6 +89,7 @@
 - 27개 완료 매트릭스의 전체 상태는 `FINAL_COMPLETION_MATRIX.md`를 기준으로 하며, Phase 9 장기 운영 자동화와 90분 Full Soak은 남아 있다.
 - 2027-01-02에는 IDLE 서비스의 recovery projection이 장식 이동 루프를 우선하지 않도록 수정했다. 복구 중 상태 표현을 개선했지만 실제 운영 복구/Executor 연결을 검증한 것은 아니다.
 - 격리 실제 API/SQLite 브라우저 시나리오에도 IDLE+복구 성공 projection 상태에서 장식 방문이 실행되지 않는 검사를 추가했다. 이 시나리오의 Linux 실행 결과는 아직 확인되지 않았다.
+- 첫 Linux 검증에서 기존 manual health fixture가 task state를 반환하지 않아 UNKNOWN으로 남는 것을 확인했다. 운영 코드의 상태를 꾸며내지 않고 TEST harness에서만 health adapter observation에 제어된 task state를 추가해 재검증한다.
  - 2026-12-30 기준 이전 복원 lifecycle 대기 기록은 Deployment Linux Checks `52745686234` 전체 성공으로 supersede 됐다. 최신 후속 commit `c8bf0b97b3f4dba0d6b1041962907adbf32c089a`의 기본 CI, Docker 통합·보안 및 Linux Deployment Checks도 각각 `52747183104`, `52747183182`, `52747183180`에서 전체 성공했다.
 
 ## 2026-12-30 자동화 관측 UI 보완

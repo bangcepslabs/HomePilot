@@ -540,4 +540,4 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| IDLE + 복구 상태 중 ambient room 이동 차단 | 구현, 로컬 및 실제 API 시나리오 준비 완료 | PENDING/RUNNING/SUCCEEDED/FAILED/BLOCKED/UNKNOWN/SIMULATED 복구 projection이 있으면 장식 방문 루프에 들어가지 않도록 제한했다. 모델 회귀와 typecheck/ESLint/Vitest 56/build 통과. Linux FastAPI/SQLite 브라우저 시나리오에 IDLE+SUCCEEDED projection 및 3.2초 room 방문 차단, reload 보존을 추가했으며 최신 Deployment Linux Checks 실행 결과는 대기 중이다. |
+| IDLE + 복구 상태 중 ambient room 이동 차단 | 구현, 실제 API browser 검증 보완 중 | PENDING/RUNNING/SUCCEEDED/FAILED/BLOCKED/UNKNOWN/SIMULATED projection에서 장식 방문을 제한한다. 모델 회귀와 typecheck/ESLint/Vitest 56/build 통과. 첫 Linux browser run은 manual fixture가 task state를 제공하지 않아 `UNKNOWN`으로 남으면서 IDLE 전제 확인에 실패했다. TEST harness가 실제 health observation과 명시 fixture task state를 결합하도록 보완했고 재검증 결과는 미확인이다. |
