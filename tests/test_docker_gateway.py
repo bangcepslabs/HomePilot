@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import threading
 
 import pytest
@@ -185,6 +186,29 @@ def test_daemon_tls_rejects_symlinked_material(tmp_path):
         docker_gateway.daemon_tls_context(
             "https://127.0.0.1:2376", str(source), str(source), str(alias)
         )
+
+
+def test_daemon_tls_rejects_material_replaced_between_stat_and_open(tmp_path, monkeypatch):
+    path = tmp_path / "material.pem"
+    replacement = tmp_path / "replacement.pem"
+    path.write_text("original", encoding="utf-8")
+    replacement.write_text("replacement", encoding="utf-8")
+    real_open = os.open
+    replaced = False
+
+    def replace_then_open(target, flags, mode=0o777, *, dir_fd=None):
+        nonlocal replaced
+        if os.fspath(target) == os.fspath(path) and not replaced:
+            replacement.replace(path)
+            replaced = True
+        return real_open(target, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(docker_gateway.os, "open", replace_then_open)
+    with pytest.raises(ValueError, match="permissions are invalid"):
+        docker_gateway.daemon_tls_context(
+            "https://127.0.0.1:2376", str(path), str(path), str(path)
+        )
+    assert replaced
 
 
 def test_gateway_response_projection_removes_inspect_secrets_and_paths():

@@ -74,25 +74,53 @@ def daemon_tls_context(
         or not 1 <= port <= 65535
     ):
         raise ValueError("Docker daemon endpoint must be an HTTPS origin")
-    for value, private in ((ca_file, False), (cert_file, False), (key_file, True)):
-        try:
-            info = os.lstat(value)
-        except OSError as exc:
-            raise ValueError("Docker daemon TLS material is unavailable") from exc
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or stat.S_ISLNK(info.st_mode)
-            or info.st_size > 1_048_576
-            or (private and os.name != "nt" and info.st_mode & (stat.S_IRWXG | stat.S_IRWXO))
-            or (os.name != "nt" and info.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
-        ):
-            raise ValueError("Docker daemon TLS material permissions are invalid")
+    opened: dict[str, int] = {}
     try:
-        context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_file)
-        context.load_cert_chain(certfile=cert_file, keyfile=key_file)
+        for label, value, private in (
+            ("ca", ca_file, False),
+            ("certificate", cert_file, False),
+            ("private_key", key_file, True),
+        ):
+            opened[label] = _open_verified_tls_file(value, private=private)
+        if os.name != "nt" and os.path.isdir("/proc/self/fd"):
+            ca_source = f"/proc/self/fd/{opened['ca']}"
+            cert_source = f"/proc/self/fd/{opened['certificate']}"
+            key_source = f"/proc/self/fd/{opened['private_key']}"
+        else:
+            ca_source, cert_source, key_source = ca_file, cert_file, key_file
+        context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=ca_source)
+        context.load_cert_chain(certfile=cert_source, keyfile=key_source)
     except (OSError, ssl.SSLError) as exc:
         raise ValueError("Docker daemon TLS material could not be loaded") from exc
+    finally:
+        for descriptor in opened.values():
+            os.close(descriptor)
     return parsed.hostname, port, context
+
+
+def _open_verified_tls_file(value: str, *, private: bool) -> int:
+    descriptor: int | None = None
+    try:
+        before = os.lstat(value)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(value, flags)
+        after = os.fstat(descriptor)
+    except OSError as exc:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise ValueError("Docker daemon TLS material is unavailable") from exc
+    if (
+        not stat.S_ISREG(before.st_mode)
+        or not stat.S_ISREG(after.st_mode)
+        or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino)
+        or after.st_size > 1_048_576
+        or (private and os.name != "nt" and after.st_mode & (stat.S_IRWXG | stat.S_IRWXO))
+        or (os.name != "nt" and after.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
+    ):
+        os.close(descriptor)
+        raise ValueError("Docker daemon TLS material permissions are invalid")
+    assert descriptor is not None
+    return descriptor
 
 
 def allowed_path(raw_path: str) -> str | None:
