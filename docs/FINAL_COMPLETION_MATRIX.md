@@ -614,3 +614,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | SHA `fe1c03c56e170323450e34992ea9456e4eceb985` 기본 CI | 전체 성공 | [run 53199105665](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105665): backend/frontend 회귀 전체, offline E2E 포함 |
 | 같은 SHA Docker 통합·보안 | 전체 성공 | [run 53199105671](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105671): daemon integration/AuthZ, Gitleaks checkout, pip-audit, Trivy runtime/Collector, CycloneDX SBOM. Full Soak은 manual-only로 skip |
 | 남은 범위 | 미완료 | 전체 Git 이력 Gitleaks, Trivy DB revision, 임의 layout/polygon 전수, GPU 목표 성능, 운영 Ubuntu/권한 경계 및 장기 Full Soak 미완료 |
+
+### 2027-01-02 라운지 캐릭터 캡션 위치
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 라운지에 멈춘 캐릭터 이름·서비스 상태 위치 | 구현 및 로컬 단위 검증 | 캔버스 캡션 anchor 판정에 `inLoungeRoom`을 추가했다. Frontend Vitest 62개, typecheck, ESLint, build 통과. 별도의 브라우저 시각 assertion은 아직 없다. 업무 의미에 따른 실제 방 이동 및 전체 공간 충돌은 미완료다. |

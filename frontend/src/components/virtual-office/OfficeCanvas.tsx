@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -585,13 +585,13 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             }
             if (journey && (journey.current.x !== frame.x || journey.current.y !== frame.y)) journey.current = { x: frame.x, y: frame.y };
             if (item.label) {
-              const awayFromDesk = frame.inMeetingRoom || frame.walking;
+              const awayFromDesk = officeCharacterIsAwayFromDesk(frame);
               setPositionIfChanged(item.label, awayFromDesk ? frame.x : item.baseX, awayFromDesk ? frame.y + 4 : item.baseY + 60);
               const homeLabel = item.labelHomeText ?? "";
               const displayName = awayFromDesk && homeLabel.length > 8 ? `${homeLabel.slice(0, 7)}…` : homeLabel;
               if (item.label.text !== displayName) item.label.text = displayName;
             }
-            if (item.status) setPositionIfChanged(item.status, frame.inMeetingRoom || frame.walking ? frame.x : item.baseX, frame.inMeetingRoom || frame.walking ? frame.y + 17 : item.baseY + 75);
+            if (item.status) setPositionIfChanged(item.status, officeCharacterIsAwayFromDesk(frame) ? frame.x : item.baseX, officeCharacterIsAwayFromDesk(frame) ? frame.y + 17 : item.baseY + 75);
             if (import.meta.env.DEV) {
               if (frame.walking) walking += 1;
               if (frame.walking && item.walkingTexture) uniqueWalking += 1;

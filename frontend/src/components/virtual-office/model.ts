@@ -8,6 +8,11 @@ export type IdleWalkFrame = { x: number; y: number; facing: -1 | 1; walking: boo
 export type OfficePosition = { x: number; y: number };
 export type OfficeObstacle = OfficePosition & { halfWidth?: number; halfHeight?: number };
 export type AmbientOfficeFrame = OfficePosition & { facing: -1 | 1; walking: boolean; inMeetingRoom: boolean; inLoungeRoom?: boolean };
+
+/** Captions follow a character while it is outside its assigned desk area. */
+export function officeCharacterIsAwayFromDesk(frame: Pick<AmbientOfficeFrame, "walking" | "inMeetingRoom" | "inLoungeRoom">): boolean {
+  return frame.walking || frame.inMeetingRoom || frame.inLoungeRoom === true;
+}
 export type WorkingRoleFrame = { x: number; y: number; rotation: number; scaleY: number };
 export type OfficeReturnReservation = {
   startAt: number;

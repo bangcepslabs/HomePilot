@@ -1180,3 +1180,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 코드 SHA `fe1c03c56e170323450e34992ea9456e4eceb985`의 [기본 CI 53199105665](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105665)가 전체 성공했다. Backend pytest/Ruff/compileall, runtime/dev pip-audit, Compose, runtime Trivy와 frontend typecheck/lint/Vitest/build/전체 Playwright 및 offline E2E가 통과했다.
 - 같은 SHA의 [Docker 통합·보안 53199105671](https://github.com/bangcepslabs/HomePilot/actions/runs/53199105671)도 전체 성공했다. Docker 통합, daemon AuthZ, Gitleaks checkout, pip-audit, runtime/Collector Trivy 및 CycloneDX SBOM 단계가 통과했고 Full Soak job은 manual-only 조건으로 skip됐다.
 - Gitleaks는 workflow의 checkout 범위 검사이며 전체 Git 이력 검사는 아니다. Trivy DB revision은 이 결과에서 별도 확인하지 않았다. workflow 성공은 운영 Docker 권한 경계, 실제 GPU 성능 또는 전체 Goal 완료를 의미하지 않는다.
+
+### 2027-01-02 라운지 방문 중 캐릭터 캡션 위치 수정
+
+- 라운지 경로 frame은 `inLoungeRoom=true`를 반환했지만 캔버스 이름/상태 텍스트의 away-from-desk 판정이 걷기와 회의실 방문만 포함해, 쉬는 캐릭터의 캡션이 책상 위치에 남을 수 있었다.
+- 공통 `officeCharacterIsAwayFromDesk` 판정을 추가해 걷기·회의실·라운지 상태에서 이름과 서비스 상태 텍스트가 캐릭터 위치를 따르도록 했다. 이는 장식 이동의 표시 위치만 바꾸며 서비스/작업 관측 상태는 수정하지 않는다.
+- 라운지에서 멈춘 frame과 책상에 있는 frame의 판정 Vitest를 추가했다. Frontend 전체 5개 파일 62개, typecheck, ESLint, production build 통과. 브라우저 E2E는 이 캡션 앵커 변경만을 위해 아직 별도로 실행하지 않았다.
