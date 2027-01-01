@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
-from homepilot.services.worker_heartbeat import worker_state
+from homepilot.core.config import Settings
+from homepilot.services.worker_heartbeat import worker_state, worker_status_projection
 
 
 class FakeTask:
@@ -26,3 +28,21 @@ def test_worker_state_requires_a_recent_iteration_heartbeat() -> None:
     assert worker_state(None, None, now=now) == "NOT_STARTED"
     assert worker_state(FakeTask(done=True), now, now=now) == "FAILED"
     assert worker_state(FakeTask(done=True, cancelled=True), now, now=now) == "STOPPED"
+
+
+def test_worker_monitor_reports_its_own_liveness() -> None:
+    now = datetime.now(UTC)
+    task = FakeTask()
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            settings=Settings(_env_file=None),
+            worker_heartbeats={"worker_health_monitor": now},
+            worker_health_monitor_task=task,
+        )
+    )
+
+    projection = worker_status_projection(app, now=now)
+
+    assert projection["worker_health_monitor"] == ("RUNNING", now)
+    task._done = True
+    assert worker_status_projection(app, now=now)["worker_health_monitor"][0] == "FAILED"

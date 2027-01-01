@@ -462,3 +462,7 @@ Windows Chromium SwiftShader에서 30서비스를 1,000,000px와 850,000px 예�
 | 30 | 35.31 → 34.01 | 35.62 → 34.53 | 902.9% → 602.7% | 903.8% → 607.4% |
 
 증거는 `artifacts/verification/experiments/route-geometry-cache/rendering-desktop.json`, `rendering-mobile.json` 및 각 5/10/30 스크린샷이다. Windows Chromium SwiftShader 측정이며 실제 GPU가 아니다. 가상 사무실 E2E는 desktop/mobile 17개 통과, 기존 조건부 pinch-zoom 항목 1개 skip이었다. Vitest 51개, typecheck, ESLint, production build도 통과했다. `/demo/office` fixture 테스트 중 선택적 backend 요청 거부 로그가 있었으며 실제 API 통합 증거가 아니다. 30서비스 평균 frame time은 33.3ms보다 길어 안정적인 30FPS 목표는 미달성이다. 실제 GPU, 호스트 RSS/RAM 및 저사양 장치는 미검증이다. 전체 제품 Goal 완료로 판정하지 않는다.
+
+### 2027-01-02 Worker monitor 자기 감시
+
+SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 포함한다. monitoring loop가 멈추면 API의 Worker 상태는 task completion으로 `FAILED`가 되며, heartbeat가 stale하면 기존 90초 기준으로 `STALE`을 보인다. 설정 화면에서는 `Worker 상태 감시`로 표시한다. heartbeat 단위 테스트 2개, compileall, frontend typecheck/ESLint가 통과했다. Windows 환경에 SQLAlchemy/Ruff가 없어 worker monitor DB test와 Ruff는 미실행이며 최신 GitHub CI로 확인한다. Ubuntu/systemd 장기 구동과 실 운영 Worker health는 미검증이다.

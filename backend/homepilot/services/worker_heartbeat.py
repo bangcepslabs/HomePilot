@@ -51,6 +51,7 @@ def worker_status_projection(
         "recovery_worker": getattr(state, "recovery_worker_task", None),
         "statistical_analysis": getattr(state, "analysis_task", None),
         "ai_analysis": getattr(state, "ai_task", None),
+        "worker_health_monitor": getattr(state, "worker_health_monitor_task", None),
     }
     configured = {
         "recovery_worker": settings.environment is RuntimeEnvironment.TEST

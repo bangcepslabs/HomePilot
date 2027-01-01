@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
 
 from homepilot.db.models import WorkerHealthSample
-from homepilot.services.worker_heartbeat import worker_status_projection
+from homepilot.services.worker_heartbeat import touch_worker_heartbeat, worker_status_projection
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +110,7 @@ async def worker_health_monitor_loop(app) -> None:
     interval = app.state.settings.worker_health_sample_interval_seconds
     retention_days = app.state.settings.worker_health_retention_days
     while True:
+        touch_worker_heartbeat(app, "worker_health_monitor")
         sampled_at = datetime.now(UTC)
         try:
             projection = worker_status_projection(app, now=sampled_at)

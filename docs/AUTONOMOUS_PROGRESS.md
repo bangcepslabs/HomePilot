@@ -1016,3 +1016,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 동일 viewport/profile의 기존 production-diagnostics SwiftShader 기준과 비교해 30서비스 평균 frame time은 desktop 35.31→34.01ms, mobile 35.62→34.53ms였다. p95 평균은 desktop 50→33.4ms, mobile 50→41.72ms였다. 브라우저 전체 프로세스 CPU는 desktop 902.9→602.7%, mobile 903.8→607.4%(논리 코어 한 개 기준)로 낮아졌다. 단일 로컬 비교이며 실제 GPU 증거가 아니다. 평균 frame time이 33.3ms를 넘어 30FPS 목표는 아직 미달성이다.
 - 30서비스 desktop 캡처를 직접 확인했다. 기존 에셋과 렌더 픽셀 예산은 변경하지 않았다. Backend, 운영 서비스, Docker daemon은 사용하지 않았다. 전체 Goal은 미완료다.
 - `/demo/office` fixture E2E 동안 Vite가 선택적 `/api/v1/system/status`, Docker, AI 요청에 대해 loopback backend 연결 거부 로그를 남겼다. 해당 mock/demo 검증은 통과했지만 이 로그는 실제 API 통합 증거가 아니며 별도 backend 통합 검증으로 간주하지 않는다.
+
+### 2027-01-02 Worker 상태 감시 자기 상태 노출
+
+- 기존 Phase 9 Worker monitor는 service monitor, collector, alert, recovery, analysis, AI worker의 heartbeat를 저장했지만 Worker monitor 자신은 감시 목록에서 빠져 있었다. 자신의 task와 loop heartbeat를 상태 projection 및 SQLite history에 포함하고 설정 화면에서 한국어 이름으로 표시한다. 모니터 task 종료는 `FAILED`, 주기 heartbeat가 오래된 경우 `STALE`로 같은 기준에 따라 표현된다.
+- `tests/test_worker_heartbeat.py`는 2개 통과(자기 상태 RUNNING 및 task 종료 FAILED 포함), compileall와 frontend typecheck/ESLint 통과. Windows Python에 SQLAlchemy 및 Ruff가 없어 `test_worker_monitor.py`와 Ruff는 로컬 실행하지 못했다. CI 결과가 확보되면 기록한다.
+- 배포 환경의 systemd Worker, 장기 heartbeat 적체, SQLite 장기 유지 및 Ubuntu는 여전히 미검증이다. Executor 및 자동 복구 운영 활성화와 무관하게 관측 상태만 추가했다.
