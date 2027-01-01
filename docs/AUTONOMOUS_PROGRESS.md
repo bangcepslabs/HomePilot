@@ -818,3 +818,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - SHA `0671aaee606716cee0a5968507a4e1957b246736`의 기본 CI에서 신규 Playwright가 walking/meeting/lounge 계측값을 서로 다른 CDP 요청으로 읽었다. ticker가 각 요청 사이에 갱신될 수 있어 조합된 표본에 `walking=1, meeting=1`이 함께 나타났다. 같은 코드 SHA에서 Docker 통합·보안 workflow는 통과했다.
 - E2E를 단일 `page.evaluate`로 세 값을 동시에 읽도록 바꿨다. 이동/방문 충돌 판정 기준은 그대로 유지했다. 로컬 desktop/mobile 2개 통과, Vitest 42, typecheck, ESLint 통과.
 - Linux runner에서 최신 후속 commit을 다시 검사해야 한다. 실제 API multi-service transition, arbitrary layout collision 및 전체 Goal은 여전히 미검증/미완료다.
+
+### 2027-01-01 캐릭터 외형 설정 복구 안전성
+
+- 브라우저 저장값에서 캐릭터 팔레트가 누락되거나 숫자가 아닌 값이면 기존 정규화가 `0`으로 바꿔 첫 외형을 임의 선택했다. 범위 밖 정수는 저장 경로 계약대로 0–29에 제한하고, 누락/비유한 값은 `-1` 자동 배정으로 복원하도록 이름·역할·팔레트·말풍선·모션 정규화를 한 함수로 모았다.
+- 설정 정규화 회귀 2개와 전체 Vitest 44개, TypeScript, ESLint, production build가 통과했다. 5/10/30 서비스 설정 화면에서 30번째 외형을 저장하고 reload 뒤 복원하는 Chromium desktop E2E도 통과했다.
+- 기존 커밋 `7d7f4ea7f0fe549c3d4cefc3221867c05baf5381`의 backend CI job과 Docker 통합·보안 workflow `53095944575` 전체는 성공했다. 기본 CI `53095944571`의 frontend job은 보고서 작성 시점에 실행 중이었다. 이번 변경은 아직 원격에 반영되지 않아 이 커밋 CI를 통과했다고 표시하지 않는다.
+- 이 변경은 UI의 로컬 저장 복원만 다룬다. 서비스 식별·관측 상태 및 운영 API에는 영향이 없다. 전체 Goal은 계속 미완료다.

@@ -29,12 +29,25 @@ type OfficePreferences = {
 
 const validRole = (value: unknown): value is OfficeRole => typeof value === "string" && officeRoles.includes(value as OfficeRole);
 export const safeDisplayName = (value: string, fallback: string) => value.replace(/[<>]/g, "").trim().slice(0, 32) || fallback.slice(0, 32);
+export function normalizeCharacterPreference(value: Partial<CharacterPreference> | null | undefined, fallback: string): CharacterPreference {
+  const rawPalette = value?.palette;
+  const palette = typeof rawPalette === "number" && Number.isFinite(rawPalette)
+    ? Math.max(-1, Math.min(29, Math.trunc(rawPalette)))
+    : -1;
+  return {
+    name: safeDisplayName(typeof value?.name === "string" ? value.name : "", fallback),
+    role: validRole(value?.role) ? value.role : "operator",
+    palette,
+    bubble: value?.bubble !== false,
+    animation: value?.animation !== false,
+  };
+}
 const defaults = { characters: {} as Record<string, CharacterPreference>, order: [] as string[], positions: {} as Record<string, OfficePosition>, look: "FOLLOW_APP" as OfficeLook, decorations: true, columns: 5 as 3 | 4 | 5, zoom: 1, pan: { x: 0, y: 0 } as OfficePosition };
 
 export const useOfficePreferences = create<OfficePreferences>()(persist((set, get) => ({
   ...defaults,
   getCharacter: (id, fallback) => get().characters[id] ?? { name: fallback.slice(0, 32), role: "operator", palette: -1, bubble: true, animation: true },
-  saveCharacter: (id, value) => set((state) => ({ characters: { ...state.characters, [id]: { name: safeDisplayName(value.name, id), role: validRole(value.role) ? value.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(value.palette))), bubble: Boolean(value.bubble), animation: Boolean(value.animation) } } })),
+  saveCharacter: (id, value) => set((state) => ({ characters: { ...state.characters, [id]: normalizeCharacterPreference(value, id) } })),
   setOrder: (ids) => set({ order: [...new Set(ids)].slice(0, 100) }),
   savePositions: (positions) => set({ positions: Object.fromEntries(Object.entries(positions).filter(([id, value]) => id.length > 0 && id.length <= 128 && Number.isFinite(value.x) && Number.isFinite(value.y)).slice(0, 100)) }),
   setLook: (look) => set({ look: look === "DAY" || look === "NIGHT" ? look : "FOLLOW_APP" }),
@@ -48,7 +61,7 @@ export const useOfficePreferences = create<OfficePreferences>()(persist((set, ge
   const characters: Record<string, CharacterPreference> = {};
   for (const [id, item] of Object.entries(value?.characters ?? {})) {
     if (!id || id.length > 128 || !item || typeof item !== "object") continue;
-    characters[id] = { name: safeDisplayName(String(item.name ?? ""), id), role: validRole(item.role) ? item.role : "operator", palette: Math.max(-1, Math.min(29, Math.trunc(Number(item.palette) || 0))), bubble: item.bubble !== false, animation: item.animation !== false };
+    characters[id] = normalizeCharacterPreference(item, id);
   }
   const positions: Record<string, OfficePosition> = {};
   for (const [id, item] of Object.entries(value?.positions ?? {})) {
