@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -337,6 +337,37 @@ describe("virtual office status mapping", () => {
       const startAt = scheduleOfficeReturn(0, { from, workstation, route, durationMs }, disjointReturns);
       expect(startAt, `disjoint route ${index} should not wait`).toBe(0);
       disjointReturns.push({ startAt: startAt!, from, workstation, route, durationMs });
+    }
+  });
+  it("schedules layout-replanned return routes without overlapping crossing journeys", () => {
+    const durationMs = 1_300;
+    const candidates = [
+      { from: { x: 100, y: 100 }, workstation: { x: 500, y: 500 }, route: [{ x: 100, y: 100 }, { x: 500, y: 500 }], durationMs },
+      { from: { x: 500, y: 100 }, workstation: { x: 100, y: 500 }, route: [{ x: 500, y: 100 }, { x: 100, y: 500 }], durationMs },
+      { from: { x: 800, y: 100 }, workstation: { x: 800, y: 500 }, route: [{ x: 800, y: 100 }, { x: 800, y: 500 }], durationMs },
+    ];
+
+    const planned = scheduleOfficeReturnBatch(0, candidates);
+    expect(planned[0]?.startAt).toBe(0);
+    expect(planned[1]?.startAt).toBeGreaterThan(0);
+    expect(planned[2]?.startAt).toBe(0);
+
+    const endAt = Math.max(...planned.map((reservation) => (reservation?.startAt ?? 0) + durationMs));
+    for (let time = 0; time <= endAt; time += 10) {
+      for (let left = 0; left < planned.length; left += 1) {
+        const first = planned[left];
+        if (!first) continue;
+        const firstFrame = stateReturnFrame(time - first.startAt, first.from, first.workstation, durationMs, first.route);
+        for (let right = left + 1; right < planned.length; right += 1) {
+          const second = planned[right];
+          if (!second) continue;
+          const secondFrame = stateReturnFrame(time - second.startAt, second.from, second.workstation, durationMs, second.route);
+          expect(
+            Math.abs(firstFrame.x - secondFrame.x) >= 60 || Math.abs(firstFrame.y - secondFrame.y) >= 64,
+            JSON.stringify({ time, left, right, firstFrame, secondFrame }),
+          ).toBe(true);
+        }
+      }
     }
   });
   it("does not release a return route when no collision-free start exists", () => {

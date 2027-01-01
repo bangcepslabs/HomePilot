@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -267,6 +267,18 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       scene.addChild(deskFurniture, deskScreens);
       const slots = layout.positions;
       const desks = slots.map((slot) => ({ x: slot.x, y: slot.y + 45 }));
+      const priorPositions = list.map((item, index) => {
+        const previous = stateJourneys.get(item.service.id);
+        const slot = slots[index];
+        return previous?.current ?? { x: slot?.x ?? 0, y: (slot?.y ?? 0) + 45 };
+      });
+      const returnReservationsFor = (excludeIndex: number): OfficeReturnReservation[] => list.flatMap((other, otherIndex) => {
+        if (otherIndex === excludeIndex) return [];
+        const journey = stateJourneys.get(other.service.id);
+        const otherSlot = slots[otherIndex];
+        if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
+        return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
+      });
       const meetingRouteFor = (index: number) => {
         const home = desks[index];
         const seat = officeMeetingSeats[index % officeMeetingSeats.length];
@@ -284,34 +296,96 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       };
       if (layoutChanged) {
         // Rebuild position-dependent routes without discarding confirmed state
-        // transitions or the current sprite position. An idle visitor returns
-        // to the new workstation before its next ambient trip.
+        // transitions or the current sprite position. Replan all active returns
+        // together so changed workstation destinations cannot make old, disjoint
+        // routes overlap. Idle ambient movement waits for the planned returns.
         const returnObstacles = [
           ...officeCollisionObstacles(layout.height, decorationsRef.current),
           ...officeLoungeObstacles(layout.height),
         ];
+        const routesToReplan = list.flatMap((item, index) => {
+          const previous = stateJourneys.get(item.service.id);
+          const home = desks[index];
+          if (!previous || !home || previous.state !== item.state) return [];
+          const awayFromDesk = Math.hypot(previous.current.x - home.x, previous.current.y - home.y) > 8;
+          if (!previous.returnToDesk && !(previous.state === "IDLE" && awayFromDesk)) return [];
+          const occupiedCharacterObstacles = priorPositions.flatMap((position, otherIndex) =>
+            otherIndex !== index && list[otherIndex]?.state !== "OFFLINE"
+              ? [{ ...position, halfWidth: 30, halfHeight: 64 }]
+              : [],
+          );
+          const route = planOfficeReturnRoute(
+            previous.current,
+            home,
+            desks,
+            [...returnObstacles, ...occupiedCharacterObstacles],
+            layout.canvasHeight,
+          );
+          return [{ index, from: previous.current, workstation: home, route }];
+        });
+        const replanIndices = new Set(routesToReplan.map(({ index }) => index));
+        const existingReturns = list.flatMap((item, index) => {
+          if (replanIndices.has(index)) return [];
+          const journey = stateJourneys.get(item.service.id);
+          const slot = slots[index];
+          if (!journey?.returnToDesk || !journey.returnRoute || journey.returnRoute.length < 2 || !slot) return [];
+          return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: slot.x, y: slot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
+        });
+        const schedulable = routesToReplan.filter((candidate) => (candidate.route?.length ?? 0) >= 2);
+        const scheduled = scheduleOfficeReturnBatch(now, schedulable.map(({ from, workstation, route }) => ({
+          from,
+          workstation,
+          route: route!,
+          durationMs: 1_300,
+        })), existingReturns);
+        const scheduledByIndex = new Map(schedulable.map(({ index }, position) => [index, scheduled[position]]));
         list.forEach((item, index) => {
           const previous = stateJourneys.get(item.service.id);
           const home = desks[index];
           if (!previous || !home) return;
           const ambientRoute = item.state === "IDLE" ? meetingRouteFor(index) : undefined;
           const loungeRoute = item.state === "IDLE" ? loungeRouteFor(index) : undefined;
-          const awayFromDesk = Math.hypot(previous.current.x - home.x, previous.current.y - home.y) > 8;
-          if ((previous.returnToDesk || (previous.state === "IDLE" && awayFromDesk)) && previous.state === "IDLE") {
-            const returnRoute = planOfficeReturnRoute(previous.current, home, desks, returnObstacles, layout.canvasHeight) ?? [];
+          const replan = routesToReplan.find((candidate) => candidate.index === index);
+          if (replan) {
+            const reservation = scheduledByIndex.get(index);
             stateJourneys.set(item.service.id, {
               ...previous,
               from: previous.current,
-              returnStartedAt: now,
-              returnToDesk: awayFromDesk,
-              returnRoute,
-              ambientJoinAt: awayFromDesk ? now + 1_300 : previous.ambientJoinAt,
+              returnStartedAt: reservation?.startAt ?? now,
+              returnToDesk: true,
+              returnRoute: reservation ? replan.route : [],
+              ambientJoinAt: Number.POSITIVE_INFINITY,
               ambientRoute,
               loungeRoute,
             });
           } else {
-            stateJourneys.set(item.service.id, { ...previous, ambientRoute, loungeRoute });
+            stateJourneys.set(item.service.id, {
+              ...previous,
+              ambientJoinAt: item.state === "IDLE" ? Number.POSITIVE_INFINITY : previous.ambientJoinAt,
+              ambientRoute,
+              loungeRoute,
+            });
           }
+        });
+        const finalReturns = list.flatMap((item, index) => {
+          const journey = stateJourneys.get(item.service.id);
+          const slot = slots[index];
+          if (!journey?.returnToDesk || !journey.returnRoute || journey.returnRoute.length < 2 || !slot) return [];
+          return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: slot.x, y: slot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
+        });
+        list.forEach((item, index) => {
+          if (item.state !== "IDLE") return;
+          const journey = stateJourneys.get(item.service.id);
+          const slot = slots[index];
+          if (!journey || !slot || (journey.returnToDesk && (!journey.returnRoute || journey.returnRoute.length < 2))) return;
+          journey.ambientJoinAt = nextAmbientJoinAt(now, epoch, {
+            index,
+            home: { x: slot.x, y: slot.y },
+            serviceCount: list.length,
+            decorations: decorationsRef.current,
+            route: journey.ambientRoute,
+            loungeRoute: journey.loungeRoute,
+          }, finalReturns);
         });
       }
       const activeServiceIds = new Set(list.map((item) => item.service.id));
@@ -331,18 +405,6 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       }).length);
       mount.dataset.recoveryVisualCount = String(list.filter((item) => recoveryVisualState(item.character?.recovery_status) !== null).length);
       mount.dataset.recoveryRunningCount = String(list.filter((item) => recoveryVisualState(item.character?.recovery_status) === "RUNNING").length);
-      const priorPositions = list.map((item, index) => {
-        const previous = stateJourneys.get(item.service.id);
-        const slot = slots[index];
-        return previous?.current ?? { x: slot?.x ?? 0, y: (slot?.y ?? 0) + 45 };
-      });
-      const returnReservationsFor = (excludeIndex: number): OfficeReturnReservation[] => list.flatMap((other, otherIndex) => {
-        if (otherIndex === excludeIndex) return [];
-        const journey = stateJourneys.get(other.service.id);
-        const otherSlot = slots[otherIndex];
-        if (!journey?.returnToDesk || journey.returnRoute === undefined || journey.returnRoute.length < 2 || !otherSlot) return [];
-        return [{ startAt: journey.returnStartedAt, from: journey.from, workstation: { x: otherSlot.x, y: otherSlot.y + 45 }, route: journey.returnRoute, durationMs: 1_300 }];
-      });
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const home = { x: pos.x, y: pos.y + 45 }; const previousJourney = stateJourneys.get(id);
         const ambientAnimationEnabled = preferencesRef.current[id]?.animation !== false;

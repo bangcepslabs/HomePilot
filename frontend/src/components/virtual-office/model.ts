@@ -449,6 +449,22 @@ export function scheduleOfficeReturn(
   return undefined;
 }
 
+/** Schedule several layout-replanned returns against each other and existing movement. */
+export function scheduleOfficeReturnBatch(
+  requestedAt: number,
+  candidates: Array<Omit<OfficeReturnReservation, "startAt">>,
+  existingReservations: OfficeReturnReservation[] = [],
+): Array<OfficeReturnReservation | undefined> {
+  const reservations = [...existingReservations];
+  return candidates.map((candidate) => {
+    const startAt = scheduleOfficeReturn(requestedAt, candidate, reservations);
+    if (startAt === undefined) return undefined;
+    const reservation = { ...candidate, startAt };
+    reservations.push(reservation);
+    return reservation;
+  });
+}
+
 /** Plan once at a state transition, avoiding other desks and fixed decor. */
 export function planOfficeRoute(
   from: OfficePosition,

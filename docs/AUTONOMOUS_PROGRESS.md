@@ -1036,3 +1036,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기본 CI frontend 전체 Playwright와 offline E2E, typecheck, ESLint, Vitest, production build, npm audit가 통과했다. Backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose와 runtime image/Trivy도 성공했다. Docker workflow는 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM, Docker daemon integration 및 AuthZ 통합이 성공했고 manual-only Full Soak은 skip됐다.
 - 새 코드 SHA에서 Gitleaks는 현재 checkout scan 성공이며 전체 Git 이력 scan 증거는 아니다. Trivy gate는 성공했고 DB revision은 별도 기록에서 확인되지 않았다. 운영 Docker 권한 경계, 운영 Executor/AI, Ubuntu, 실제 GPU/30FPS 및 Full Soak은 미완료다.
 - 최종 코드 SHA의 원격 동기화는 확인했으며, 이 후속 문서 커밋은 결과 기록만 포함한다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 사무실 레이아웃 변경 중 복귀 경로 충돌 방지
+
+- 사용자 배치를 바꿀 때 진행 중인 캐릭터 복귀 경로를 새 책상 위치로 재계획하는 코드가 일반 복귀 경로의 충돌 스케줄러를 우회했다. 둘 이상의 복귀 경로가 교차하면 같은 시각에 겹칠 수 있어, 레이아웃 변경으로 재계획하는 경로를 일괄 예약하고 이미 진행 중인 복귀 경로와 충돌하지 않도록 했다. 안전한 경로를 계산할 수 없으면 해당 캐릭터를 현재 위치에 멈춰 두며 검증되지 않은 경로로 진행시키지 않는다. 같은 상태인 기존 여정만 재계획해 동시 API 상태 변경은 기존 상태 전이 흐름이 처리한다.
+- 배치 예약 단위 테스트는 구현 전 실패(`scheduleOfficeReturnBatch` 미구현), 구현 후 43개 모델 테스트 전체 통과했다. 전체 frontend Vitest 52개, TypeScript typecheck, ESLint, production build 및 기존 재배치 Playwright desktop/mobile 2개가 통과했다. Playwright fixture 실행 중 선택적 backend endpoint loopback 연결 거부가 로그에 있었으며 이 검증은 mock UI 흐름이다.
+- 검증 중 별도로 추가한 “항상 복귀 보행자가 있어야 한다”는 E2E assertion은 이 시나리오가 그런 상태를 보장하지 않아 제거했다. 통과하지 않은 가정을 성공 근거로 사용하지 않았다. Backend/운영 서비스/Docker daemon은 사용하지 않았다. 전체 Goal은 미완료이며 임의 배치 전반의 충돌 검증, 업무에 따른 회의실/휴게실 이동, 실제 GPU/30FPS, 운영 권한 경계 및 장기 검증이 남아 있다.

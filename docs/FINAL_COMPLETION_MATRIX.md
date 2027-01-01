@@ -475,6 +475,16 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 기본 CI (70b5b00) | frontend E2E 실패 원인 수정 | backend pytest/Ruff/compileall/audit/Compose/Trivy 성공. Playwright가 Worker 상태 표시의 기존 한국어 label `서비스 상태 수집기` 대신 오래된 `Service monitor`를 찾아 desktop/mobile 2건 실패했다. 표현을 바꾸거나 검증을 제거하지 않고 locator/timeline 접근성 이름을 현재 표시 계약에 맞췄다. 수정 locator targeted desktop/mobile 2개 통과. 수정 SHA의 전체 CI는 push 후 확인 필요. |
 | 전체 Goal | 미완료 | 물리 GPU/30FPS, 임의 캐릭터 충돌 및 방 이동, 운영 AI/Executor와 Docker 권한 경계, Ubuntu 운영 확인, Phase 9 장기 검증 및 Full Soak이 남아 있다. |
 
+### 2027-01-02 레이아웃 재계획 복귀 예약 충돌 방지
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 동시에 재계획되는 복귀 경로 예약 | 구현 및 로컬 검증 | 교차 경로를 포함한 batch scheduler 모델 테스트: 43개 통과. 겹치는 두 복귀 경로 중 후행 경로가 대기하며 분리 경로는 병렬 유지됨을 10ms 간격 위치 표본으로 확인. |
+| 사무실 레이아웃 재배치 회귀 | 통과 | 기존 fixture Playwright desktop/mobile 2개 통과. 변경 레이아웃 저장과 캔버스 재계획을 확인했으며, 실제 backend 연동 검증은 아님. |
+| 프론트엔드 회귀 | 통과 | Vitest 52개, typecheck, ESLint, production build 통과. |
+| 임의 배치 및 전체 상황 충돌 | 미완료 | 임의 수동 배치, 장애/복구 상태 전환과 다수 캐릭터 이동의 결합은 검증하지 않았다. 실패 시 이동을 보류하는 fail-safe가 있으나 회의실/휴게실 이동 및 30서비스 30FPS도 남아 있다. |
+| 전체 Goal | 미완료 | 제품 기능과 운영 검증 잔여 항목은 계속 유지한다. |
+
 ### 2027-01-02 Worker 표시명 수정 최신 SHA 검증
 
 | 항목 | 상태 | 근거 / 한계 |
