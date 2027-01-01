@@ -200,8 +200,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     mount.addEventListener("keydown", keydown);
     const draw = () => {
       if (!app) return;
-      drawCount += 1;
-      mount.dataset.drawCount = String(drawCount);
+      if (import.meta.env.DEV) {
+        drawCount += 1;
+        mount.dataset.drawCount = String(drawCount);
+      }
       const now = app.ticker.lastTime;
       if (ambientEpoch === null) ambientEpoch = now;
       const epoch = ambientEpoch;
@@ -209,16 +211,18 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const nextLayoutSignature = JSON.stringify({ serviceIds: list.map((item) => item.service.id), positions: layout.positions, height: layout.height, decorations: decorationsRef.current });
       const layoutChanged = layoutSignature !== null && layoutSignature !== nextLayoutSignature;
       if (layoutChanged) {
-        layoutReplanCount += 1;
+        if (import.meta.env.DEV) layoutReplanCount += 1;
       }
       layoutSignature = nextLayoutSignature;
-      mount.dataset.layoutReplanCount = String(layoutReplanCount);
+      if (import.meta.env.DEV) mount.dataset.layoutReplanCount = String(layoutReplanCount);
       const initialJourneys = stateJourneys.size === 0;
       const dark = themeRef.current === "dark";
       if (app.renderer.width !== 1020 || app.renderer.height !== height) {
         app.renderer.resize(1020, height);
-        rendererResizeCount += 1;
-        mount.dataset.rendererResizeCount = String(rendererResizeCount);
+        if (import.meta.env.DEV) {
+          rendererResizeCount += 1;
+          mount.dataset.rendererResizeCount = String(rendererResizeCount);
+        }
       }
       if (renderedHeight !== height) {
         mount.style.aspectRatio = `1020 / ${height}`;
@@ -458,13 +462,15 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       uniqueWalkingAlternateCharacterFrames = uniqueWalkingAlternateAtlas ? makeUniqueCharacterFrames(uniqueWalkingAlternateAtlas) : [];
       if (cancelled) { characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); legacyWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; legacyWorkingAlternateCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; }
       const next = new Application(); await next.init({ width: 1020, height: officeSceneHeight(servicesRef.current.length, columnsRef.current), backgroundAlpha: 0, antialias: false, autoDensity: true, resolution: 1, preference: "webgl", autoStart: false, sharedTicker: false });
-      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); legacyWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; legacyWorkingAlternateCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); mount.dataset.rendererResizeCount = "0"; draw(); next.ticker.maxFPS = 30;
+      if (cancelled) { next.destroy(true); characterFrames.flat().forEach((texture) => texture.destroy(false)); legacyWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); legacyWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWorkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingCharacterFrames.forEach((texture) => texture.destroy(false)); uniqueWalkingAlternateCharacterFrames.forEach((texture) => texture.destroy(false)); characterFrames = []; legacyWalkingCharacterFrames = []; legacyWorkingAlternateCharacterFrames = []; uniqueCharacterFrames = []; uniqueWorkingCharacterFrames = []; uniqueWorkingAlternateCharacterFrames = []; uniqueWalkingCharacterFrames = []; uniqueWalkingAlternateCharacterFrames = []; return; } app = next; appRef.current = next; mount.appendChild(next.canvas); if (import.meta.env.DEV) mount.dataset.rendererResizeCount = "0"; draw(); next.ticker.maxFPS = 30;
       const frameTimes: number[] = []; let lastPerformanceSample = 0;
       next.ticker.add((ticker) => {
-        frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
-        if (ticker.lastTime - lastPerformanceSample >= 1000 && frameTimes.length) {
-          const sorted = [...frameTimes].sort((a, b) => a - b); const mean = sorted.reduce((total, frame) => total + frame, 0) / sorted.length;
-          mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
+        if (import.meta.env.DEV) {
+          frameTimes.push(ticker.deltaMS); if (frameTimes.length > 120) frameTimes.shift();
+          if (ticker.lastTime - lastPerformanceSample >= 1000 && frameTimes.length) {
+            const sorted = [...frameTimes].sort((a, b) => a - b); const mean = sorted.reduce((total, frame) => total + frame, 0) / sorted.length;
+            mount.dataset.fps = String(Math.round(ticker.FPS)); mount.dataset.frameMeanMs = mean.toFixed(2); mount.dataset.frameP95Ms = (sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0).toFixed(2); mount.dataset.frameMaxMs = (sorted.at(-1) ?? 0).toFixed(2); lastPerformanceSample = ticker.lastTime;
+          }
         }
         if (motionRef.current || editingRef.current) return;
         let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let loungeVisitors = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0; let recoveryWorkers = 0;
@@ -498,10 +504,12 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               if (item.label.text !== displayName) item.label.text = displayName;
             }
             if (item.status) { item.status.x = frame.inMeetingRoom || frame.walking ? frame.x : item.baseX; item.status.y = frame.inMeetingRoom || frame.walking ? frame.y + 17 : item.baseY + 75; }
-            if (frame.walking) walking += 1;
-            if (frame.walking && item.walkingTexture) uniqueWalking += 1;
-            if (frame.inMeetingRoom) meetingVisitors += 1;
-            if (frame.inLoungeRoom) loungeVisitors += 1;
+            if (import.meta.env.DEV) {
+              if (frame.walking) walking += 1;
+              if (frame.walking && item.walkingTexture) uniqueWalking += 1;
+              if (frame.inMeetingRoom) meetingVisitors += 1;
+              if (frame.inLoungeRoom) loungeVisitors += 1;
+            }
           } else {
             if (journey?.returnToDesk) {
               const returnElapsed = ticker.lastTime - journey.returnStartedAt;
@@ -514,7 +522,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               item.sprite.scale.y = item.baseScaleY * (1 + stride * 0.035); item.sprite.rotation = item.baseRotation + (frame.walking ? Math.sin(returnElapsed / 125 + item.index * 1.7) * 0.035 : 0);
               if (item.shadow) { item.shadow.x = frame.x; item.shadow.y = frame.y; item.shadow.scale.set(frame.walking ? 1 - stride * 0.08 : 1); }
               journey.current = { x: frame.x, y: frame.y };
-              if (frame.walking) { walking += 1; stateReturnWalkers += 1; if (item.walkingTexture) uniqueWalking += 1; }
+              if (import.meta.env.DEV && frame.walking) { walking += 1; stateReturnWalkers += 1; if (item.walkingTexture) uniqueWalking += 1; }
               if (!frame.walking && Math.hypot(frame.x - item.baseX, frame.y - item.baseY) <= 1) journey.returnToDesk = false;
               if (item.label) { item.label.x = frame.x; item.label.y = frame.y + 4; }
               if (item.status) { item.status.x = frame.x; item.status.y = frame.y + 17; }
@@ -526,8 +534,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               const workPose = workingCharacterFrame(workElapsed, item.index) === 1 ? item.alternateWorkingTexture : item.workingTexture;
               if (workPose && item.sprite.texture !== workPose) item.sprite.texture = workPose;
               if (item.state === "WORKING") {
-                if (workPose === item.alternateWorkingTexture && item.alternateWorkingTexture) workingAlternateFrames += 1; else workingMainFrames += 1;
-              } else recoveryWorkers += 1;
+                if (import.meta.env.DEV) {
+                  if (workPose === item.alternateWorkingTexture && item.alternateWorkingTexture) workingAlternateFrames += 1; else workingMainFrames += 1;
+                }
+              } else if (import.meta.env.DEV) recoveryWorkers += 1;
               const roleFrame = workingRoleFrame(ticker.lastTime, item.index, preferencesRef.current[item.id]?.role ?? "operator");
               item.sprite.x = item.baseX + roleFrame.x; item.sprite.y = item.baseY + roleFrame.y; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY * roleFrame.scaleY; item.sprite.rotation = item.baseRotation + roleFrame.rotation;
             } else if (item.recoveryState === "SUCCEEDED" || item.state === "SUCCESS") {
@@ -545,7 +555,9 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
           }
         }
-        mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers); mount.dataset.recoveryWorkers = String(recoveryWorkers);
+        if (import.meta.env.DEV) {
+          mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers); mount.dataset.recoveryWorkers = String(recoveryWorkers);
+        }
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
       const visibility = () => { if (document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app?.start(); else app?.stop(); }; document.addEventListener("visibilitychange", visibility); cleanupVisibility = () => document.removeEventListener("visibilitychange", visibility);

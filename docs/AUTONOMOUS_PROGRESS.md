@@ -930,3 +930,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - ?? Chromium?? `/demo/office`? ?? ?? ?? ??? 15? ???? ?? ?? PNG? ????. ???? `artifacts/verification/product/office-animation-video/virtual-office-mixed-demo.webm` (7,413,774 bytes) ? `virtual-office-mixed-demo.png` (807,372 bytes)?.
 - PNG? ?? ?? ??? ????. ???? `DEMO ? ?? ???`, API/?? ??? ??? ??? ?? fixture ???? ????. ? ??? ?? Backend ??, ?? ??, ?? ?? GPU ?? ??? ???.
 - ??? ??? 5/10/30 ??? ??? ?? API integration evidence? ?? ?? ??? ????. ?? Goal? ????.
+
+### 2027-01-01 production renderer 진단 계측 제거
+
+- `OfficeCanvas`의 FPS/frame-time 표본 수집, draw/layout/resize 카운터, 캐릭터 상태 카운터는 UI 기능이 아니라 개발·E2E 검증 계측이다. 이 DOM 쓰기와 매 프레임 표본 배열 작업을 Vite development build에서만 실행하도록 제한했다. production build에서는 진단 속성 및 배열 표본 처리가 번들에서 제거되는 것을 검색으로 확인했다. 사용자 상태·애니메이션 계산과 개발 E2E 계측 경로는 유지했다.
+- frontend Vitest 49개, ESLint, TypeScript typecheck, production build 통과. 기존 5/10/30 renderer Playwright 2개(desktop/mobile) 통과, 실행 시간 1.6분. 새 수치 JSON은 `artifacts/verification/product/office-performance/production-diagnostics-gate/`에 보존했다. 기존에 있던 캡처와 JSON은 그대로 복원해 덮어쓰지 않았다.
+- 새 표본은 Vite development server에서 수집했고 SwiftShader를 사용했다. DPR 1 desktop의 5/10/30 frame mean은 34.16/34.05/35.31ms, DPR 3 mobile은 34.12/34.03/35.62ms였다. ticker가 30FPS로 제한되고 보고 FPS가 30으로 반올림되므로 이 결과는 지속적인 30FPS 달성 또는 production 성능 향상을 입증하지 않는다. 실제 GPU, production browser 측정과 30-service 30FPS는 미완료다.
+- 이 검증 기록은 기준 SHA `fad738fd06b572fbcf515bea6b1673f9533a99fa`의 작업 디렉터리에서 생성한 것이다. 여기 기록한 frontend 검사와 renderer E2E는 로컬 결과이며 GitHub CI 결과를 대체하지 않는다. 전체 Goal은 미완료다.

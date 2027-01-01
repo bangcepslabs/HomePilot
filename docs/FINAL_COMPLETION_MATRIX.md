@@ -32,6 +32,12 @@
 | 26 | 장기 soak 및 운영 진단 | 기존 phase별 evidence 일부 | 동일 최신 구성의 Linux soak 및 운영 관측 |
 | 27 | 보안·SBOM·공급망 | 문서 포함 최종 SHA `f7c4908`의 Docker 통합·보안 run `52912738025` 전체 성공: Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, 일반 Docker integration 및 격리 Docker AuthZ daemon 검증 통과. 기본 CI run `52912738127`도 전체 성공 | 전체 Git 이력 Gitleaks, Trivy DB revision 및 Full Soak 미완료 |
 
+### 2027-01-01 production renderer 계측 비용
+
+- #20의 PixiJS 진단용 per-frame DOM 속성 쓰기와 프레임 sample sorting은 `import.meta.env.DEV` 조건으로 제한했다. production build의 `OfficeCanvas` chunk에서 `data-frame-p95-ms`, `data-draw-count`, `data-walking-count` 계측 문자열이 사라졌으며 개발/E2E build에는 남는다.
+- Vitest 49, TypeScript, ESLint, production build 및 5/10/30 desktop/mobile renderer Playwright 2개가 통과했다. 측정 JSON은 `artifacts/verification/product/office-performance/production-diagnostics-gate/`에 있다. 동일한 30FPS cap과 8×1초 표본 기준 SwiftShader dev sample에서 30-service mean frame time은 desktop 35.31ms, mobile 35.62ms였다. 30FPS 목표 달성이나 실제 GPU 성능으로 판단할 근거가 아니다.
+- renderer 최적화의 안정적 성능 향상은 아직 미입증이다. 실기기/GPU, production runtime의 CPU/RAM 및 지속 30FPS 검증은 남는다.
+
 ### 2026-12-30 AI Runner OS sandbox 증거
 
 - bubblewrap 실행은 user namespace를 명시 생성한 뒤 nested user namespace를 비활성화하고, sandbox capability를 모두 drop한다. 실행 시 `--assert-userns-disabled`로 차단 설정을 검사한다.
