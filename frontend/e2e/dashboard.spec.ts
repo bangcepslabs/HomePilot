@@ -759,7 +759,7 @@ test("Preferences distinguish configured components from verified security bound
   await expect(statusList).toContainText("CONFIGURED_UNVERIFIED");
   await expect(statusList).toContainText("DISABLED_AUTHORIZATION_REQUIRED");
   await expect(page.getByRole("heading", { name: "Worker loop state" })).toBeVisible();
-  const serviceMonitorRow = page.locator(".system-list").last().locator(":scope > div").filter({ hasText: "Service monitor" });
+  const serviceMonitorRow = page.locator(".system-list").last().locator(":scope > div").filter({ hasText: "\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30" });
   await expect(serviceMonitorRow).toContainText("RUNNING");
   await expect(serviceMonitorRow).toContainText("최근 heartbeat");
   await expect(page.getByRole("heading", { name: "예약 백업 상태" })).toBeVisible();
@@ -772,18 +772,18 @@ test("Preferences distinguish configured components from verified security bound
   await expect(page.locator(".operations-report-status")).toContainText("SUCCEEDED");
   await expect(page.locator(".operations-report-status")).toContainText("8.0 KB");
   await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
-  await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("Service monitor")).toBeVisible();
-  const workerTimeline = page.getByRole("img", { name: /Service monitor 최근 24시간 상태/ });
+  await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30")).toBeVisible();
+  const workerTimeline = page.getByRole("img", { name: /\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30 \uCD5C\uADFC 24\uC2DC\uAC04 \uC0C1\uD0DC/ });
   await expect(workerTimeline.locator(".worker-history-segment")).toHaveCount(48);
   await expect(workerTimeline.locator(".status-running")).toHaveCount(1);
   await expect(workerTimeline.locator(".status-missing")).toHaveCount(47);
   const range = page.getByRole("combobox", { name: "Worker 이력 조회 범위" });
   await range.selectOption("168");
   await expect(page.getByRole("heading", { name: "최근 7일 Worker 상태 이력" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /Service monitor 최근 7일 상태/ })).toHaveCount(1);
+  await expect(page.getByRole("img", { name: /\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30 \uCD5C\uADFC 7\uC77C \uC0C1\uD0DC/ })).toHaveCount(1);
   await range.selectOption("720");
   await expect(page.getByRole("heading", { name: "최근 30일 Worker 상태 이력" })).toBeVisible();
-  const monthlyTimeline = page.getByRole("img", { name: /Service monitor 최근 30일 상태. 15시간/ });
+  const monthlyTimeline = page.getByRole("img", { name: /\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30 \uCD5C\uADFC 30\uC77C \uC0C1\uD0DC. 15\uC2DC\uAC04/ });
   await expect(monthlyTimeline.locator(".worker-history-segment")).toHaveCount(48);
   if (test.info().project.name === "mobile") {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

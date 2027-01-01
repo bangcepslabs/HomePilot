@@ -1022,3 +1022,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 Phase 9 Worker monitor는 service monitor, collector, alert, recovery, analysis, AI worker의 heartbeat를 저장했지만 Worker monitor 자신은 감시 목록에서 빠져 있었다. 자신의 task와 loop heartbeat를 상태 projection 및 SQLite history에 포함하고 설정 화면에서 한국어 이름으로 표시한다. 모니터 task 종료는 `FAILED`, 주기 heartbeat가 오래된 경우 `STALE`로 같은 기준에 따라 표현된다.
 - `tests/test_worker_heartbeat.py`는 2개 통과(자기 상태 RUNNING 및 task 종료 FAILED 포함), compileall와 frontend typecheck/ESLint 통과. Windows Python에 SQLAlchemy 및 Ruff가 없어 `test_worker_monitor.py`와 Ruff는 로컬 실행하지 못했다. CI 결과가 확보되면 기록한다.
 - 배포 환경의 systemd Worker, 장기 heartbeat 적체, SQLite 장기 유지 및 Ubuntu는 여전히 미검증이다. Executor 및 자동 복구 운영 활성화와 무관하게 관측 상태만 추가했다.
+
+### 2027-01-02 Worker 표시명 E2E 및 최신 CI 재검증
+
+- SHA `70b5b0029e38ecc234ee712b5cffea596fff3808`의 Linux Deployment Checks [53157755541](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755541)와 Docker 통합·보안 [53157755596](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755596)은 전체 성공했다. Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, runtime·Collector Trivy 및 CycloneDX SBOM, Docker integration/AuthZ job이 통과했고 Full Soak은 수동 조건으로 skip됐다.
+- 같은 SHA의 기본 CI [53157755618](https://github.com/bangcepslabs/HomePilot/actions/runs/53157755618)은 backend pytest, Ruff, compileall, pip-audit, Compose 및 runtime Trivy를 통과했지만 frontend Playwright 2개가 실패했다. Worker 상태 화면은 `service_monitor`를 `서비스 상태 수집기`로 표시하는데 E2E 선택자와 timeline 접근성 이름은 이전 `Service monitor` 표시명을 찾았다. 제품 동작 오류가 아닌 테스트 contract 불일치임을 로그에서 확인했다.
+- E2E locator와 24시간/7일/30일 접근성 이름을 한국어 표시명에 맞췄다. RUNNING, heartbeat, 48개 구간, 유일 RUNNING 표본 및 누락 구간 assertion은 유지했다. Windows Chromium desktop/mobile 두 targeted Playwright 테스트가 통과했다. 최신 수정 SHA의 원격 전체 CI는 아직 실행 전이다.
+- 전체 Git 이력 Gitleaks, Trivy DB revision, 물리 GPU/30FPS, Ubuntu 운영 환경, 운영 Docker 권한 경계, Full Soak은 여전히 미완료다. 기존 사용자 작업 파일 및 검증 artifact는 보존했다. 전체 Goal은 미완료다.
