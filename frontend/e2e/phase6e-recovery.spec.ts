@@ -249,12 +249,21 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await expect(page.locator(".ai-job-list").first()).toContainText("MOCK");
   await expect(page.locator(".ai-job-list").first()).toContainText("SUCCEEDED");
 
-  const addedService = await api<{ id: string }>(page, "/api/v1/services", "POST", {
-    id: "phase8-office-added-fixture", name: "추가 관측 fixture", service_type: "APPLICATION",
-    adapter_type: "HTTP", target_url: `http://127.0.0.1:${fixturePort}/health`,
-    check_interval_seconds: 5, timeout_seconds: 1, failure_threshold: 1, recovery_threshold: 1, enabled: true,
-  });
+  await page.goto("/services");
+  await page.getByRole("button", { name: "서비스 등록" }).click();
+  const serviceDialog = page.getByRole("dialog", { name: "서비스 등록" });
+  await serviceDialog.getByLabel("표시 이름").fill("추가 관측 fixture");
+  await serviceDialog.getByLabel("고유 ID").fill("phase8-office-added-fixture");
+  await serviceDialog.getByLabel("Health URL").fill(`http://127.0.0.1:${fixturePort}/health`);
+  const serviceCreateResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/v1/services") && response.request().method() === "POST",
+  );
+  await serviceDialog.getByRole("button", { name: "등록" }).click();
+  const serviceCreateResult = await serviceCreateResponse;
+  expect(serviceCreateResult.status(), "service creation through the real admin form").toBe(201);
+  const addedService = await serviceCreateResult.json() as { id: string };
   expect(addedService.id).toBe("phase8-office-added-fixture");
+  await expect(serviceDialog).toBeHidden();
   await waitFor(page, () => api<{ items: Array<{ id: string }> }>(page, "/api/v1/services"), (result) => result.items.some((item) => item.id === addedService.id), "second service registry persistence");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/office");

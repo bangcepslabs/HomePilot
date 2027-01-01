@@ -1,4 +1,4 @@
-﻿# HomePilot 제품 완료 매트릭스
+# HomePilot 제품 완료 매트릭스
 
 상태는 현재까지 확인한 증거 기준이다. 코드 존재만으로 운영 완료라고 판단하지 않는다.
 
@@ -510,30 +510,17 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 성능/장치 검증 | 미완료 | 신규 frame-time 비교, 실제 GPU, 저사양 장치 측정은 하지 않았다. 30서비스 30FPS는 여전히 달성되지 않았다. |
 | 전체 Goal | 미완료 | 운영 권한 경계, 실제 GPU/목표 성능 및 장기 안정성 등 미완료 항목을 유지한다. |
 
-### 2027-01-02 IDLE 호흡 canvas 검증 및 최신 원격 CI
+### 2027-01-02 업데이트 migration 검사 격리 및 최신 SHA 검증
 
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| IDLE 호흡 실제 canvas 변화 | fixture E2E 통과 | Desktop/mobile Chromium에서 IDLE 캐릭터가 회의실에 정지한 상태의 canvas 픽셀 변화를 확인했다. reduced-motion 적용 후에는 canvas가 정지했다. 실제 API나 GPU 검증은 아니다. |
-| 코드 SHA `163ce59` CI | 전체 성공 | 기본 CI [53166691762](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691762), Docker 통합·보안 [53166691680](https://github.com/bangcepslabs/HomePilot/actions/runs/53166691680) 성공. 전체 Playwright, backend, audit, Trivy, Gitleaks checkout, SBOM, Docker/AuthZ 포함. Full Soak은 수동 실행 조건으로 skip. |
-| 보안 검증 한계 | 미완료 | Gitleaks 전체 Git 이력과 Trivy DB revision은 이 CI 근거에서 확인하지 않았다. 운영 Docker daemon, Ubuntu, 실제 GPU 및 90분 Full Soak도 미검증이다. |
-| 전체 Goal | 미완료 | 미완료 제품 및 운영 검증 항목을 계속 유지한다. |
+| 임시 DB 사본 권한 | 구현 및 Linux 검증 완료 | host world-writable 임시 경로와 `0777`/`0666`을 제거했다. 후보 이미지의 비루트 UID만 접근하는 전용 Docker volume, `0600` DB, `--network none`, `--read-only`를 적용했다. isolated lifecycle에서 검증 volume 정리를 확인했다. |
+| 코드 SHA `03c6db44e223a3d1df1f76f5778bb550d75e0b4d` 기본 CI | 전체 성공 | [run 53170358765](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358765): backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose, runtime Trivy와 frontend 전체 검사가 성공했다. |
+| Linux 배포 검증 | 전체 성공 | [run 53170358752](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358752): ShellCheck, deployment scripts, Compose profiles, egress 차단, isolated deployment lifecycle 및 browser integration이 성공했다. |
+| Docker 통합·보안 | 전체 성공 | [run 53170358760](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358760): Gitleaks checkout, pip-audit, runtime/Collector Trivy, SBOM, daemon integration/AuthZ. Full Soak은 수동 workflow라 skip됐다. |
+| 남은 검증 | 미완료 | 전체 Git 이력 Gitleaks, Trivy DB revision, Ubuntu 운영 및 전체 제품 Goal의 잔여 기능/장기 검증은 미완료다. |
+### 2027-01-02 실제 UI 서비스 등록 통합 검증 보강
 
-
-### 2027-01-02 ???? migration ?? ?? DB ??
-
-| ?? | ?? | ?? / ?? |
+| 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| ?? DB ?? ?? | ??, Linux ?? ?? | ??? world-writable ?? ??? `0777`/`0666` ??? ????. digest ?? ?? ???? ??? ???? ???? ?? Docker volume, `0600` DB ??, `--network none`, `--read-only`? ????. |
-| ?? ? ?? ??? | ?? targeted test ?? | Python ?? ??? 1?? Bash syntax ??. ?? Docker lifecycle, ShellCheck, ?? pytest/Ruff? Linux runner?? ?? SHA ?? ???? ??. |
-| ?? Goal | ??? | AI Runner/?? Executor ? Docker ?? ??, ?? ??? ?? ????/??, Phase 9 ?? ?? ? ?? ?? ??? ?? ??. |
-
-
-### 2027-01-02 ???? migration ?? ?? SHA ??
-
-| ?? | ?? | ?? / ?? |
-|---|---|---|
-| ?? SHA `03c6db44e223a3d1df1f76f5778bb550d75e0b4d` ?? CI | ?? ?? | [run 53170358765](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358765): backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose, runtime Trivy? frontend typecheck/ESLint/Vitest/build/Playwright. |
-| Linux ?? ?? | ?? ?? | [run 53170358752](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358752): ShellCheck, deployment scripts, Compose profiles, egress ??, ?? isolated deployment lifecycle, ???? Backend integration. migration-check ?? volume ?? ?? ??. |
-| Docker ????? | ?? ?? | [run 53170358760](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358760): Gitleaks checkout, pip-audit, runtime/Collector Trivy, SBOM, daemon integration/AuthZ. Full Soak? ?? workflow? skip. |
-| ?? ?? ?? | ??? | ?? Git ?? Gitleaks? Trivy DB revision? ???? ???. Ubuntu ?? ??, ?? Docker ??/Executor ? ?? Goal? ??? ??/?? ??? ?? ?? ??. |
+| 서비스 등록 UI → SQLite registry → 가상 사무실 자동 배치 | 코드 변경, Linux E2E 대기 | 기존 direct API 호출 대신 실제 서비스 등록 modal을 사용하도록 변경했다. 생성 API 201, 3번째 서비스 투영, 기존 사용자 order 유지와 reload 복원을 확인하도록 했다. TypeScript/ESLint/Vitest 53개 통과. 브라우저 integration 검증 전에는 완료로 승격하지 않는다. |
