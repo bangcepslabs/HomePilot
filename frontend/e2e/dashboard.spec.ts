@@ -522,6 +522,8 @@ test("virtual office fixture presents each API character state without inferred 
   await page.addInitScript((ids) => {
     const characters = Object.fromEntries(ids.map((state) => [`state-${state.toLowerCase()}`, { name: `${state} fixture`, role: "operator", palette: -1, bubble: true, animation: false }]));
     characters["state-working"] = { name: "WORKING legacy", role: "operator", palette: 0, bubble: true, animation: true };
+    characters["state-idle"].animation = true;
+    characters["state-error"].animation = true;
     characters["state-warning"] = { name: "WARNING fixture", role: "operator", palette: -1, bubble: true, animation: true };
     localStorage.setItem("homepilot.office.preferences.v1", JSON.stringify({ version: 1, state: { characters } }));
   }, states);
@@ -531,7 +533,7 @@ test("virtual office fixture presents each API character state without inferred 
   const now = new Date().toISOString();
   const services = states.map((state) => ({ id: `state-${state.toLowerCase()}`, name: `${state} fixture`, service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "HTTP", enabled: state !== "OFFLINE", execution_state: state === "OFFLINE" ? "STOPPED" : "UNKNOWN", health_state: state === "WARNING" ? "DEGRADED" : state === "ERROR" ? "UNHEALTHY" : state === "OFFLINE" ? "OFFLINE" : "HEALTHY", task_state: state === "WORKING" ? "RUNNING" : state === "SUCCESS" ? "SUCCESS" : "UNKNOWN", task_name: state === "WORKING" ? "Fixture task" : null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }));
   await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
-  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: states.map((state) => ({ service_id: `state-${state.toLowerCase()}`, state, reason: "fixture only", observed_at: now, task_completed_at: null })) }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: states.map((state) => ({ service_id: `state-${state.toLowerCase()}`, state, reason: "fixture only", observed_at: now, task_completed_at: null, recovery_status: state === "ERROR" || state === "IDLE" ? "RUNNING" : state === "WARNING" ? "AWAITING_APPROVAL" : state === "OFFLINE" ? "REQUESTED" : null })) }));
   await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
   await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
   await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
@@ -540,9 +542,23 @@ test("virtual office fixture presents each API character state without inferred 
   await page.goto("/office");
   await expect(page.getByTestId("office-page-title")).toBeVisible();
   await expect(page.locator(".office-service-list li")).toHaveCount(7);
+  await expect(page.locator('.office-recovery-state[data-recovery-status="RUNNING"]')).toHaveCount(2);
+  await expect(page.locator('.office-recovery-state[data-recovery-status="AWAITING_APPROVAL"]')).toHaveCount(1);
+  await expect(page.locator('.office-recovery-state[data-recovery-status="REQUESTED"]')).toHaveCount(1);
   await expect.poll(async () => await page.getByTestId("office-canvas").count() + await page.getByTestId("office-canvas-fallback").count(), { timeout: 15000 }).toBe(1);
   const canvas = page.getByTestId("office-canvas");
   await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(canvas).toHaveAttribute("data-recovery-visual-count", "4");
+  await expect(canvas).toHaveAttribute("data-recovery-running-count", "2");
+  await canvas.scrollIntoViewIfNeeded();
+  await expect.poll(async () => Number(await canvas.getAttribute("data-recovery-workers")), { timeout: 5000 }).toBeGreaterThan(0);
+  mkdirSync("../artifacts/verification/product/recovery-visual-states", { recursive: true });
+  await canvas.locator("canvas").screenshot({ path: `../artifacts/verification/product/recovery-visual-states/${test.info().project.name}-running.png` });
+  await page.locator(".office-service-list li").filter({ hasText: "ERROR fixture" }).getByRole("button").click();
+  await expect(page.getByTestId("office-character-state")).toHaveAttribute("data-character-state", "ERROR");
+  await expect(page.locator('.office-facts [data-health-state="UNHEALTHY"]')).toHaveCount(1);
+  await expect(page.locator(".office-facts [data-recovery-status]")).toHaveAttribute("data-recovery-status", "RUNNING");
+  await expect(canvas).toHaveAttribute("data-recovery-running-count", "2");
   await expect(canvas).toHaveAttribute("data-unique-working-pose-count", "0");
   mkdirSync("../artifacts/verification/product/character-work-poses", { recursive: true });
   await canvas.scrollIntoViewIfNeeded();

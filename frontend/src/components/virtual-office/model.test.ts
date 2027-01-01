@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -13,6 +13,19 @@ const service = (patch: Partial<Service> = {}): Service => ({
 const character = (state: CharacterState["state"]): CharacterState => ({ service_id: "sample", state, reason: "API confirmed", observed_at: null, task_completed_at: null });
 
 describe("virtual office status mapping", () => {
+  it("maps recovery workflow states without inferring a service health state", () => {
+    expect(recoveryVisualState("AWAITING_APPROVAL")).toBe("PENDING");
+    expect(recoveryVisualState("RUNNING")).toBe("RUNNING");
+    expect(recoveryVisualState("VERIFYING")).toBe("RUNNING");
+    expect(recoveryVisualState("SUCCEEDED")).toBe("SUCCEEDED");
+    expect(recoveryVisualState("FAILED")).toBe("FAILED");
+    expect(recoveryVisualState("CIRCUIT_OPEN")).toBe("BLOCKED");
+    expect(recoveryVisualState("UNKNOWN_OUTCOME")).toBe("UNKNOWN");
+    expect(recoveryVisualState("SIMULATED")).toBe("SIMULATED");
+    expect(recoveryVisualState("FUTURE_STATUS")).toBe("UNKNOWN");
+    expect(recoveryVisualState(null)).toBeNull();
+  });
+
   it("flips a sprite without replacing its fitted atlas scale", () => {
     expect(characterFacingScale(0.234375, 1)).toBe(0.234375);
     expect(characterFacingScale(0.234375, -1)).toBe(-0.234375);

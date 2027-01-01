@@ -89,6 +89,38 @@ export function statusSignalFrame(elapsedMs: number, index: number, state: "WARN
   return { x: shake * 2.2, y: -Math.abs(shake) * 0.7, rotation: shake * 0.06, scaleY: 1 - Math.abs(shake) * 0.012 };
 }
 
+export type RecoveryVisualState = "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "BLOCKED" | "UNKNOWN" | "SIMULATED";
+
+/** Keep recovery activity visually distinct from service health and task state. */
+export function recoveryVisualState(status: string | null | undefined): RecoveryVisualState | null {
+  switch (status) {
+    case "REQUESTED":
+    case "AWAITING_APPROVAL":
+    case "APPROVED":
+    case "QUEUED":
+      return "PENDING";
+    case "RUNNING":
+    case "VERIFYING":
+      return "RUNNING";
+    case "SUCCEEDED":
+      return "SUCCEEDED";
+    case "FAILED":
+      return "FAILED";
+    case "REJECTED":
+    case "CANCELLED":
+    case "EXPIRED":
+    case "BLOCKED":
+    case "CIRCUIT_OPEN":
+      return "BLOCKED";
+    case "UNKNOWN_OUTCOME":
+      return "UNKNOWN";
+    case "SIMULATED":
+      return "SIMULATED";
+    default:
+      return status ? "UNKNOWN" : null;
+  }
+}
+
 /** Decorative movement stays inside each workstation bay and never changes service/task state. */
 export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
   const cycleMs = 14_000;

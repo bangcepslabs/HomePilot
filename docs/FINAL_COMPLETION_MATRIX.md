@@ -371,3 +371,10 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 보고서 자동화 실행 상태 API/UI | 구현, 로컬 및 원격 검증 통과 | scheduler가 상태를 별도 최소 projection으로 원자 기록한다. 관리자 전용 API는 경로·본문·digest·오류 원문을 공개하지 않고 freshness/손상 상태를 구분한다. API 계약 25개, fake-Docker script test, Bash syntax, Compose config, frontend Vitest 44·typecheck·ESLint·build·desktop/mobile E2E 통과. SHA `479e778acb6fa0b1dc85bfab0b337f1cba9b91bf`에서 기본 CI [53101054090](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054090), Linux deployment [53101054094](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054094), Docker/security [53101054060](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054060) 전체 성공. Full Soak은 수동 조건으로 skip. Ubuntu systemd 운영 적용은 미검증. |
 | 전체 Goal | 미완료 | AI Runner/Executor 운영 경계, 사무실 이동·동적 충돌, 하드웨어 GPU/30FPS, Ubuntu 장기 자동화 검증과 Full Soak이 남아 있다. |
+
+
+### 2027-01-01 복구 workflow 시각화 증거
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 가상 사무실 복구 상태 분리 표시 | 구현 및 fixture 검증 통과 | API character recovery_status를 독립 매핑해 대기/실행/성공/실패/차단/UNKNOWN/SIMULATED cue와 접근성 목록에 표시. Vitest 47개, typecheck, ESLint, build, 데스크톱·모바일 fixture E2E 2개 통과. 캡처는 artifacts/verification/product/recovery-visual-states/. 실제 운영 복구·실제 API E2E 증거는 아님. |
+| 전체 Goal 완료 | 미완료 | 실제 권한 경계, OS 격리, 운영 환경 검증, 30FPS 하드웨어 성능, 장기 운영 및 Full Soak 등 잔여 항목 유지. |

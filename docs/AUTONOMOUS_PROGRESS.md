@@ -859,3 +859,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - WARNING 캐릭터 상태에는 캐릭터별 위상이 다른 저진폭 지속 자세 움직임을, ERROR 캐릭터 상태에는 상태 진입 시 감쇠하는 짧은 반응을 연결했다. 서비스 Health와 Character task 상태 모델은 변경하지 않았고 reduced-motion/편집 상태에서는 기존처럼 Pixi ticker를 멈춘다.
 - 변경 후 Vitest 전체 46개, TypeScript typecheck, ESLint, production build 및 fixture 기반 API character-state E2E desktop/mobile 2개가 통과했다. E2E에서 WARNING만 animating 상태로 고정하고 두 캔버스 frame을 비교해 변화가 확인됐다. 화면 증거 `artifacts/verification/product/character-status-motions/desktop-warning.png` 및 `mobile-warning.png`를 저장했다. 해당 E2E는 응답을 fixture로 제공하므로 실제 운영 API 검증으로 해석하지 않는다. 기존 작업 pose 스크린샷은 테스트 재생성 과정의 바이트 차이를 되돌려 보존했다.
 - 전체 Goal은 미완료다. 신규 캐릭터의 별도 WARNING/ERROR 그림, 실제 API 기반 다중 서비스 상태 전이, 업무 의미에 따른 방 이동, 전면 동적 충돌, 실제 GPU 30FPS와 장기 측정은 남아 있다.
+
+
+### 2027-01-01 가상 사무실 복구 상태 시각화 보완
+
+- API가 제공하는 복구 workflow 상태를 서비스 Health 및 일반 작업 상태와 별도로 매핑했다. 승인 대기·실행·검증·성공·실패·차단·미확정·모의 실행 표식을 캔버스에 표시하고 접근성 서비스 목록에도 원본 복구 상태를 노출한다. RUNNING/VERIFYING 복구는 작업 pose를 사용하지만 서비스 상태 값을 덮어쓰지 않는다.
+- 상태 매핑 Vitest, frontend Vitest 47개, TypeScript typecheck, ESLint, production build가 통과했다. 데스크톱·모바일 Playwright fixture E2E 2개에서 실행 중 복구와 승인 대기 표식, ERROR/UNHEALTHY 상태의 독립 표현을 확인했다. 화면 증거: artifacts/verification/product/recovery-visual-states/.
+- 이는 fixture 기반 UI 계약 검증이며 실제 복구 backend/browser 흐름 또는 운영 executor 검증이 아니다. AI Runner OS 격리, Docker daemon 권한 경계, 운영 Executor, 실제 GPU/30FPS 및 Phase 9의 실제 Ubuntu 스케줄·복원 검증 등 전체 Goal 잔여 항목은 계속 미완료다. Full Soak을 실행하지 않았다.
