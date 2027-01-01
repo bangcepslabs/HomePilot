@@ -115,7 +115,25 @@ test(`실제 ${scenario} 복구 시나리오`, async ({ page }) => {
     const final = await waitFor(page, () => api<{ status: string; verification_state: string | null }>(page, `/api/v1/recovery/actions/${action.id}`), (value) => value.status === "SUCCEEDED", "manual Worker verification");
     expect(final.verification_state).toBe("SUCCEEDED");
     await waitFor(page, () => api<{ items: Array<{ id: string; status: string }> }>(page, "/api/v1/incidents?limit=20"), (value) => value.items.some((item) => item.id === incident.id && item.status === "RESOLVED"), "manual incident recovery");
+    await setFixture(true, true, "IDLE");
+    const recoveredCharacter = await waitFor(
+      page,
+      () => api<Array<{ service_id: string; state: string; recovery_status: string | null }>>(page, "/api/v1/characters/states"),
+      (items) => items.some((item) => item.service_id === service.id && item.state === "IDLE" && item.recovery_status === "SUCCEEDED"),
+      "idle service with successful recovery projection",
+    );
+    expect(recoveredCharacter.find((item) => item.service_id === service.id)?.recovery_status).toBe("SUCCEEDED");
+    await page.goto("/office");
+    const officeCanvas = page.getByTestId("office-canvas");
+    await expect(officeCanvas).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    await expect(officeCanvas).toHaveAttribute("data-recovery-visual-count", "1");
+    await expect(page.locator(".office-facts")).toContainText("복구 검증 성공");
+    await page.waitForTimeout(3_200);
+    await expect(officeCanvas).toHaveAttribute("data-meeting-visitors", "0");
+    await expect(officeCanvas).toHaveAttribute("data-lounge-visitors", "0");
     await page.reload();
+    await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+    await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-recovery-visual-count", "1");
   } else if (scenario === "automatic") {
     await waitFor(page, () => api<{ items: Array<{ id: string; status: string; verification_state: string | null; execution_mode: string }> }>(page, "/api/v1/recovery/actions?limit=20"), (value) => value.items.some((item) => item.execution_mode === "AUTOMATIC" && item.status === "SUCCEEDED" && item.verification_state === "SUCCEEDED"), "automatic Worker recovery");
     await page.reload();
