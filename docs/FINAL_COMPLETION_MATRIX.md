@@ -392,3 +392,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 저장 layout 변경에 따른 IDLE 장식 경로 갱신 | 구현 및 fixture E2E 검증 완료 | resolved layout signature가 변경되면 현재 journey/state를 보존하고 workstation 기반 장식 경로만 다시 만든다. IDLE visitor는 새 desk로 돌아간 뒤 다음 ambient trip을 시작한다. desktop/mobile Playwright에서 배치 저장 후 replan count 및 IDLE 상태를 확인했고, 5→8 서비스 IDLE→WORKING 회귀 전이도 재검증했다. 전체 가상 사무실 desktop/mobile Playwright 18개 중 17개 통과, 기존 모바일 pinch zoom 조건부 skip 1개다. 실제 FastAPI 다중 상태 및 동적 전체 캐릭터 충돌은 별도 미완료다. |
 | 전체 Goal | 미완료 | AI Runner OS 격리, 운영 Docker 권한 경계/Executor, 실제 GPU 30FPS, 전체 상태 기반 동적 이동·충돌, Phase 9 운영 환경 검증 및 최종 통합 검증이 남아 있다. |
+
+### 최신 layout 경로 수정 CI 증거
+
+- 코드 SHA 3e48ea08290cb650a1083bc9d8fcf0d036e8b972: 기본 CI [53117776931](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776931)와 Docker 통합·보안 [53117776932](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776932) 전체 성공. Backend pytest 253 passed/1 skip, frontend Playwright 49 passed/3 conditional skip, offline Playwright 2 passed. Gitleaks checkout 8.30.1은 1 commit/4.02 MB를 스캔해 no leaks; runtime/dev pip-audit, runtime·Collector Trivy, CycloneDX SBOM, Docker integration/AuthZ job 성공. Full Soak은 수동 workflow라 skip.

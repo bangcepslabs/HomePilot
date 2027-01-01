@@ -900,4 +900,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - 새 layout이 서비스 수 변경을 동반할 때 기존 stateJourneys를 초기화하던 문제를 CI에서 확인했다. 5개 IDLE 서비스의 회의 경로 중 8개 WORKING 서비스로 전환하면 layout signature 변경이 상태 전환·복귀 기록까지 지워 두 desktop/mobile E2E가 실패했다. 원인을 환경 flake로 처리하지 않았다.
 - 수정은 현재 journey 상태와 sprite 위치를 보존하고 desk 기반 meeting/lounge/return 경로만 새 layout에 맞춰 재계산한다. 기존 IDLE visitor가 새 workstation에서 벗어나 있으면 우선 새 책상으로 복귀시키고 다음 ambient visit을 지연한다.
-- 실패를 재현했던 상태 전환 E2E와 저장 배치 replan E2E를 desktop/mobile에서 다시 실행해 4개 모두 통과했다. Vitest 48개, typecheck, ESLint, production build도 통과. 수정 커밋 및 최신 CI 확인은 계속 진행한다.
+- 실패를 재현했던 상태 전환 E2E와 저장 배치 replan E2E를 desktop/mobile에서 다시 실행해 4개 모두 통과했다. Vitest 48개, typecheck, ESLint, production build도 통과. 수정 커밋 3e48ea08290cb650a1083bc9d8fcf0d036e8b972의 기본 CI와 Docker 통합·보안 workflow가 모두 성공했다. 기본 CI: pytest 253 passed/1 skip, Ruff, compileall, runtime/dev pip-audit, Compose 및 runtime image build, frontend typecheck/ESLint/Vitest/build, Playwright 49 passed/3 conditional skip와 offline E2E 2 passed. Docker workflow: Gitleaks 8.30.1 checkout scan 1 commit/약 4.02 MB/누출 없음, runtime/dev pip-audit, runtime·Collector Trivy gate 및 SBOM, Docker integration/AuthZ 전체 성공. Full Soak은 수동 workflow 조건으로 skip했다.
+
+### 최신 원격 상태
+
+- 코드 커밋 3e48ea08290cb650a1083bc9d8fcf0d036e8b972 기본 CI [53117776931](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776931) 및 Docker 통합·보안 [53117776932](https://github.com/bangcepslabs/HomePilot/actions/runs/53117776932) 전체 성공을 확인했다. 문서 정정 커밋이 뒤따랐으므로 해당 CI는 코드가 포함된 3e48ea0 SHA 결과로 구분한다.
+- 완료 매트릭스의 layout 경로 항목은 fixture E2E 확인 완료로 기록한다. 전체 Goal은 미완료이며 실제 GPU·Ubuntu 운영·Docker 권한 사용·Full Soak은 완료로 표시하지 않는다.
