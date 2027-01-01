@@ -292,6 +292,11 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   );
   await page.reload();
   await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
+  const reloadedOfficeOrder = await page.evaluate(() => {
+    const order = JSON.parse(localStorage.getItem("homepilot.office.preferences.v1") ?? "{}").state?.order;
+    return Array.isArray(order) ? order as string[] : [];
+  });
+  expect(reloadedOfficeOrder, "registered service order survives a browser reload").toEqual(expandedOfficeOrder);
   await expect(page.getByRole("button", { name: /격리 Office 상태 fixture/ })).toContainText("최근 작업 완료");
   await expect(page.getByRole("button", { name: /격리 Office 대기 fixture/ })).toContainText("확인된 작업 중");
   await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toContainText("상태 확인 중");
