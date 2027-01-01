@@ -303,12 +303,22 @@ def test_operations_report_status_is_admin_protected_and_projects_only_safe_fiel
                 "started_at_utc": "2027-01-01T00:00:00Z",
                 "finished_at_utc": "2027-01-01T00:01:00Z",
                 "report_size_bytes": 8192,
+                "history": [
+                    {
+                        "status": "FAILED",
+                        "started_at_utc": "2026-12-31T00:00:00Z",
+                        "finished_at_utc": "2026-12-31T00:01:00Z",
+                        "report_size_bytes": None,
+                    }
+                    for _ in range(30)
+                ],
                 "report_path": "/private/reports/latest.json",
                 "report_digest": "a" * 64,
             }
         ),
         encoding="utf-8",
     )
+    assert status_file.stat().st_size > 4097
     settings = Settings(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'report-status-api.db'}",
@@ -327,6 +337,9 @@ def test_operations_report_status_is_admin_protected_and_projects_only_safe_fiel
     assert result["status"] == "SUCCEEDED"
     assert result["report_size_bytes"] == 8192
     assert result["finished_at_utc"] == "2027-01-01T00:01:00Z"
+    assert len(result["history"]) == 30
+    assert all(run["status"] == "FAILED" for run in result["history"])
+    assert "report_path" not in result["history"][0]
     assert "report_path" not in result
     assert "report_digest" not in result
     assert "/private/reports" not in response.text

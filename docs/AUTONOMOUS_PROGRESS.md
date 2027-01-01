@@ -1208,3 +1208,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 수동 승인 검증은 이미 소비된 승인 토큰을 재검증 단계에서 정상적으로 허용하되 만료와 action fingerprint 검사는 유지한다. 자동 실행 한도/cooldown 평가에서 현재 Worker가 만든 Attempt를 제외하여 자기 자신을 중복으로 세지 않도록 했다.
 - claim 커밋과 Executor dispatch 사이에 대상 URL 또는 의존 관계가 변경되는 경합을 각각 재현했다. 두 경우 모두 실제 fixture transport 호출 0건, Action/Attempt `BLOCKED`, 각 변경에 맞는 사유 코드를 확인했다. Worker suite 25 passed, 1 Windows OpenSSL 조건부 skip; 관련 recovery suite 36 passed, 1 skip; Ruff 및 compileall 통과. 최종 코드 기준 전체 backend pytest 258 passed, 4 platform-dependent skips.
 - 이 검사도 DB 재검증과 네트워크 dispatch 사이의 완전한 원자성을 제공하지 않는다. 독립 Executor의 자체 allowlist/fingerprint, 승인 및 replay 방어는 계속 필수이며 운영 Executor는 비활성 상태다.
+
+
+### 2027-01-02 예약 운영 보고서 실행 이력
+
+- 스케줄러 상태 파일에 최근 완료된 보고서 실행 30건을 상태, UTC 시각, 파일 크기만 보관하도록 보강했다. 보고서 내용과 경로는 저장하거나 API로 노출하지 않는다. 실행 중 상태 기록은 이미 완료된 이력을 유지한다.
+- API는 허용된 필드만 포징하고 UI는 최근 5건을 표시한다. 실패 이력 표시와 재실행 후 이력 유지를 검증했다.
+- 검증: `tests/scheduled_report.sh`, backend API 계약 테스트 25개, Ruff, compileall, frontend typecheck/ESLint/Vitest 62개/production build, Preferences desktop/mobile Playwright 2개 통과.
+- 이 결과는 로컬 fixture 검증이다. 전체 Linux CI, 전체 Git 이력 Gitleaks, Trivy DB revision 확인 및 Full Soak을 대체하지 않는다. 전체 Goal은 계속 미완료이며 운영 권한 경계, Ubuntu 확인 및 기존 장기 Soak 잔여 항목은 유지한다.

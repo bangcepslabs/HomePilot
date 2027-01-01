@@ -771,6 +771,10 @@ test("Preferences distinguish configured components from verified security bound
   } }));
   await page.route("**/api/v1/automation/report", (route) => route.fulfill({ json: {
     configured: true, status: "SUCCEEDED", started_at_utc: "2027-01-01T00:00:00Z", finished_at_utc: "2027-01-01T00:01:00Z", age_seconds: 60, report_size_bytes: 8192,
+    history: [
+      { status: "SUCCEEDED", started_at_utc: "2027-01-01T00:00:00Z", finished_at_utc: "2027-01-01T00:01:00Z", report_size_bytes: 8192 },
+      { status: "FAILED", started_at_utc: "2026-12-31T00:00:00Z", finished_at_utc: "2026-12-31T00:01:00Z", report_size_bytes: null },
+    ],
   } }));
   await page.route("**/api/v1/automation/workers/history?hours=**", (route) => {
     const week = new URL(route.request().url()).searchParams.get("hours") === "168";
@@ -807,9 +811,10 @@ test("Preferences distinguish configured components from verified security bound
   await expect(page.locator(".backup-automation-status")).toContainText("1분");
   await expect(page.locator(".backup-automation-status")).toContainText("복원 검증 완료 시각");
   await expect(page.locator(".backup-automation-status")).toContainText("26. 12. 30.");
-  await expect(page.getByRole("heading", { name: "정기 운영 보고서" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "\uC815\uAE30 \uC6B4\uC601 \uBCF4\uACE0\uC11C" })).toBeVisible();
   await expect(page.locator(".operations-report-status")).toContainText("SUCCEEDED");
   await expect(page.locator(".operations-report-status")).toContainText("8.0 KB");
+  await expect(page.locator(".operations-report-status .history-list")).toContainText("\uC2E4\uD328");
   await expect(page.getByRole("heading", { name: "최근 24시간 Worker 상태 이력" })).toBeVisible();
   await expect(page.locator(".worker-history-row").filter({ hasText: "1개 표본" }).getByText("\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30")).toBeVisible();
   const workerTimeline = page.getByRole("img", { name: /\uC11C\uBE44\uC2A4 \uC0C1\uD0DC \uC218\uC9D1\uAE30 \uCD5C\uADFC 24\uC2DC\uAC04 \uC0C1\uD0DC/ });

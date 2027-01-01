@@ -28,17 +28,62 @@ write_status() {
 import json
 import os
 import pathlib
+import stat
 import sys
 import tempfile
+from datetime import datetime
 
 destination = pathlib.Path(sys.argv[1])
 status, started, finished, size = sys.argv[2:]
+history = []
+if destination.exists() or destination.is_symlink():
+    metadata = destination.lstat()
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 16_384:
+        raise SystemExit("Operations report status file is invalid.")
+    previous = json.loads(destination.read_text(encoding="utf-8"))
+    if not isinstance(previous, dict) or previous.get("schema_version") != 1:
+        raise SystemExit("Operations report status file is invalid.")
+    old_history = previous.get("history", [])
+    if not isinstance(old_history, list) or len(old_history) > 30:
+        raise SystemExit("Operations report history is invalid.")
+    for item in old_history:
+        if not isinstance(item, dict) or set(item) != {
+            "status", "started_at_utc", "finished_at_utc", "report_size_bytes"
+        }:
+            raise SystemExit("Operations report history is invalid.")
+        if item["status"] not in {"SUCCEEDED", "FAILED"}:
+            raise SystemExit("Operations report history is invalid.")
+        if not isinstance(item["started_at_utc"], str) or not isinstance(
+            item["finished_at_utc"], str
+        ):
+            raise SystemExit("Operations report history is invalid.")
+        try:
+            datetime.fromisoformat(item["started_at_utc"].replace("Z", "+00:00"))
+            datetime.fromisoformat(item["finished_at_utc"].replace("Z", "+00:00"))
+        except ValueError:
+            raise SystemExit("Operations report history is invalid.") from None
+        item_size = item["report_size_bytes"]
+        if item["status"] == "SUCCEEDED":
+            if not isinstance(item_size, int) or isinstance(item_size, bool) or item_size < 0:
+                raise SystemExit("Operations report history is invalid.")
+        elif item_size is not None:
+            raise SystemExit("Operations report history is invalid.")
+    history = old_history
+record = {
+    "status": status,
+    "started_at_utc": started,
+    "finished_at_utc": finished or None,
+    "report_size_bytes": int(size) if size else None,
+}
+if status != "RUNNING":
+    history = (history + [record])[-30:]
 payload = {
     "schema_version": 1,
     "status": status,
     "started_at_utc": started,
     "finished_at_utc": finished or None,
     "report_size_bytes": int(size) if size else None,
+    "history": history,
 }
 descriptor, temporary = tempfile.mkstemp(prefix=".report-status.", dir=destination.parent)
 try:

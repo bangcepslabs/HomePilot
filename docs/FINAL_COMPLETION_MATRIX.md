@@ -640,3 +640,5 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | Worker claim 커밋 후 Executor dispatch 직전 대상·의존 관계·승인·정책 재검증 | 구현 및 집중 검증 완료 | claim 후 대상 URL 또는 의존 관계를 바꾸는 회귀 테스트에서 transport 호출 0건, Action/Attempt 차단 및 감사 결과를 확인했다. 현재 실행 Attempt는 cooldown/횟수 계산에서 제외한다. Worker suite 25 passed, 1 Windows OpenSSL 조건부 skip; 관련 recovery suite 36 passed, 1 skip; 전체 backend pytest 258 passed, 4 platform-dependent skips. DB 검사와 네트워크 호출 사이의 원자성은 보장하지 않으며 운영 권한 경계는 검증되지 않았다. |
+
+| 예약 운영 보고서 실행 이력 보존과 UI | 로컬 구현·검증 완료 | 최근 실행 30건의 상태/UTC 시각/파일 크기 보존, API 허용 필드 projection, Preferences 최근 5건 표시. 보고서 내용·경로 미노출. script/API/frontend 테스트와 desktop/mobile E2E 통과. 운영 scheduler 및 Linux CI 검증은 미완료. |

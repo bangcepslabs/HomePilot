@@ -70,6 +70,13 @@ class BackupAutomationStatusResponse(BaseModel):
     restore_verification: BackupRunSummary | None = None
 
 
+class OperationsReportRunSummary(BaseModel):
+    status: str
+    started_at_utc: datetime
+    finished_at_utc: datetime
+    report_size_bytes: int | None
+
+
 class OperationsReportStatusResponse(BaseModel):
     configured: bool
     status: str
@@ -77,6 +84,7 @@ class OperationsReportStatusResponse(BaseModel):
     finished_at_utc: datetime | None
     age_seconds: int | None
     report_size_bytes: int | None
+    history: list[OperationsReportRunSummary]
 
 
 class WorkerHealthHistoryEntry(BaseModel):

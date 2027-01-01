@@ -29,6 +29,7 @@ from homepilot.api.schemas import (
     HistoryResponse,
     HostInfoResponse,
     LoginRequest,
+    OperationsReportRunSummary,
     OperationsReportStatusResponse,
     PasswordConfirmRequest,
     SystemStatusResponse,
@@ -83,7 +84,7 @@ def _read_backup_automation_summary(path) -> BackupAutomationStatusResponse:
             metadata = os.fstat(stream.fileno())
             if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 16_384:
                 raise ValueError("invalid automation status file")
-            payload = json.loads(stream.read(16_385))
+            payload = json.loads(stream.read(4097))
     except FileNotFoundError:
         return BackupAutomationStatusResponse(
             configured=True,
@@ -186,7 +187,7 @@ def _read_restore_verification(backup_summary_path) -> BackupRunSummary | None:
             metadata = os.fstat(stream.fileno())
             if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
                 raise ValueError("invalid restore status file")
-            payload = json.loads(stream.read(4097))
+            payload = json.loads(stream.read(16_385))
     except FileNotFoundError:
         return BackupRunSummary(
             status="NO_RECORDED_RUN",
@@ -255,14 +256,15 @@ def _read_operations_report_status(path) -> OperationsReportStatusResponse:
             finished_at_utc=None,
             age_seconds=None,
             report_size_bytes=None,
+            history=[],
         )
     try:
         descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(descriptor, "rb") as stream:
             metadata = os.fstat(stream.fileno())
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 16_384:
                 raise ValueError("invalid operations report status file")
-            payload = json.loads(stream.read(4097))
+            payload = json.loads(stream.read(16_385))
     except FileNotFoundError:
         status_value = "NO_RECORDED_RUN"
         payload = None
@@ -277,6 +279,7 @@ def _read_operations_report_status(path) -> OperationsReportStatusResponse:
             finished_at_utc=None,
             age_seconds=None,
             report_size_bytes=None,
+            history=[],
         )
     try:
         if not isinstance(payload, dict) or payload.get("schema_version") != 1:
@@ -291,6 +294,43 @@ def _read_operations_report_status(path) -> OperationsReportStatusResponse:
             not isinstance(raw_size, int) or isinstance(raw_size, bool) or raw_size < 0
         ):
             raise ValueError("invalid operations report size")
+        raw_history = payload.get("history", [])
+        if not isinstance(raw_history, list) or len(raw_history) > 30:
+            raise ValueError("invalid operations report history")
+        history: list[OperationsReportRunSummary] = []
+        for run in raw_history:
+            if not isinstance(run, dict) or set(run) != {
+                "status",
+                "started_at_utc",
+                "finished_at_utc",
+                "report_size_bytes",
+            }:
+                raise ValueError("invalid operations report history entry")
+            run_status = run["status"]
+            run_started = _parse_status_time(run["started_at_utc"])
+            run_finished = _parse_status_time(run["finished_at_utc"])
+            run_size = run["report_size_bytes"]
+            if (
+                run_status not in {"SUCCEEDED", "FAILED"}
+                or run_started is None
+                or run_finished is None
+                or (run_size is not None and (
+                    not isinstance(run_size, int)
+                    or isinstance(run_size, bool)
+                    or run_size < 0
+                ))
+                or (run_status == "SUCCEEDED" and run_size is None)
+                or (run_status == "FAILED" and run_size is not None)
+            ):
+                raise ValueError("invalid operations report history entry")
+            history.append(
+                OperationsReportRunSummary(
+                    status=run_status,
+                    started_at_utc=run_started,
+                    finished_at_utc=run_finished,
+                    report_size_bytes=run_size,
+                )
+            )
         if status_value == "RUNNING" and (started is None or finished is not None):
             raise ValueError("invalid running report status")
         if status_value == "SUCCEEDED" and (
@@ -313,6 +353,7 @@ def _read_operations_report_status(path) -> OperationsReportStatusResponse:
             finished_at_utc=finished,
             age_seconds=age,
             report_size_bytes=raw_size,
+            history=history,
         )
     except (TypeError, ValueError, OverflowError):
         return OperationsReportStatusResponse(
@@ -322,6 +363,7 @@ def _read_operations_report_status(path) -> OperationsReportStatusResponse:
             finished_at_utc=None,
             age_seconds=None,
             report_size_bytes=None,
+            history=[],
         )
 
 

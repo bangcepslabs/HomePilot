@@ -69,7 +69,8 @@ export type SystemStatus = {
 };
 export type BackupRunSummary = { status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null };
 export type BackupAutomationStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null; age_seconds: number | null; history: BackupRunSummary[]; restore_verification: BackupRunSummary | null };
-export type OperationsReportStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; age_seconds: number | null; report_size_bytes: number | null };
+export type OperationsReportRunSummary = { status: string; started_at_utc: string; finished_at_utc: string; report_size_bytes: number | null };
+export type OperationsReportStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; age_seconds: number | null; report_size_bytes: number | null; history: OperationsReportRunSummary[] };
 export type WorkerHealthHistoryEntry = { worker_name: string; status: string; sampled_at_utc: string; heartbeat_at_utc: string | null };
 export type WorkerHealthHistory = { from_utc: string; to_utc: string; sample_interval_seconds: number; bucket_interval_seconds?: number; source_sample_count?: number; truncated: boolean; items: WorkerHealthHistoryEntry[] };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };

@@ -76,7 +76,9 @@ payload = json.loads(path.read_text(encoding="utf-8"))
 assert stat.S_IMODE(path.stat().st_mode) == 0o644
 assert payload["status"] == "SUCCEEDED"
 assert payload["report_size_bytes"] > 0
-assert set(payload) == {"schema_version", "status", "started_at_utc", "finished_at_utc", "report_size_bytes"}
+assert set(payload) == {"schema_version", "status", "started_at_utc", "finished_at_utc", "report_size_bytes", "history"}
+assert [item["status"] for item in payload["history"]] == ["SUCCEEDED"]
+assert set(payload["history"][0]) == {"status", "started_at_utc", "finished_at_utc", "report_size_bytes"}
 PY
 [[ -f "$install_dir/reports/homepilot-$recent_stamp.json" ]]
 [[ ! -e "$install_dir/reports/homepilot-$stale_stamp.json" ]]
@@ -129,5 +131,6 @@ payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 assert payload["status"] == "FAILED"
 assert payload["finished_at_utc"]
 assert payload["report_size_bytes"] is None
+assert [item["status"] for item in payload["history"]] == ["SUCCEEDED", "FAILED", "FAILED"]
 PY
 echo "Scheduled report locking, projection, retention, and failure handling passed."
