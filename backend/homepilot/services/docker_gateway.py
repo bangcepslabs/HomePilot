@@ -102,9 +102,13 @@ def _open_verified_tls_file(value: str, *, private: bool) -> int:
     descriptor: int | None = None
     try:
         before = os.lstat(value)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("Docker daemon TLS material permissions are invalid")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         descriptor = os.open(value, flags)
         after = os.fstat(descriptor)
+    except ValueError:
+        raise
     except OSError as exc:
         if descriptor is not None:
             os.close(descriptor)
