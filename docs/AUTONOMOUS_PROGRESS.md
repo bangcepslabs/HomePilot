@@ -812,3 +812,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 캐릭터별 모션 설정을 끄면 desk에 정지하고, 다시 켤 때 현재 ambient 구간 중간에 튀어들지 않도록 다음 공통 방문 슬롯을 계산한다. 설정 변경으로 인한 방문도 진행 중인 상태 복귀 동선과 교차하지 않도록 같은 return reservation 검사를 사용한다.
 - 5-service 합성 Demo에서 두 번째 IDLE 캐릭터의 모션을 저장 후 비활성/재활성하고, 이후 9초간 desktop/mobile 프레임 계측값을 표본화했다. 걷기·회의·라운지 동시 인원 합계는 모든 표본에서 1 이하였고 실제 이동 표본이 존재했다. 해당 Playwright 2개, Vitest 42개, typecheck, ESLint, production build 통과.
 - fixture Demo 검증이며 실제 FastAPI 다중 서비스 전이, 임의 사용자 배치, 장시간 부하와 GPU는 미측정이다. 전체 Goal은 미완료다.
+-
+#### 최신 CI의 ambient E2E 표본 동기화 오류 수정
+
+- SHA `0671aaee606716cee0a5968507a4e1957b246736`의 기본 CI에서 신규 Playwright가 walking/meeting/lounge 계측값을 서로 다른 CDP 요청으로 읽었다. ticker가 각 요청 사이에 갱신될 수 있어 조합된 표본에 `walking=1, meeting=1`이 함께 나타났다. 같은 코드 SHA에서 Docker 통합·보안 workflow는 통과했다.
+- E2E를 단일 `page.evaluate`로 세 값을 동시에 읽도록 바꿨다. 이동/방문 충돌 판정 기준은 그대로 유지했다. 로컬 desktop/mobile 2개 통과, Vitest 42, typecheck, ESLint 통과.
+- Linux runner에서 최신 후속 commit을 다시 검사해야 한다. 실제 API multi-service transition, arbitrary layout collision 및 전체 Goal은 여전히 미검증/미완료다.

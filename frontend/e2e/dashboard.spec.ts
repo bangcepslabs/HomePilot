@@ -332,11 +332,14 @@ test("reenabling one idle character joins its next shared ambient slot", async (
   const overlapSamples: Array<{ walking: number; meetings: number; lounge: number }> = [];
   for (let sample = 0; sample < 90; sample += 1) {
     await page.waitForTimeout(100);
-    const frame = {
-      walking: Number(await canvas.getAttribute("data-walking-count")),
-      meetings: Number(await canvas.getAttribute("data-meeting-visitors")),
-      lounge: Number(await canvas.getAttribute("data-lounge-visitors")),
-    };
+    const frame = await canvas.evaluate((element) => {
+      const data = (element as HTMLElement).dataset;
+      return {
+        walking: Number(data.walkingCount),
+        meetings: Number(data.meetingVisitors),
+        lounge: Number(data.loungeVisitors),
+      };
+    });
     overlapSamples.push(frame);
     expect(frame.walking + frame.meetings + frame.lounge, JSON.stringify({ sample, frame })).toBeLessThanOrEqual(1);
   }

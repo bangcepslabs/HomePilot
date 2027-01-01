@@ -336,3 +336,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 모션을 켠 IDLE 캐릭터의 동선 재합류 | 로컬 브라우저 검증 통과 | 비활성화 중 desk에 고정하고 재활성화 시 다음 공통 ambient 슬롯에만 합류한다. 5-service 합성 Demo에서 desktop/mobile 각 9초 표본, 걷기·회의·라운지 인원 합계 1 이하, Playwright 2개와 Vitest 42개·typecheck·ESLint·build 통과. 실제 API multi-service 상태 전이와 장기/GPU 성능은 미검증이다. |
 | 전체 Goal | 미완료 | 실제 동적 상태 전이·임의 배치 충돌, AI Runner·Docker 운영 권한 경계, Phase 9/통합 검증이 남아 있다. |
+### 2027-01-01 브라우저 ambient 계측 원자성
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 걷기/회의/라운지 동시 인원 표본 | CI 실패 원인 수정, 최신 CI 재검증 대기 | 서로 다른 Playwright DOM read 호출 간 ticker 갱신으로 혼합된 프레임이 만들어진 것을 확인했다. 단일 page.evaluate로 같은 frame dataset을 읽도록 수정; desktop/mobile 2개, Vitest 42, typecheck, ESLint 통과. 이전 실패 workflow run `52928832394`는 실패 상태로 보존하며 최신 SHA CI 결과를 기다린다. |
