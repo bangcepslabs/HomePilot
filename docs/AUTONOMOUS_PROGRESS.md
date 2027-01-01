@@ -1148,3 +1148,4 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `planOfficeDepartureRoute`가 책상 출구 후보의 끝점만 검사하고 home→exit 이동 구간은 검사하지 않아, 양 끝은 비어 있어도 직선 구간 중간의 좁은 가구 collider를 통과하는 사례를 새 회귀 테스트로 재현했다. 테스트는 수정 전 east exit가 선택되는 실패를 확인했다.
 - 출구 구간을 4 px 간격으로 샘플하고, 다른 책상·고정 가구의 캐릭터 clearance를 모두 만족한 후보만 route planner에 전달하도록 수정했다. 테스트는 장애물에 걸리는 east exit를 건너뛰고 안전한 west exit를 고르는 것을 확인한다.
 - frontend 전체 Vitest 57개, typecheck, ESLint, production build 통과. UI 코드와 API는 변경하지 않아 브라우저 E2E는 반복하지 않았다. 모든 배치·전체 polygon 충돌, 실서비스 이동, 실제 GPU 성능은 여전히 미완료다.
+- 코드 SHA `499df25a1bbbc29e073b60beb4fe9e55e1195459`에서 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329345) 및 [Docker 통합·보안](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329471)이 모두 전체 성공했다. Frontend Playwright E2E 포함 기본 CI, backend/security/Docker 통합 검증이 통과했다.

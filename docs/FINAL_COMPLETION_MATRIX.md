@@ -580,3 +580,4 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 책상에서 첫 경로 waypoint까지 이동 중 고정 가구·이웃 책상 충돌 | 구현 및 단위 검증 통과 | 출구 waypoint만 검사하던 기존 동작의 중간 선분 장애물 충돌을 실패 테스트로 재현했다. 4 px swept samples에서 clearance를 확인하고 동쪽 출구를 거부해 서쪽 안전 출구를 선택한다. 전체 사용자 배치 polygon, 다수 캐릭터 동시 이동과 실서비스 상태 전이의 충돌 검증은 미완료다. |
+| 코드 SHA 499df25 Linux 회귀 | 전체 성공 | [기본 CI 53192329345](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329345) 및 [Docker 통합·보안 53192329471](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329471). Frontend E2E와 Docker/security workflow가 성공했다. |
