@@ -75,7 +75,7 @@ export function workingRoleFrame(elapsedMs: number, index: number, role: OfficeR
   }
 }
 
-/** Small task-status motion; it never changes the independently observed health state. */
+/** Small character-status motion; it never changes the supplied service or task state. */
 export function statusSignalFrame(elapsedMs: number, index: number, state: "WARNING" | "ERROR"): WorkingRoleFrame {
   const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
   const offset = index * 0.83;

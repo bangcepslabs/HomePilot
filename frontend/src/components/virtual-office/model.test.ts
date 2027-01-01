@@ -18,7 +18,7 @@ describe("virtual office status mapping", () => {
     expect(characterFacingScale(0.234375, -1)).toBe(-0.234375);
   });
 
-  it("gives WARNING task status a subtle motion separate from health state", () => {
+  it("gives WARNING character status a subtle, deterministic motion", () => {
     const first = statusSignalFrame(400, 0, "WARNING");
     const later = statusSignalFrame(400, 1, "WARNING");
     expect(Math.abs(first.rotation)).toBeLessThanOrEqual(0.045);
