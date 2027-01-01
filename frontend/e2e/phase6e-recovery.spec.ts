@@ -305,6 +305,37 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await expect(page.getByRole("button", { name: /격리 Office 상태 fixture/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /격리 Office 대기 fixture/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /추가 관측 fixture/ })).toBeVisible();
+
+  await page.goto(`/services/${encodeURIComponent(addedService.id)}`);
+  const dependencyPanel = page.locator(".service-dependency-panel");
+  await expect(dependencyPanel).toBeVisible();
+  const requiredServiceOption = dependencyPanel
+    .locator(".service-dependency-options label")
+    .filter({ hasText: service.id });
+  await requiredServiceOption.locator("input").check();
+  const dependencySave = page.waitForResponse((response) =>
+    response.url().endsWith(`/api/v1/services/${addedService.id}/dependencies`)
+      && response.request().method() === "PUT",
+  );
+  await dependencyPanel.locator("button").click();
+  const dependencySaveResponse = await dependencySave;
+  expect(dependencySaveResponse.status(), "service dependency editor saves through the real API").toBe(200);
+  const savedDependencyGraph = await dependencySaveResponse.json() as {
+    requires: Array<{ id: string }>;
+    dependencies_ready: boolean;
+  };
+  expect(savedDependencyGraph.requires.map((item) => item.id)).toContain(service.id);
+  expect(savedDependencyGraph.dependencies_ready).toBe(true);
+  await page.reload();
+  await expect(dependencyPanel.locator(".dependency-node")).toContainText(service.id);
+  const persistedDependencies = await api<{ requires: Array<{ id: string }> }>(
+    page,
+    `/api/v1/services/${addedService.id}/dependencies`,
+  );
+  expect(persistedDependencies.requires.map((item) => item.id)).toContain(service.id);
+
+  await page.goto("/office");
+  await expect(page.getByTestId("office-canvas")).toHaveAttribute("data-ready", "true");
   await setFixture(true, true, undefined, {
     [service.id]: "SUCCESS",
     [idleService.id]: "RUNNING",
