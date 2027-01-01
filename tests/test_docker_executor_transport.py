@@ -430,16 +430,18 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         )
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and process.poll() is None:
+            connection = http.client.HTTPConnection(
+                "127.0.0.1", executor_port, timeout=0.2
+            )
             try:
-                with http.client.HTTPConnection(
-                    "127.0.0.1", executor_port, timeout=0.2
-                ) as connection:
-                    connection.request("GET", "/health")
-                    response = connection.getresponse()
-                    if response.status == 200 and json.loads(response.read()) == {"status": "ok"}:
-                        return process
+                connection.request("GET", "/health")
+                response = connection.getresponse()
+                if response.status == 200 and json.loads(response.read()) == {"status": "ok"}:
+                    return process
             except OSError:
                 time.sleep(0.05)
+            finally:
+                connection.close()
         process.terminate()
         process.wait(timeout=2)
         raise AssertionError("isolated executor process did not become ready")
