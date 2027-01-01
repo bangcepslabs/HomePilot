@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -545,6 +545,50 @@ describe("virtual office status mapping", () => {
 
     expect(route).toBeDefined();
     expect(route?.[1]?.x).toBeLessThan(home.x);
+  });
+  it("routes around a narrow obstacle between two clear grid waypoints", () => {
+    const route = planOfficeDepartureRoute(
+      { x: 200, y: 400 },
+      { x: 600, y: 400 },
+      [{ x: 200, y: 400 }],
+      [{ x: 280, y: 400, halfWidth: 2, halfHeight: 4 }],
+      900,
+    );
+
+    expect(route).toBeDefined();
+    for (let segment = 1; segment < (route?.length ?? 0); segment += 1) {
+      const from = route![segment - 1]!;
+      const to = route![segment]!;
+      const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2);
+      for (let index = 1; index < steps; index += 1) {
+        const progress = index / steps;
+        const x = from.x + (to.x - from.x) * progress;
+        const y = from.y + (to.y - from.y) * progress;
+        expect(Math.abs(x - 280) >= 6 || Math.abs(y - 400) >= 8).toBe(true);
+      }
+    }
+  });
+  it("does not let endpoint connectors sweep through a narrow obstacle", () => {
+    const route = planOfficeRoute(
+      { x: 200, y: 400 },
+      { x: 600, y: 400 },
+      [],
+      [{ x: 204, y: 400, halfWidth: 0, halfHeight: 0 }],
+      900,
+    );
+
+    expect(route).toBeDefined();
+    for (let segment = 1; segment < (route?.length ?? 0); segment += 1) {
+      const from = route![segment - 1]!;
+      const to = route![segment]!;
+      const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 2);
+      for (let index = 1; index < steps; index += 1) {
+        const progress = index / steps;
+        const x = from.x + (to.x - from.x) * progress;
+        const y = from.y + (to.y - from.y) * progress;
+        expect(Math.abs(x - 204) >= 4 || Math.abs(y - 400) >= 4).toBe(true);
+      }
+    }
   });
   it("allows at most one idle meeting visitor away from a desk at once", () => {
     for (const count of [5, 10, 30]) {

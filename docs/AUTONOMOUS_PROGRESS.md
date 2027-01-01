@@ -1149,3 +1149,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 출구 구간을 4 px 간격으로 샘플하고, 다른 책상·고정 가구의 캐릭터 clearance를 모두 만족한 후보만 route planner에 전달하도록 수정했다. 테스트는 장애물에 걸리는 east exit를 건너뛰고 안전한 west exit를 고르는 것을 확인한다.
 - frontend 전체 Vitest 57개, typecheck, ESLint, production build 통과. UI 코드와 API는 변경하지 않아 브라우저 E2E는 반복하지 않았다. 모든 배치·전체 polygon 충돌, 실서비스 이동, 실제 GPU 성능은 여전히 미완료다.
 - 코드 SHA `499df25a1bbbc29e073b60beb4fe9e55e1195459`에서 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329345) 및 [Docker 통합·보안](https://github.com/bangcepslabs/HomePilot/actions/runs/53192329471)이 모두 전체 성공했다. Frontend Playwright E2E 포함 기본 CI, backend/security/Docker 통합 검증이 통과했다.
+
+
+### 2027-01-02 경로 waypoint 사이와 끝점 연결부 충돌 검사
+- 격자 waypoint가 각각 장애물에서 떨어져 있어도 그 사이의 짧은 이동 선분이 좁은 가구 collider를 가로지를 수 있음을 추가 회귀 테스트로 재현했다. 시작점에서 첫 waypoint로 연결되는 구간도 같은 결함이 있었다.
+- 경로 탐색은 격자 간 선분을 4 px 간격으로 검사하고, 유효한 경로 끝점과 첫/마지막 waypoint 사이도 충돌 검사를 적용한다. 의도적으로 가구 안에 놓인 회의 좌석·책상 목적지는 기존 예약 목적지 동작을 유지한다.
+- Frontend 전체 Vitest 59개, typecheck, ESLint 및 production build 통과. 실물 브라우저 E2E와 GPU 성능은 UI/API 계약 변경이 없어 재실행하지 않았으며, 이 변경만으로 임의 저장 배치 전체나 다중 이동 캐릭터 충돌이 입증되지는 않는다. 전체 Goal은 미완료다.

@@ -507,8 +507,7 @@ export function planOfficeRoute(
   const start = { x: Math.round((from.x - minX) / step), y: Math.round((from.y - minY) / step) };
   const end = { x: Math.round((target.x - minX) / step), y: Math.round((target.y - minY) / step) };
   const point = (node: { x: number; y: number }): OfficePosition => ({ x: minX + node.x * step, y: minY + node.y * step });
-  const valid = (node: { x: number; y: number }) => {
-    const position = point(node);
+  const validPosition = (position: OfficePosition) => {
     return position.x >= minX && position.x <= maxX && position.y >= minY && position.y <= maxY
       // Sprite frames are 60px tall and can bob 3.2px while walking. Reserve a
       // symmetric 64px baseline envelope so routed characters cannot overlap a
@@ -527,13 +526,33 @@ export function planOfficeRoute(
         || Math.abs(position.y - obstacle.y) >= (obstacle.halfHeight ?? 66) + motionMargin,
       );
   };
-  const nearestValid = (origin: { x: number; y: number }) => {
+  const valid = (node: { x: number; y: number }) => validPosition(point(node));
+  const segmentClear = (fromPosition: OfficePosition, toPosition: OfficePosition) => {
+    const distance = Math.hypot(toPosition.x - fromPosition.x, toPosition.y - fromPosition.y);
+    const steps = Math.max(1, Math.ceil(distance / 4));
+    for (let index = 1; index < steps; index += 1) {
+      const progress = index / steps;
+      if (!validPosition({
+        x: fromPosition.x + (toPosition.x - fromPosition.x) * progress,
+        y: fromPosition.y + (toPosition.y - fromPosition.y) * progress,
+      })) return false;
+    }
+    return true;
+  };
+  const nearestValid = (origin: { x: number; y: number }, exact: OfficePosition, connectorEndsAtExact: boolean) => {
     const candidates: Array<{ x: number; y: number; distance: number }> = [];
     for (let radius = 0; radius <= 8; radius += 1) {
       for (let dx = -radius; dx <= radius; dx += 1) for (let dy = -radius; dy <= radius; dy += 1) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
         const candidate = { x: origin.x + dx, y: origin.y + dy };
-        if (valid(candidate)) candidates.push({ ...candidate, distance: dx * dx + dy * dy });
+        const candidatePosition = point(candidate);
+        // Room seats and workstation targets may intentionally sit within the
+        // visual footprint of their own furniture. In that case the endpoint
+        // connector is part of entering/leaving that reserved destination.
+        const connectorClear = !validPosition(exact) || (connectorEndsAtExact
+          ? segmentClear(exact, candidatePosition)
+          : segmentClear(candidatePosition, exact));
+        if (valid(candidate) && connectorClear) candidates.push({ ...candidate, distance: dx * dx + dy * dy });
       }
       if (candidates.length) {
         const nearest = candidates.sort((a, b) => a.distance - b.distance)[0]!;
@@ -542,8 +561,8 @@ export function planOfficeRoute(
     }
     return undefined;
   };
-  const startNode = nearestValid(start);
-  const endNode = nearestValid(end);
+  const startNode = nearestValid(start, from, true);
+  const endNode = nearestValid(end, target, false);
   if (!startNode || !endNode) return undefined;
   const startKey = key(startNode.x, startNode.y);
   const endKey = key(endNode.x, endNode.y);
@@ -569,6 +588,7 @@ export function planOfficeRoute(
       const nextKey = key(next.x, next.y);
       if (closed.has(nextKey) || !valid(next)) continue;
       if (dx !== 0 && dy !== 0 && (!valid({ x: current.x + dx, y: current.y }) || !valid({ x: current.x, y: current.y + dy }))) continue;
+      if (!segmentClear(point(current), point(next))) continue;
       cameFrom.set(nextKey, currentKey); nodes.set(nextKey, next); closed.add(nextKey); open.push(next);
     }
   }
