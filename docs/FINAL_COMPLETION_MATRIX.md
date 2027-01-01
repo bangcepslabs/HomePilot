@@ -372,6 +372,14 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 | 보고서 자동화 실행 상태 API/UI | 구현, 로컬 및 원격 검증 통과 | scheduler가 상태를 별도 최소 projection으로 원자 기록한다. 관리자 전용 API는 경로·본문·digest·오류 원문을 공개하지 않고 freshness/손상 상태를 구분한다. API 계약 25개, fake-Docker script test, Bash syntax, Compose config, frontend Vitest 44·typecheck·ESLint·build·desktop/mobile E2E 통과. SHA `479e778acb6fa0b1dc85bfab0b337f1cba9b91bf`에서 기본 CI [53101054090](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054090), Linux deployment [53101054094](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054094), Docker/security [53101054060](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054060) 전체 성공. Full Soak은 수동 조건으로 skip. Ubuntu systemd 운영 적용은 미검증. |
 | 전체 Goal | 미완료 | AI Runner/Executor 운영 경계, 사무실 이동·동적 충돌, 하드웨어 GPU/30FPS, Ubuntu 장기 자동화 검증과 Full Soak이 남아 있다. |
 
+### 2027-01-01 격리 Backend 기반 사무실 다중 상태 흐름
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 실제 FastAPI/SQLite 다중 서비스 상태 반영 | 부분 완료, 로컬 Chromium 통과 | 격리 loopback fixture 두 개를 실제 수집기와 SQLite에 등록했다. 주 서비스는 IDLE → WORKING → SUCCESS로 전이하고 동료 서비스는 각 표본에서 IDLE을 유지했다. 브라우저에서 주 서비스를 선택해 상태 UI를 확인했다. |
+| 실제 API 기반 서비스 추가와 사무실 자동 배치 | 검증 통과 | 세 번째 fixture 서비스를 실제 API로 추가한 뒤 사무실 요약 3개 등록 서비스 및 3개 외형, desktop/mobile 폭을 확인했다. 최초 통과 및 최신 재실행 JSON/PNG 증거는 `artifacts/verification/phase8/integration/office-multistate-20270101-final/`와 `...-final-rerun/`에 있다. |
+| 전체 Goal 완료 상태 | 미완료 | 실제 운영 작업 상태 adapter, 전체 캐릭터의 동시 이동과 임의 배치 충돌, AI Runner OS 격리, 운영 Docker 권한 경계/Executor, GPU 30FPS 및 Phase 9 장기 검증이 남아 있다. 변경 SHA의 CI도 아직 실행 전이다. |
+
 
 ### 2027-01-01 복구 workflow 시각화 증거
 | 항목 | 상태 | 근거 / 제한 |

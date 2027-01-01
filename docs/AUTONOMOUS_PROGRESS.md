@@ -872,3 +872,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 완료 매트릭스에서 커스텀 저장 배치의 복귀 동선 검증이 비어 있는 것을 확인했다. 5/10/30 서비스 커스텀 배치 각각에서 한 IDLE 방문 캐릭터의 복귀 궤적과 나머지 캐릭터의 고정 위치 사이 충돌 조건을 model test로 추가했다. 이는 API 상태 전이 자체를 실행하는 검증은 아니다.
 - 25ms 표본으로 전체 복귀 구간의 sprite bounds 분리를 검사했고 model Vitest 39개가 통과했다. 이 테스트는 모델 수준 격리 검증이며 실제 FastAPI 다중 서비스 browser 전이 또는 전체 저장 배치 공간을 증명하지 않는다.
 - 모든 캐릭터가 회의실 좌석에 동시에 대기하는 인위적 fixture는 현재 ambient 방문 스케줄에서 만들 수 없는 상태였고 경로 계획도 실패했다. 그 상태를 실제 동시 전이로 오인하지 않도록 테스트에서 제외했다. 전체 Goal은 미완료이며, 실제 API 기반 다중 서비스 움직임과 모든 사용자 배치 충돌은 계속 확인 대상이다.
+
+### 2027-01-01 격리 Backend 기반 사무실 다중 상태 흐름
+
+- 기존 `phase6e-recovery` Chromium 검증 하네스에 두 번째 독립 loopback fixture 서비스를 추가했다. 실제 FastAPI와 격리 SQLite 수집기를 통해 주 서비스가 IDLE → WORKING → SUCCESS로 바뀌는 동안 다른 서비스가 IDLE을 유지하는 것을 CharacterState API에서 확인했다.
+- 브라우저 화면에서 주 서비스를 명시적으로 선택한 뒤 WORKING/SUCCESS를 확인했다. 첫 시도는 기본 선택된 다른 IDLE 서비스의 상세 패널을 검사해 실패했고, 테스트가 주 서비스 버튼을 선택하도록 고친 뒤 통과했다. 상태 API 자체는 첫 시도에서도 의도대로 두 서비스 값을 반환했다.
+- 별도의 세 번째 서비스를 API로 등록하고 사무실 요약이 3개 서비스 및 3개 외형을 보고하는지 확인했다. 데스크톱과 390px 모바일 캡처/가로 넘침 검사도 확보했다. 최초 통과 증거와 최신 재실행 증거는 각각 `artifacts/verification/phase8/integration/office-multistate-20270101-final/`, `...-final-rerun/`에 저장했다. 첫 디버그 시도의 선택 UI 불일치 증거는 `.../office-multistate-20270101/`에 보존하고 성공 근거에는 포함하지 않았다.
+- 최신 재실행에서 Chromium E2E 1개 통과, 시나리오에 해당하지 않는 복구 테스트 1개 skip, browser exit code 0, Action 0건, Executor 호출 0건, 예상 밖 Worker 오류 0건이었다. Vitest 48개, TypeScript, ESLint, production build, Ruff, compileall 및 `git diff --check`도 통과했다. 로컬 Gitleaks 실행 파일을 찾지 못해 이 변경의 Gitleaks는 CI 결과가 필요하다.
+- 이번 검증은 실제 격리 Backend 및 loopback fixture 기반이며 운영 서비스·Docker·외부 AI를 사용하지 않았다. 두 서비스의 서로 다른 작업 상태 전이를 확인했지만 실제 운영 작업 상태 공급자, 다수 캐릭터의 동시 이동/임의 배치 충돌, 실제 GPU 및 30FPS는 검증하지 않았다. 최신 CI는 이 변경 이후 아직 재실행하지 않았다. 전체 Goal은 미완료다.

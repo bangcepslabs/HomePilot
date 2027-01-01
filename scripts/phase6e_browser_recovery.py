@@ -172,11 +172,15 @@ def main() -> int:
         original_observe_service = service_engine.observe_service
 
         async def observe_test_office_service(service, observe_settings):
-            if service.id != "phase8-office-fixture":
+            if service.id not in {"phase8-office-fixture", "phase8-office-idle-fixture"}:
                 return await original_observe_service(service, observe_settings)
             with FixtureHandler.lock:
                 healthy = FixtureHandler.healthy
-                task_state = FixtureHandler.task_state
+                task_state = (
+                    FixtureHandler.task_state
+                    if service.id == "phase8-office-fixture"
+                    else "IDLE"
+                )
             now = datetime.now(UTC)
             return AdapterObservation(
                 source="TEST_FIXTURE",
