@@ -1108,3 +1108,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - deploy/scripts/backup.sh는 검증과 0600 설정 뒤 파일 descriptor를 fsync한다. 최종 hard link 생성 후 부모 디렉터리를 동기화하고 임시 이름 제거 후 다시 동기화한다. 기존 no-overwrite 동작과 WAL-safe 온라인 백업 방식은 유지한다.
 - 격리 tests/scheduled_backup_lock.sh에서 동시 실행 거부, 실제 SQLite fixture 백업/무결성, 파일 mode 0600, 잔류 임시 파일 없음, 성공/실패 상태 기록을 확인했다. bash -n과 git diff --check도 통과했다.
 - 로컬 Windows 환경에서 실제 ext4/systemd 전원 장애 내구성을 측정한 것은 아니다. Linux workflow 검증과 실제 Ubuntu storage behavior는 계속 별도 검증 대상으로 유지한다. 전체 Goal은 미완료다.
+
+
+### 2027-01-02 예약 백업 임시 파일 보호
+
+- backup.sh의 PID 기반 임시 경로를 같은 대상 디렉터리에서 권한 0600으로 생성하는 mktemp 경로로 교체했다. final backup 생성 전 임시 파일이 예측되거나 기본 umask로 노출되는 창을 줄였다.
+- 격리 scheduled backup test는 실행 중 임시 파일이 정확히 하나 있고 symlink가 아니며 mode 0600인지 확인한 뒤, 종료 후 임시 경로가 남지 않는 것도 검증한다. 전체 격리 테스트와 bash syntax check가 통과했다.
+- 기존 운영 파일은 대상으로 하지 않았다. 파일시스템 구현 및 Ubuntu에서의 실제 내구성은 여전히 미검증이다.

@@ -7,7 +7,7 @@ dest="${1:-$HP_ROOT/backups/homepilot-$(date -u +%Y%m%dT%H%M%SZ).db}"
 [[ "${2:-}" == "--yes" || $# -lt 2 ]] || { echo "Usage: backup.sh [destination.db] [--yes]" >&2; exit 2; }
 [[ ! -e "$dest" ]] || { echo "Refusing to overwrite an existing backup" >&2; exit 1; }
 install -d -m 0700 "$(dirname "$dest")"
-tmp="$dest.tmp.$$"
+tmp="$(mktemp -- "${dest}.tmp.XXXXXXXX")"
 trap 'rm -f -- "$tmp"' EXIT
 code="$(cat <<'PY'
 import os, sqlite3, sys, tempfile, shutil

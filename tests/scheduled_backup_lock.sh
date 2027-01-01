@@ -55,6 +55,16 @@ for _ in $(seq 1 100); do
   sleep 0.05
 done
 [[ -f "$HP_FAKE_LOG" ]] || { echo "First backup did not reach its isolated Docker fixture." >&2; exit 1; }
+python3 - "$install_dir/backups" <<'PY'
+import pathlib
+import stat
+import sys
+
+temporary = list(pathlib.Path(sys.argv[1]).glob("homepilot-*.db.tmp.*"))
+assert len(temporary) == 1
+assert not temporary[0].is_symlink()
+assert stat.S_IMODE(temporary[0].stat().st_mode) == 0o600
+PY
 
 set +e
 "$install_dir/deploy/scripts/scheduled-backup.sh" > "$tmp/second.log" 2>&1
