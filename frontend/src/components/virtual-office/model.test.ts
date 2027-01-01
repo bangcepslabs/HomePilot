@@ -533,6 +533,19 @@ describe("virtual office status mapping", () => {
       }
     }
   });
+  it("rejects a desk exit whose swept path crosses a narrow furniture obstacle", () => {
+    const home = { x: 200, y: 400 };
+    const route = planOfficeDepartureRoute(
+      home,
+      { x: 600, y: 320 },
+      [home],
+      [{ x: 236, y: 400, halfWidth: 4, halfHeight: 12 }],
+      900,
+    );
+
+    expect(route).toBeDefined();
+    expect(route?.[1]?.x).toBeLessThan(home.x);
+  });
   it("allows at most one idle meeting visitor away from a desk at once", () => {
     for (const count of [5, 10, 30]) {
       const layout = resolveOfficeLayout(Array.from({ length: count }, (_, index) => `meeting-${index}`), {});

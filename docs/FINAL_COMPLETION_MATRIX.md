@@ -574,3 +574,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 코드 SHA cce4f1d Linux 배포 검증 | 전체 성공 | [run 53190052292](https://github.com/bangcepslabs/HomePilot/actions/runs/53190052292), egress, 격리 lifecycle, 실제 API browser integration |
 | 코드 SHA cce4f1d Docker/보안 | 전체 성공 | [run 53190052300](https://github.com/bangcepslabs/HomePilot/actions/runs/53190052300), Gitleaks checkout, pip-audit, Docker integration/AuthZ, Trivy gate, SBOM. Full Soak은 수동 실행 정책으로 skip |
 | 전체 Git 이력 Gitleaks / Trivy DB revision / 운영 권한 | 미완료 | checkout scan은 1 commit / 약 4.22 MB, leak 0건. Trivy DB revision 로그 미확인. 운영 daemon/Executor는 미활성·미검증 |
+
+### 2027-01-02 책상 출발 경로 swept collision
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 책상에서 첫 경로 waypoint까지 이동 중 고정 가구·이웃 책상 충돌 | 구현 및 단위 검증 통과 | 출구 waypoint만 검사하던 기존 동작의 중간 선분 장애물 충돌을 실패 테스트로 재현했다. 4 px swept samples에서 clearance를 확인하고 동쪽 출구를 거부해 서쪽 안전 출구를 선택한다. 전체 사용자 배치 polygon, 다수 캐릭터 동시 이동과 실서비스 상태 전이의 충돌 검증은 미완료다. |

@@ -1142,3 +1142,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 코드 SHA cce4f1d068e5edc44a6fff31f5da0a5f8820088b의 기본 CI [53190052277](https://github.com/bangcepslabs/HomePilot/actions/runs/53190052277), Linux 배포 검증 [53190052292](https://github.com/bangcepslabs/HomePilot/actions/runs/53190052292), Docker 통합·보안 [53190052300](https://github.com/bangcepslabs/HomePilot/actions/runs/53190052300)이 전체 성공했다. Backend pytest/Ruff/compile/audit, frontend E2E, Docker integration/AuthZ, 배포 스크립트, 격리 lifecycle 및 egress 차단 검증이 통과했다. Full Soak은 manual-only 정책에 따라 skip됐다.
 - Gitleaks checkout 검사는 1 commit, 약 4.22 MB에서 leak 0건이었다. 전체 Git 이력 검사는 아니다. Runtime 및 Collector Trivy HIGH/CRITICAL 게이트와 CycloneDX runtime/Collector SBOM 생성이 통과했다. Trivy DB revision은 로그에서 확인하지 못했다.
 - 중간 SHA 407c74a, 361701a, e571d80의 Ruff 또는 테스트 기대값 실패는 후속 수정으로 해결했다. 중복 이전 SHA run은 취소했다. Goal은 계속 진행하며 운영 Ubuntu, 운영 Docker 권한/Executor, 실제 AI/알림, 실제 GPU 성능 및 90분 Soak은 미완료다.
+
+### 2027-01-02 책상 출발 경로의 장애물 스윕 검사
+
+- `planOfficeDepartureRoute`가 책상 출구 후보의 끝점만 검사하고 home→exit 이동 구간은 검사하지 않아, 양 끝은 비어 있어도 직선 구간 중간의 좁은 가구 collider를 통과하는 사례를 새 회귀 테스트로 재현했다. 테스트는 수정 전 east exit가 선택되는 실패를 확인했다.
+- 출구 구간을 4 px 간격으로 샘플하고, 다른 책상·고정 가구의 캐릭터 clearance를 모두 만족한 후보만 route planner에 전달하도록 수정했다. 테스트는 장애물에 걸리는 east exit를 건너뛰고 안전한 west exit를 고르는 것을 확인한다.
+- frontend 전체 Vitest 57개, typecheck, ESLint, production build 통과. UI 코드와 API는 변경하지 않아 브라우저 E2E는 반복하지 않았다. 모든 배치·전체 polygon 충돌, 실서비스 이동, 실제 GPU 성능은 여전히 미완료다.

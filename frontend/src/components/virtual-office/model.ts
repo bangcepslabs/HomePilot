@@ -601,6 +601,37 @@ function officeDeskExits(home: OfficePosition, desks: OfficePosition[], fixedObs
   });
 }
 
+/** Check the full swept exit segment, not only its clear endpoint. */
+function officeDeskExitSegmentClear(
+  home: OfficePosition,
+  exit: OfficePosition,
+  desks: OfficePosition[],
+  fixedObstacles: OfficeObstacle[],
+): boolean {
+  const otherDesks = desks.filter((desk) => desk.x !== home.x || desk.y !== home.y);
+  const distance = Math.hypot(exit.x - home.x, exit.y - home.y);
+  const steps = Math.max(1, Math.ceil(distance / 4));
+  for (let index = 1; index <= steps; index += 1) {
+    const progress = index / steps;
+    const position = {
+      x: home.x + (exit.x - home.x) * progress,
+      y: home.y + (exit.y - home.y) * progress,
+    };
+    const clearOfDesk = otherDesks.every((desk) => {
+      const horizontal = Math.abs(position.x - desk.x);
+      const vertical = Math.abs(position.y - desk.y);
+      return (horizontal >= 64 || vertical >= 64)
+        && (horizontal >= 76 || position.y < desk.y - 36 || position.y > desk.y + 60);
+    });
+    const clearOfFurniture = fixedObstacles.every((obstacle) =>
+      Math.abs(position.x - obstacle.x) >= (obstacle.halfWidth ?? 60) + 4
+      || Math.abs(position.y - obstacle.y) >= (obstacle.halfHeight ?? 66) + 4,
+    );
+    if (!clearOfDesk || !clearOfFurniture) return false;
+  }
+  return true;
+}
+
 /** Route from a workstation around its own chair/neighboring sprites before entering shared space. */
 export function planOfficeDepartureRoute(
   home: OfficePosition,
@@ -610,6 +641,7 @@ export function planOfficeDepartureRoute(
   height = 1_400,
 ): OfficePosition[] | undefined {
   for (const exit of officeDeskExits(home, desks, fixedObstacles)) {
+    if (!officeDeskExitSegmentClear(home, exit, desks, fixedObstacles)) continue;
     const route = planOfficeRoute(exit, target, desks, fixedObstacles, height);
     if (route) return [home, ...route];
   }
