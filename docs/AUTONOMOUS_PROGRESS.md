@@ -1069,8 +1069,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Python 격리 계약 테스트 1개, Bash syntax, ShellCheck, Linux isolated deployment lifecycle이 통과했다. 코드 SHA `03c6db44e223a3d1df1f76f5778bb550d75e0b4d`에서 기본 CI [53170358765](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358765), Deployment Linux Checks [53170358752](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358752), Docker integration and security [53170358760](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358760)가 전체 성공했다. Windows 전체 pytest/Ruff는 설치된 Python 의존성 부족으로 실행할 수 없어 Linux 결과를 사용했다.
 - Docker workflow는 Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, SBOM 및 daemon/AuthZ 통합에서 성공했다. Full Soak은 수동 workflow라 skip됐다. 전체 Git 이력 Gitleaks와 Trivy DB revision은 미검증이다. Ubuntu 운영 배포는 하지 않았다.
 - 이후 SHA `eea4b53b553b2c3a2f157cb7ec70704c2b937c3b`는 위 검증 결과를 문서에만 기록했고, 기본 CI와 Docker workflow도 전체 성공했다. 기존 사용자 검증 산출물은 보존했다. 전체 Goal은 계속 미완료다.
-### 2027-01-02 실제 관리자 서비스 등록에서 가상 사무실 자동 배치 검증 보강
+### 2027-01-02 실제 관리자 서비스 등록 및 가상 사무실 자동 배치 E2E
 
-- Phase 8 Integration Demo의 추가 서비스 시나리오를 direct `fetch` 등록에서 실제 `/services` 화면의 등록 모달 입력·submit으로 바꿨다. `POST /api/v1/services`의 201 응답을 확인한 뒤 서비스 목록/실제 SQLite persistence, `/office`의 3개 서비스와 새 캐릭터 배치, 기존 order 유지, 새로고침 복원을 검사한다. fixture는 기존 loopback HTTP 서비스만 사용한다. 운영 URL, Docker, AI, 외부 알림은 사용하지 않는다.
-- 변경 영향 범위 로컬 TypeScript typecheck, ESLint, Vitest 53개는 통과했다. 이 Playwright 흐름은 Windows에서 격리 FastAPI 전체 의존성을 사용할 수 없어 로컬 실행하지 않았고, 최신 SHA의 GitHub Linux browser integration 결과를 기다린다.
-- `HOMEPILOT_PRODUCT_AUDIT.md` 항목 6은 backend-backed 관리자 UI 등록 및 자동 배치 검증을 반영하도록 갱신했으며 CI 성공 전까지 미완료 상태로 둔다. 전체 Goal은 계속 미완료다.
+- Phase 8 Integration Demo의 office 시나리오에서 서비스 목록 등록 폼을 사용해 격리 HTTP fixture 서비스를 실제 FastAPI/SQLite에 추가했다. POST 201, SQLite registry, 기존 2개 서비스 순서 보존, 3번째 캐릭터 자동 배치, 새로고침 후 서비스 order 유지 및 실제 observation 상태를 확인했다. API 응답 가로채기는 사용하지 않았다.
+- Linux Deployment Checks [53173970745](https://github.com/bangcepslabs/HomePilot/actions/runs/53173970745), 코드 SHA `6509ca99c1421522fa42ffe7e22c4d2be4e8da26`: deployment-scripts, demo egress, isolated lifecycle, browser-integration-demo 전체 성공. office Playwright는 `1 passed, 1 skipped`(다른 시나리오용 conditional skip)였고 안전한 증거 artifact가 workflow에 업로드됐다.
+- 로컬 변경 영향 검사는 TypeScript typecheck, ESLint, Vitest 53개 통과. 서비스 추가와 안정적 자동 배치 항목은 이 범위의 실제 UI/API 검증 완료로 갱신했다. canvas 자체에 별도 등록 폼은 없으며 서비스 목록 화면을 사용한다. 전체 제품 Goal은 미완료다.

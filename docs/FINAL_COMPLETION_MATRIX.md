@@ -519,8 +519,8 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Linux 배포 검증 | 전체 성공 | [run 53170358752](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358752): ShellCheck, deployment scripts, Compose profiles, egress 차단, isolated deployment lifecycle 및 browser integration이 성공했다. |
 | Docker 통합·보안 | 전체 성공 | [run 53170358760](https://github.com/bangcepslabs/HomePilot/actions/runs/53170358760): Gitleaks checkout, pip-audit, runtime/Collector Trivy, SBOM, daemon integration/AuthZ. Full Soak은 수동 workflow라 skip됐다. |
 | 남은 검증 | 미완료 | 전체 Git 이력 Gitleaks, Trivy DB revision, Ubuntu 운영 및 전체 제품 Goal의 잔여 기능/장기 검증은 미완료다. |
-### 2027-01-02 실제 UI 서비스 등록 통합 검증 보강
+### 2027-01-02 실제 UI 서비스 등록 통합 검증
 
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| 서비스 등록 UI → SQLite registry → 가상 사무실 자동 배치 | 코드 변경, Linux E2E 대기 | 기존 direct API 호출 대신 실제 서비스 등록 modal을 사용하도록 변경했다. 생성 API 201, 3번째 서비스 투영, 기존 사용자 order 유지와 reload 복원을 확인하도록 했다. TypeScript/ESLint/Vitest 53개 통과. 브라우저 integration 검증 전에는 완료로 승격하지 않는다. |
+| 서비스 등록 UI → SQLite registry → 가상 사무실 자동 배치 | 완료 | [Deployment Linux Checks 53173970745](https://github.com/bangcepslabs/HomePilot/actions/runs/53173970745), SHA `6509ca99c1421522fa42ffe7e22c4d2be4e8da26`: office browser scenario 1 passed, 1 conditional skip. 실제 등록 modal, API 201, 3번째 서비스 투영, 기존 order 유지, 새로고침 복원을 확인했다. 테스트 전용 loopback fixture/SQLite만 사용했다. 등록 화면은 서비스 목록이며 office canvas 자체의 등록 폼은 제공하지 않는다. |
