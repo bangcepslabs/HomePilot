@@ -108,7 +108,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     const stateJourneys = new Map<string, { state: string; startedAt: number; ambientJoinAt: number; ambientAnimationEnabled: boolean; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
     let ambientEpoch: number | null = null;
     let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; recoveryState: RecoveryVisualState | null; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
-    let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = ""; let rendererResizeCount = 0; let drawCount = 0; let appliedTheme: string | null = null; let renderedHeight: number | null = null;
+    let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = ""; let layoutSignature: string | null = null; let layoutReplanCount = 0; let rendererResizeCount = 0; let drawCount = 0; let appliedTheme: string | null = null; let renderedHeight: number | null = null;
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
     const activePointers = new Map<number, { x: number; y: number }>();
     let pinchStart: { distance: number; zoom: number; worldX: number; worldY: number } | null = null;
@@ -205,8 +205,18 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       const now = app.ticker.lastTime;
       if (ambientEpoch === null) ambientEpoch = now;
       const epoch = ambientEpoch;
-      const initialJourneys = stateJourneys.size === 0;
       const list = servicesRef.current; const layout = resolveOfficeLayout(list.map((item) => item.service.id), positionsRef.current, columnsRef.current, decorationsRef.current); const height = layout.canvasHeight; currentSceneHeight = layout.height;
+      const nextLayoutSignature = JSON.stringify({ serviceIds: list.map((item) => item.service.id), positions: layout.positions, height: layout.height, decorations: decorationsRef.current });
+      if (layoutSignature !== null && layoutSignature !== nextLayoutSignature) {
+        // Routes are planned from workstation coordinates. Discard only the
+        // decorative journey cache so the next draw plans against this layout;
+        // service/task state remains authoritative in servicesRef.
+        stateJourneys.clear();
+        layoutReplanCount += 1;
+      }
+      layoutSignature = nextLayoutSignature;
+      mount.dataset.layoutReplanCount = String(layoutReplanCount);
+      const initialJourneys = stateJourneys.size === 0;
       const dark = themeRef.current === "dark";
       if (app.renderer.width !== 1020 || app.renderer.height !== height) {
         app.renderer.resize(1020, height);

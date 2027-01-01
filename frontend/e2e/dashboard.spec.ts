@@ -187,6 +187,35 @@ test("virtual office shows registered services, keeps stale separate, and provid
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("virtual office replans decorative routes after saving a moved workstation", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "office-layout-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: 1, limit: 100, offset: 0, items: [{ id: "layout-idle", name: "Layout IDLE fixture", service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "GENERIC", enabled: true, execution_state: "RUNNING", health_state: "HEALTHY", task_state: "IDLE", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: "2026-12-21T00:00:00Z", response_ms: null, error_type: null, last_success_at: null, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }] } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: [{ service_id: "layout-idle", state: "IDLE", reason: "fixture only", observed_at: "2026-12-21T00:00:00Z", task_completed_at: null }] }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.goto("/office");
+  const office = page.getByTestId("office-canvas");
+  await expect(office).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await expect(office).toHaveAttribute("data-layout-replan-count", "0");
+  await page.getByTestId("office-layout-edit").click();
+  const canvas = office.locator("canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const bounds = await canvas.boundingBox();
+  expect(bounds).not.toBeNull();
+  const scale = bounds!.width / 1020;
+  await page.mouse.move(bounds!.x + 510 * scale, bounds!.y + 380 * scale);
+  await page.mouse.down();
+  await page.mouse.move(bounds!.x + 650 * scale, bounds!.y + 380 * scale, { steps: 5 });
+  await page.mouse.up();
+  await page.getByTestId("office-layout-save").click();
+  await expect.poll(async () => Number(await office.getAttribute("data-layout-replan-count"))).toBeGreaterThan(0);
+  const movedBounds = await office.locator("canvas").boundingBox();
+  expect(movedBounds).not.toBeNull();
+  await page.mouse.click(movedBounds!.x + 650 * scale, movedBounds!.y + 425 * scale);
+  await expect(page.getByTestId("office-character-state")).toHaveAttribute("data-character-state", "IDLE");
+});
+
 test("virtual office keeps the final service labels inside 5, 10 and 30 service scenes", async ({ page }) => {
   await page.goto("/demo/office");
   const scenario = page.locator(".demo-scenario select");

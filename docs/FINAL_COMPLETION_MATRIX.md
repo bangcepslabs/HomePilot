@@ -1,4 +1,4 @@
-# HomePilot 제품 완료 매트릭스
+﻿# HomePilot 제품 완료 매트릭스
 
 상태는 현재까지 확인한 증거 기준이다. 코드 존재만으로 운영 완료라고 판단하지 않는다.
 
@@ -386,3 +386,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 가상 사무실 복구 상태 분리 표시 | 구현 및 fixture 검증 통과 | API character recovery_status를 독립 매핑해 대기/실행/성공/실패/차단/UNKNOWN/SIMULATED cue와 접근성 목록에 표시. Vitest 47개, typecheck, ESLint, build, 데스크톱·모바일 fixture E2E 2개 통과. 캡처는 artifacts/verification/product/recovery-visual-states/. 실제 운영 복구·실제 API E2E 증거는 아님. |
 | 전체 Goal 완료 | 미완료 | 실제 권한 경계, OS 격리, 운영 환경 검증, 30FPS 하드웨어 성능, 장기 운영 및 Full Soak 등 잔여 항목 유지. |
+
+### 2027-01-01 저장 배치 편집 후 경로 재계산
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 저장 layout 변경에 따른 IDLE 장식 경로 갱신 | 구현 및 fixture E2E 검증 중 | resolved layout signature가 변경되면 캐시된 장식 여정만 다시 만든다. Playwright에서 배치 저장 후 replan count 및 IDLE 상태를 확인한다. 전체 가상 사무실 desktop/mobile Playwright 18개 중 17개 통과, 기존 모바일 pinch zoom 조건부 skip 1개다. 실제 FastAPI 다중 상태 및 동적 전체 캐릭터 충돌은 별도 미완료다. |
+| 전체 Goal | 미완료 | AI Runner OS 격리, 운영 Docker 권한 경계/Executor, 실제 GPU 30FPS, 전체 상태 기반 동적 이동·충돌, Phase 9 운영 환경 검증 및 최종 통합 검증이 남아 있다. |
