@@ -852,3 +852,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 검증: API 계약 25개, 변경 Python Ruff, compileall 통과. fake-Docker scheduled report 격리 테스트에서 성공/실패 전이, mode 0644, 허용된 필드만 기록, lock 경쟁, report projection 검증과 90일 정리가 통과했다. Bash syntax와 Compose config도 통과했다. Frontend typecheck, ESLint, Vitest 44개, production build 및 desktop/mobile Preferences E2E 2개 통과. pytest에서 기존 만료 세션 fixture 관련 SQLAlchemy `SAWarning` 1건이 관찰됐고 이 작업에서 무관한 경고는 바꾸지 않았다.
 - 코드 SHA `479e778acb6fa0b1dc85bfab0b337f1cba9b91bf`의 기본 CI [53101054090](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054090), Linux Deployment Checks [53101054094](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054094), Docker integration/security [53101054060](https://github.com/bangcepslabs/HomePilot/actions/runs/53101054060)가 모두 전체 성공했다. 전체 backend/frontend E2E, report lifecycle, network egress, Docker integration/AuthZ, Gitleaks, runtime/dev pip-audit, Trivy 및 SBOM job이 성공했고 Full Soak은 수동 조건으로 skip됐다.
 - Windows에서는 ShellCheck를 실행하지 않았지만 Linux deployment workflow의 ShellCheck 및 격리 lifecycle 검증이 통과했다. systemd timer 실제 설치·실행, Ubuntu 권한/저장소 내구성 및 운영 보고서 스케줄은 미검증이다. 전체 Goal은 계속 진행한다.
+
+### 2027-01-01 캐릭터 상태 모션 및 제품 감사 정합성
+
+- 제품 감사표가 추가 캐릭터 24종의 보행 atlas 연결과 작업 보조 frame을 누락하고 있어 실제 `OfficeCanvas` atlas 사용과 E2E 근거에 맞춰 수정했다. 좌석 이동 저장/복원 기능도 기존 편집 UI와 desktop/mobile E2E 근거에 맞춰 기술했다.
+- WARNING 작업 상태에는 캐릭터별 위상이 다른 저진폭 지속 자세 움직임을, ERROR 작업 상태에는 상태 진입 시 감쇠하는 짧은 반응을 연결했다. 서비스 Health와 Character task 상태 모델은 변경하지 않았고 reduced-motion/편집 상태에서는 기존처럼 Pixi ticker를 멈춘다.
+- 변경 후 Vitest 전체 46개, TypeScript typecheck, ESLint, production build 및 fixture 기반 API character-state E2E desktop/mobile 2개가 통과했다. 해당 E2E는 응답을 fixture로 제공하므로 실제 운영 API 검증으로 해석하지 않는다. 스크린샷 출력은 반복 테스트로 픽셀 차이가 생겨 기존 증거를 보존하고 작업 트리에서 제외했다.
+- 전체 Goal은 미완료다. 신규 캐릭터의 별도 WARNING/ERROR 그림, 실제 API 기반 다중 서비스 상태 전이, 업무 의미에 따른 방 이동, 전면 동적 충돌, 실제 GPU 30FPS와 장기 측정은 남아 있다.

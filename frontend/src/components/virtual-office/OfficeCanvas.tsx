@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, scheduleOfficeReturn, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, scheduleOfficeReturn, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -449,6 +449,9 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               if (workPose === item.alternateWorkingTexture && item.alternateWorkingTexture) workingAlternateFrames += 1; else workingMainFrames += 1;
               const roleFrame = workingRoleFrame(ticker.lastTime, item.index, preferencesRef.current[item.id]?.role ?? "operator");
               item.sprite.x = item.baseX + roleFrame.x; item.sprite.y = item.baseY + roleFrame.y; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY * roleFrame.scaleY; item.sprite.rotation = item.baseRotation + roleFrame.rotation;
+            } else if (item.state === "WARNING" || item.state === "ERROR") {
+              const signalFrame = statusSignalFrame(ticker.lastTime - (journey?.startedAt ?? ticker.lastTime), item.index, item.state);
+              item.sprite.x = item.baseX + signalFrame.x; item.sprite.y = item.baseY + signalFrame.y; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY * signalFrame.scaleY; item.sprite.rotation = item.baseRotation + signalFrame.rotation;
             } else {
               item.sprite.y = item.baseY + (item.state === "SUCCESS" ? Math.max(0, Math.sin(phase * 1.5)) * -4 : 0);
               item.sprite.x = item.baseX; item.sprite.scale.x = item.baseScaleX; item.sprite.scale.y = item.baseScaleY; item.sprite.rotation = item.baseRotation;

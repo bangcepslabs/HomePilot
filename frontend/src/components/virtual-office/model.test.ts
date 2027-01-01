@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, serviceRole, stateReturnFrame, statusSignalFrame, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -16,6 +16,24 @@ describe("virtual office status mapping", () => {
   it("flips a sprite without replacing its fitted atlas scale", () => {
     expect(characterFacingScale(0.234375, 1)).toBe(0.234375);
     expect(characterFacingScale(0.234375, -1)).toBe(-0.234375);
+  });
+
+  it("gives WARNING task status a subtle motion separate from health state", () => {
+    const first = statusSignalFrame(400, 0, "WARNING");
+    const later = statusSignalFrame(400, 1, "WARNING");
+    expect(Math.abs(first.rotation)).toBeLessThanOrEqual(0.045);
+    expect(Math.abs(first.x)).toBeLessThanOrEqual(1.25);
+    expect(later).not.toEqual(first);
+    expect(statusSignalFrame(400, 0, "WARNING")).toEqual(first);
+  });
+
+  it("settles the ERROR entry shake instead of animating indefinitely", () => {
+    const entry = statusSignalFrame(0, 2, "ERROR");
+    const settled = statusSignalFrame(2_500, 2, "ERROR");
+    expect(Math.abs(entry.x)).toBeGreaterThan(0);
+    expect(Math.abs(entry.rotation)).toBeLessThanOrEqual(0.06);
+    expect(Math.abs(settled.x)).toBeLessThan(0.03);
+    expect(Math.abs(settled.rotation)).toBeLessThan(0.001);
   });
 
   it("keeps ambient idle walks bounded, deterministic, and separate from work state", () => {

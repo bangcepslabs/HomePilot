@@ -75,6 +75,20 @@ export function workingRoleFrame(elapsedMs: number, index: number, role: OfficeR
   }
 }
 
+/** Small task-status motion; it never changes the independently observed health state. */
+export function statusSignalFrame(elapsedMs: number, index: number, state: "WARNING" | "ERROR"): WorkingRoleFrame {
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
+  const offset = index * 0.83;
+  if (state === "WARNING") {
+    const phase = safeElapsed / 520 + offset;
+    const look = Math.sin(phase);
+    return { x: look * 1.25, y: -Math.max(0, Math.cos(phase)) * 0.8, rotation: look * 0.045, scaleY: 1 - Math.abs(look) * 0.008 };
+  }
+  const decay = Math.exp(-safeElapsed / 520);
+  const shake = Math.sin(safeElapsed / 48 + offset) * decay;
+  return { x: shake * 2.2, y: -Math.abs(shake) * 0.7, rotation: shake * 0.06, scaleY: 1 - Math.abs(shake) * 0.012 };
+}
+
 /** Decorative movement stays inside each workstation bay and never changes service/task state. */
 export function idleWalkFrame(elapsedMs: number, index: number): IdleWalkFrame {
   const cycleMs = 14_000;
