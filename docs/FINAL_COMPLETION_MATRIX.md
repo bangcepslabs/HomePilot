@@ -620,3 +620,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 라운지에 멈춘 캐릭터 이름·서비스 상태 위치 | 구현 및 로컬 단위 검증 | 캔버스 캡션 anchor 판정에 `inLoungeRoom`을 추가했다. Frontend Vitest 62개, typecheck, ESLint, build 통과. 별도의 브라우저 시각 assertion은 아직 없다. 업무 의미에 따른 실제 방 이동 및 전체 공간 충돌은 미완료다. |
+
+### 2027-01-02 라운지 캡션 browser regression 증거
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 라운지 방문 중 실제 Pixi 이름·상태 텍스트 위치 | 데스크톱·모바일 E2E 통과 | 합성 5서비스 데모에서 라운지 방문을 기다리고 실제 Pixi Text 좌표 정렬 진단이 양수인지 확인. 각 43.5초, 2개 통과. PNG: `artifacts/verification/autonomous/office-movement/lounge-caption-desktop.png`, `lounge-caption-mobile.png`. 실제 API/운영 서비스 검증은 아니다. |
+| 개발 계측 및 프론트엔드 회귀 | 로컬 통과 | Vitest 62개, typecheck, ESLint, production build 통과. 개발 전용 계측은 production build에 포함하지 않는다. |

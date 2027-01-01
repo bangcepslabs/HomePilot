@@ -400,6 +400,7 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
 });
 
 test("idle demo characters visit separate meeting seats without changing their API state", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/demo/office");
   await page.getByLabel("시나리오").selectOption("small");
@@ -412,6 +413,9 @@ test("idle demo characters visit separate meeting seats without changing their A
   await expect.poll(async () => Number(await canvas.getAttribute("data-meeting-visitors")), { timeout: 15000 }).toBeGreaterThan(0);
   await expect(page.getByText("IDLE 캐릭터의 회의실·라운지 이동은 장식 애니메이션입니다. 서비스 상태와 작업 결과는 바뀌지 않습니다.")).toBeVisible();
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/meeting-room-${test.info().project.name}.png`, fullPage: true });
+  await expect.poll(async () => Number(await canvas.getAttribute("data-lounge-visitors")), { timeout: 55_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => Number(await canvas.getAttribute("data-lounge-caption-aligned-count"))).toBeGreaterThan(0);
+  await page.screenshot({ path: `../artifacts/verification/autonomous/office-movement/lounge-caption-${test.info().project.name}.png`, fullPage: true });
 });
 
 test("reenabling one idle character joins its next shared ambient slot", async ({ page }) => {

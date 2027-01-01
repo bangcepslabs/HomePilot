@@ -1186,3 +1186,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 라운지 경로 frame은 `inLoungeRoom=true`를 반환했지만 캔버스 이름/상태 텍스트의 away-from-desk 판정이 걷기와 회의실 방문만 포함해, 쉬는 캐릭터의 캡션이 책상 위치에 남을 수 있었다.
 - 공통 `officeCharacterIsAwayFromDesk` 판정을 추가해 걷기·회의실·라운지 상태에서 이름과 서비스 상태 텍스트가 캐릭터 위치를 따르도록 했다. 이는 장식 이동의 표시 위치만 바꾸며 서비스/작업 관측 상태는 수정하지 않는다.
 - 라운지에서 멈춘 frame과 책상에 있는 frame의 판정 Vitest를 추가했다. Frontend 전체 5개 파일 62개, typecheck, ESLint, production build 통과. 브라우저 E2E는 이 캡션 앵커 변경만을 위해 아직 별도로 실행하지 않았다.
+
+### 2027-01-02 라운지 캡션 실제 브라우저 시각 검증
+
+- 기존 30초 Playwright 기본 timeout은 40초에 시작하는 라운지 장식 방문보다 짧아 첫 시도에서 캡션 assertion 전 timeout됐다. 검증 함수나 기대값을 약화하지 않고 이 시나리오 timeout을 90초로 조정했다.
+- 개발 build에서 라운지 방문 캐릭터의 실제 Pixi 이름 Text와 상태 Text 좌표가 frame anchor `(x, y+4)` / `(x, y+17)`에 맞는지 ticker에서 계측한다. `idle demo characters visit separate meeting seats without changing their API state`는 라운지 visitor와 정렬 count가 모두 양수인지 desktop/mobile에서 확인했다. 합성 데모 fixture 결과이며 실제 Backend나 운영 서비스 결과는 아니다.
+- Chromium desktop/mobile 테스트는 각각 43.5초, 총 2개 통과했다. 화면 증거는 `artifacts/verification/autonomous/office-movement/lounge-caption-desktop.png`, `lounge-caption-mobile.png`에 저장했다. 개발 전용 캡션 계측 속성은 production build에서 제거된다.
+- Vitest 62개, TypeScript typecheck, ESLint, production build가 통과했다. 이 변경 SHA의 CI 결과는 push 후 확인한다.

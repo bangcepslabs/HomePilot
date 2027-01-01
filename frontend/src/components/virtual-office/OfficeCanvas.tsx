@@ -553,7 +553,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           }
         }
         if (motionRef.current || editingRef.current) return;
-        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let loungeVisitors = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0; let recoveryWorkers = 0;
+        let walking = 0; let uniqueWalking = 0; let meetingVisitors = 0; let loungeVisitors = 0; let loungeCaptionAlignedCount = 0; let stateReturnWalkers = 0; let workingMainFrames = 0; let workingAlternateFrames = 0; let recoveryWorkers = 0;
         for (const item of characters) {
           const journey = stateJourneys.get(item.id);
           if (preferencesRef.current[item.id]?.animation === false) {
@@ -596,7 +596,12 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               if (frame.walking) walking += 1;
               if (frame.walking && item.walkingTexture) uniqueWalking += 1;
               if (frame.inMeetingRoom) meetingVisitors += 1;
-              if (frame.inLoungeRoom) loungeVisitors += 1;
+              if (frame.inLoungeRoom) {
+                loungeVisitors += 1;
+                if (item.label && item.status
+                  && item.label.x === frame.x && item.label.y === frame.y + 4
+                  && item.status.x === frame.x && item.status.y === frame.y + 17) loungeCaptionAlignedCount += 1;
+              }
             }
           } else {
             if (journey?.returnToDesk) {
@@ -644,7 +649,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           }
         }
         if (import.meta.env.DEV) {
-          mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.stateReturnWalkers = String(stateReturnWalkers); mount.dataset.recoveryWorkers = String(recoveryWorkers);
+          mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.loungeCaptionAlignedCount = String(loungeCaptionAlignedCount); mount.dataset.stateReturnWalkers = String(stateReturnWalkers); mount.dataset.recoveryWorkers = String(recoveryWorkers);
         }
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
