@@ -6,6 +6,9 @@ hp_require_install
 
 report_dir="$HP_ROOT/reports"
 install -d -m 0700 -- "$report_dir"
+status_dir="$HP_ROOT/automation-status"
+install -d -m 0755 -- "$status_dir"
+status_file="$status_dir/report.json"
 exec {report_lock_fd}>"$report_dir/.scheduled-report.lock"
 if ! flock -n "$report_lock_fd"; then
   echo "Another scheduled HomePilot report is already running; this run was skipped."
@@ -15,7 +18,58 @@ fi
 temporary="$(mktemp "$report_dir/.operations-report.XXXXXXXX")"
 report_temporary="$(mktemp "$report_dir/.report.XXXXXXXX")"
 latest_temporary="$report_dir/.latest.$$.tmp"
-trap 'rm -f -- "$temporary" "$report_temporary" "$latest_temporary"' EXIT
+started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+run_status="RUNNING"
+report_size_bytes=""
+write_status() {
+  local finished_at=""
+  [[ "$run_status" == "RUNNING" ]] || finished_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  python3 - "$status_file" "$run_status" "$started_at" "$finished_at" "$report_size_bytes" <<'PY'
+import json
+import os
+import pathlib
+import sys
+import tempfile
+
+destination = pathlib.Path(sys.argv[1])
+status, started, finished, size = sys.argv[2:]
+payload = {
+    "schema_version": 1,
+    "status": status,
+    "started_at_utc": started,
+    "finished_at_utc": finished or None,
+    "report_size_bytes": int(size) if size else None,
+}
+descriptor, temporary = tempfile.mkstemp(prefix=".report-status.", dir=destination.parent)
+try:
+    os.fchmod(descriptor, 0o644)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        json.dump(payload, output, separators=(",", ":"), sort_keys=True)
+        output.write("\n")
+        output.flush()
+        os.fsync(output.fileno())
+    os.replace(temporary, destination)
+finally:
+    if os.path.exists(temporary):
+        os.unlink(temporary)
+PY
+}
+finish() {
+  local exit_code="$?"
+  trap - EXIT
+  if [[ "$exit_code" -ne 0 ]]; then
+    run_status="FAILED"
+    report_size_bytes=""
+  fi
+  if ! write_status; then
+    [[ "$exit_code" -ne 0 ]] || exit_code=1
+    echo "Unable to persist scheduled report status." >&2
+  fi
+  rm -f -- "$temporary" "$report_temporary" "$latest_temporary"
+  exit "$exit_code"
+}
+trap finish EXIT
+write_status
 if ! hp_compose exec -T app python -m homepilot.operations_report >"$temporary"; then
   echo "HomePilot operations report command failed." >&2
   exit 1
@@ -88,4 +142,6 @@ for candidate in directory.iterdir():
     if timestamp < cutoff:
         candidate.unlink()
 PY
+run_status="SUCCEEDED"
+report_size_bytes="$(stat -c %s -- "$destination")"
 echo "HomePilot operations report written: $destination"

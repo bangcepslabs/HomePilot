@@ -291,6 +291,67 @@ def test_backup_automation_status_marks_abandoned_running_job_stale(tmp_path) ->
     assert response.json()["restore_verification"]["status"] == "NO_RECORDED_RUN"
 
 
+def test_operations_report_status_is_admin_protected_and_projects_only_safe_fields(
+    tmp_path,
+) -> None:
+    status_file = tmp_path / "report-status.json"
+    status_file.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "status": "SUCCEEDED",
+                "started_at_utc": "2027-01-01T00:00:00Z",
+                "finished_at_utc": "2027-01-01T00:01:00Z",
+                "report_size_bytes": 8192,
+                "report_path": "/private/reports/latest.json",
+                "report_digest": "a" * 64,
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'report-status-api.db'}",
+        operations_report_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        assert client.get("/api/v1/automation/report").status_code == 401
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/report")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["configured"] is True
+    assert result["status"] == "SUCCEEDED"
+    assert result["report_size_bytes"] == 8192
+    assert result["finished_at_utc"] == "2027-01-01T00:01:00Z"
+    assert "report_path" not in result
+    assert "report_digest" not in result
+    assert "/private/reports" not in response.text
+
+
+def test_operations_report_status_fails_closed_for_invalid_payload(tmp_path) -> None:
+    status_file = tmp_path / "invalid-report-status.json"
+    status_file.write_text(
+        '{"schema_version":1,"status":"SUCCEEDED","started_at_utc":"not-a-time"}',
+        encoding="utf-8",
+    )
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'invalid-report-status-api.db'}",
+        operations_report_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/report")
+    assert response.status_code == 200
+    assert response.json()["status"] == "STATUS_INVALID"
+
+
 def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:
     settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'analysis-api.db'}")
     app = create_app(settings, initialize_schema=True)

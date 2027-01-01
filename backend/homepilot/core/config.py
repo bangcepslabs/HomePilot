@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     hsts_enabled: bool = False
     data_directory: Path = Path("/data")
     backup_automation_status_file: Path | None = None
+    operations_report_status_file: Path | None = None
     development_admin_password: SecretStr | None = None
     health_allowed_targets: list[str] = Field(default_factory=list)
     health_max_concurrency: int = Field(default=10, ge=1, le=50)

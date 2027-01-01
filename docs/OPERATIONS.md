@@ -45,7 +45,7 @@ Agent는 성공 후 설정 주기로 재전송하고 통신 실패에는 상한�
 
 ## 일일 운영 보고서 템플릿
 
-`homepilot-report.timer`는 매일 UTC 05:00 무렵 실행되는 systemd 템플릿입니다. 보고 프로세스는 app 컨테이너 안에서 SQLite를 읽기 전용으로 조회해 최근 24시간의 호스트 집계, 서비스 상태 수, incident 수, worker 상태, 예약 백업 상태와 DB/WAL 크기를 출력합니다. 이름, URL, incident 본문, 백업 이름·digest 및 인증정보는 보고서에 포함하지 않습니다. 작업 겹침은 `flock`으로 건너뛰며 실패는 systemd 서비스의 non-zero 결과로 남습니다.
+`homepilot-report.timer`는 매일 UTC 05:00 무렵 실행되는 systemd 템플릿입니다. 보고 프로세스는 app 컨테이너 안에서 SQLite를 읽기 전용으로 조회해 최근 24시간의 호스트 집계, 서비스 상태 수, incident 수, worker 상태, 예약 백업 상태와 DB/WAL 크기를 출력합니다. 이름, URL, incident 본문, 백업 이름·digest 및 인증정보는 보고서에 포함하지 않습니다. 작업 겹침은 `flock`으로 건너뛰며 실패는 systemd 서비스의 non-zero 결과로 남습니다. 시작·성공·실패는 보고서 본문과 분리된 `/opt/HomePilot/automation-status/report.json`에 최소 상태로 원자 기록되며, 앱 컨테이너는 이 상태 디렉터리를 읽기 전용으로 접근합니다. Preferences 화면과 관리자 API는 상태, 시각 및 크기만 보여 줍니다.
 
 호스트 스크립트는 검증된 JSON만 `/opt/HomePilot/reports/`에 mode 0600으로 원자 저장하고 90일이 지난 `homepilot-<UTC timestamp>.json` 파일만 정리합니다. `latest.json`은 최근 성공 보고서의 복사본입니다. 보고 생성은 HomePilot Compose app에만 `exec`하며 Docker control API, 외부 네트워크 또는 다른 Compose project를 호출하지 않습니다.
 

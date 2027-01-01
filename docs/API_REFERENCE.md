@@ -250,6 +250,8 @@ Adapter endpoint 및 지원 범위는 [SERVICE_INTEGRATION_CONTRACTS.md](SERVICE
 ## 예약 백업 자동화 상태
 
 `GET /api/v1/automation/backup`은 관리자 세션이 필요한 읽기 전용 API입니다. 운영 Compose가 제공하는 `/automation-status/summary.json` 상태 projection만 읽으며, 설정되지 않음, 기록 없음, 실행 중, 성공, 실패, 잠금 거부, 오래된 성공(`STALE`) 및 잘못된 상태 파일을 구분합니다. 성공 상태는 scheduler가 백업 생성과 SQLite integrity check를 마쳤다는 의미입니다. 응답은 시작·완료 UTC 시각, 백업 바이트 크기, 상태와 제한된 실행 이력만 포함하고 백업 파일명·digest·절대 경로는 포함하지 않습니다. 백업 파일 자체에 대한 API 접근은 제공하지 않습니다.
+
+`GET /api/v1/automation/report`는 예약 운영 보고서의 상태만 반환하는 관리자 전용 읽기 API입니다. `report.json` projection에는 상태, 시작·완료 UTC 시각 및 결과 파일 크기만 포함됩니다. 보고서 본문, 경로, digest, 호스트명, 서비스명과 예외 원문은 반환하지 않습니다. 36시간을 넘긴 성공과 2시간 넘게 끝나지 않은 실행은 `STALE`로 투영됩니다.
 # Worker 운영 이력
 
 `GET /api/v1/automation/workers/history?hours=24`는 관리자 인증이 필요한 읽기 전용 API다. `hours`는 1~168로 제한하고 최대 10,000개 표본만 반환한다. 표본마다 Worker 이름, 제한된 상태 값, 표본 UTC 시각, 마지막 heartbeat UTC 시각을 반환한다. 내부 예외, 파일 경로, 환경변수 및 credential은 포함하지 않는다. 전체 기본 수집 간격은 300초, 보관은 30일이다.

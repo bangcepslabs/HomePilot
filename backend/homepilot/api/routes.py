@@ -29,6 +29,7 @@ from homepilot.api.schemas import (
     HistoryResponse,
     HostInfoResponse,
     LoginRequest,
+    OperationsReportStatusResponse,
     PasswordConfirmRequest,
     SystemStatusResponse,
     WorkerHealthHistoryEntry,
@@ -242,6 +243,85 @@ def _read_restore_verification(backup_summary_path) -> BackupRunSummary | None:
             started_at_utc=None,
             finished_at_utc=None,
             backup_size_bytes=None,
+        )
+
+
+def _read_operations_report_status(path) -> OperationsReportStatusResponse:
+    if path is None:
+        return OperationsReportStatusResponse(
+            configured=False,
+            status="NOT_CONFIGURED",
+            started_at_utc=None,
+            finished_at_utc=None,
+            age_seconds=None,
+            report_size_bytes=None,
+        )
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(descriptor, "rb") as stream:
+            metadata = os.fstat(stream.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
+                raise ValueError("invalid operations report status file")
+            payload = json.loads(stream.read(4097))
+    except FileNotFoundError:
+        status_value = "NO_RECORDED_RUN"
+        payload = None
+    except (OSError, ValueError, json.JSONDecodeError):
+        status_value = "STATUS_INVALID"
+        payload = None
+    if payload is None:
+        return OperationsReportStatusResponse(
+            configured=True,
+            status=status_value,
+            started_at_utc=None,
+            finished_at_utc=None,
+            age_seconds=None,
+            report_size_bytes=None,
+        )
+    try:
+        if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+            raise ValueError("unsupported operations report status schema")
+        status_value = payload.get("status")
+        if status_value not in {"RUNNING", "SUCCEEDED", "FAILED"}:
+            raise ValueError("invalid operations report status")
+        started = _parse_status_time(payload.get("started_at_utc"))
+        finished = _parse_status_time(payload.get("finished_at_utc"))
+        raw_size = payload.get("report_size_bytes")
+        if raw_size is not None and (
+            not isinstance(raw_size, int) or isinstance(raw_size, bool) or raw_size < 0
+        ):
+            raise ValueError("invalid operations report size")
+        if status_value == "RUNNING" and (started is None or finished is not None):
+            raise ValueError("invalid running report status")
+        if status_value == "SUCCEEDED" and (
+            started is None or finished is None or raw_size is None
+        ):
+            raise ValueError("invalid successful report status")
+        if status_value == "FAILED" and started is None:
+            raise ValueError("invalid failed report status")
+        now = datetime.now(UTC)
+        reference = finished or started
+        age = max(0, int((now - reference).total_seconds())) if reference else None
+        if status_value == "SUCCEEDED" and age is not None and age > 36 * 60 * 60:
+            status_value = "STALE"
+        elif status_value == "RUNNING" and age is not None and age > 2 * 60 * 60:
+            status_value = "STALE"
+        return OperationsReportStatusResponse(
+            configured=True,
+            status=status_value,
+            started_at_utc=started,
+            finished_at_utc=finished,
+            age_seconds=age,
+            report_size_bytes=raw_size,
+        )
+    except (TypeError, ValueError, OverflowError):
+        return OperationsReportStatusResponse(
+            configured=True,
+            status="STATUS_INVALID",
+            started_at_utc=None,
+            finished_at_utc=None,
+            age_seconds=None,
+            report_size_bytes=None,
         )
 
 
@@ -467,6 +547,13 @@ def system_status(request: Request) -> SystemStatusResponse:
 @api_router.get("/automation/backup", response_model=BackupAutomationStatusResponse)
 def backup_automation_status(request: Request) -> BackupAutomationStatusResponse:
     return _read_backup_automation_summary(request.app.state.settings.backup_automation_status_file)
+
+
+@api_router.get("/automation/report", response_model=OperationsReportStatusResponse)
+def operations_report_status(request: Request) -> OperationsReportStatusResponse:
+    return _read_operations_report_status(
+        request.app.state.settings.operations_report_status_file
+    )
 
 
 @api_router.get("/automation/workers/history", response_model=WorkerHealthHistoryResponse)

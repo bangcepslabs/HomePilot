@@ -844,3 +844,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - fixture E2E에 완료 시각을 포함하고 desktop/mobile 두 브라우저 프로젝트에서 표시를 확인했다. TypeScript typecheck, ESLint, Vitest 44개, production build도 통과했다. Vitest/정적 검사/빌드는 변경 후 실행했고, 날짜 assertion은 화면 포맷에 맞춰 수정한 뒤 E2E 2개를 재실행해 통과했다.
 - 최신 이전 커밋 `4203c1cdd8a250100b789b95372d25ab7e9eabb4`의 Docker 통합·보안 workflow `53098930441`은 전체 성공했다. 기본 CI `53098930450`은 frontend Playwright 단계가 실행 중이며 아직 전체 결과가 확정되지 않았다.
 - 이 작업은 Phase 9 상태 표시의 일부 보완이다. 실제 Ubuntu systemd 및 저장소, 실제 백업 복원, AI Runner 격리, 운영 Docker 권한 경계, 전 캐릭터 공간 상호작용과 Full Soak은 미완료다.
+
+### 2027-01-01 정기 운영 보고서 상태 감시 연결
+
+- `scheduled-report.sh`가 보고서를 생성할 때 `/automation-status/report.json`에 `RUNNING` 및 최종 `SUCCEEDED`/`FAILED` 상태를 원자 기록한다. projection은 schema, 상태, UTC 시작·완료 시각, 결과 크기뿐이며 보고서 본문·경로·digest·실패 원문을 쓰지 않는다. 상태 디렉터리는 기존 Compose에서 read-only로 공유된다.
+- 관리자 전용 `GET /api/v1/automation/report`가 projection을 no-follow regular-file 읽기, 크기 제한, timestamp/type 검증 후 반환한다. 36시간 지난 성공 및 2시간 넘은 실행은 `STALE`; 미구성/미기록/손상 기록은 별도 상태다. Preferences에 상태·시각·경과·크기를 표시한다.
+- 검증: API 계약 25개, 변경 Python Ruff, compileall 통과. fake-Docker scheduled report 격리 테스트에서 성공/실패 전이, mode 0644, 허용된 필드만 기록, lock 경쟁, report projection 검증과 90일 정리가 통과했다. Bash syntax와 Compose config도 통과했다. Frontend typecheck, ESLint, Vitest 44개, production build 및 desktop/mobile Preferences E2E 2개 통과. pytest에서 기존 만료 세션 fixture 관련 SQLAlchemy `SAWarning` 1건이 관찰됐고 이 작업에서 무관한 경고는 바꾸지 않았다.
+- 직전 SHA `8ebf2f1f9312d485479356fa2eaff03b921ecb39`의 기본 CI run `53099621873`과 Docker integration/security run `53099621842`는 전체 성공했다. Full Soak은 수동 조건으로 skip됐다. 이번 정기 보고서 상태 코드 변경의 Linux/전체 보안 CI는 후속 SHA에서 확인한다.
+- 한계: Windows에서 ShellCheck는 실행하지 않았다. systemd timer 실제 설치·실행, Ubuntu 권한/저장소 내구성 및 운영 보고서 스케줄은 미검증이다. 전체 Goal은 계속 진행한다.

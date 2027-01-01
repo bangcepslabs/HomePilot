@@ -65,6 +65,19 @@ wait "$first_pid"
 grep -q 'run was skipped' "$tmp/second.txt"
 [[ "$(wc -l < "$HP_REPORT_LOG")" -eq 1 ]]
 [[ -f "$install_dir/reports/latest.json" ]]
+python3 - "$install_dir/automation-status/report.json" <<'PY'
+import json
+import pathlib
+import stat
+import sys
+
+path = pathlib.Path(sys.argv[1])
+payload = json.loads(path.read_text(encoding="utf-8"))
+assert stat.S_IMODE(path.stat().st_mode) == 0o644
+assert payload["status"] == "SUCCEEDED"
+assert payload["report_size_bytes"] > 0
+assert set(payload) == {"schema_version", "status", "started_at_utc", "finished_at_utc", "report_size_bytes"}
+PY
 [[ -f "$install_dir/reports/homepilot-$recent_stamp.json" ]]
 [[ ! -e "$install_dir/reports/homepilot-$stale_stamp.json" ]]
 [[ -z "$(find "$install_dir/reports" -maxdepth 1 -type f \( -name '.report.*' -o -name '.operations-report.*' -o -name '.latest.*.tmp' \) -print -quit)" ]]
@@ -107,4 +120,14 @@ if "$install_dir/deploy/scripts/scheduled-report.sh" > "$tmp/failure.txt" 2>&1; 
   exit 1
 fi
 grep -q 'command failed' "$tmp/failure.txt"
+python3 - "$install_dir/automation-status/report.json" <<'PY'
+import json
+import pathlib
+import sys
+
+payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+assert payload["status"] == "FAILED"
+assert payload["finished_at_utc"]
+assert payload["report_size_bytes"] is None
+PY
 echo "Scheduled report locking, projection, retention, and failure handling passed."

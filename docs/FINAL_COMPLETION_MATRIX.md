@@ -365,3 +365,9 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 |---|---|---|
 | 격리 복원 검증 시각 UI | 구현 및 로컬 검증 통과 | 예약 백업 카드가 기존 `restore_verification.finished_at_utc`를 표시한다. desktop/mobile Preferences E2E 2개, Vitest 44개, typecheck, ESLint 및 production build 통과. 실제 Ubuntu timer/백업 저장소/복원은 미검증이며 코드 변경 SHA의 원격 기본 CI는 확인 대기 중. |
 | 전체 Goal | 미완료 | AI Runner OS 격리, 운영 Docker 권한 경계 및 Executor, 공간 이동·동적 충돌, 하드웨어 GPU/30FPS, Phase 9 운영 검증 및 Full Soak이 남아 있다. |
+
+### 2027-01-01 정기 운영 보고서 상태
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 보고서 자동화 실행 상태 API/UI | 구현, 로컬 검증 통과 | scheduler가 상태를 별도 최소 projection으로 원자 기록한다. 관리자 전용 API는 경로·본문·digest·오류 원문을 공개하지 않고 freshness/손상 상태를 구분한다. Preferences 상태 카드, API 계약 25개, fake-Docker script test, Bash syntax, Compose config, frontend Vitest 44·typecheck·ESLint·build·desktop/mobile E2E 통과. 새 SHA의 Linux CI는 확인 대기. |
+| 전체 Goal | 미완료 | AI Runner/Executor 운영 경계, 사무실 이동·동적 충돌, 하드웨어 GPU/30FPS, Ubuntu 장기 자동화 검증과 Full Soak이 남아 있다. |
