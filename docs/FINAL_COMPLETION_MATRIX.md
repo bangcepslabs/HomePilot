@@ -552,3 +552,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 ### 2027-01-02 예약 백업 임시 파일 안전성 보완
 
 - 백업 임시 파일을 destination과 같은 디렉터리의 원자적인 mktemp 파일로 생성해 처음부터 0600을 적용한다. 임시 파일은 심볼릭 링크가 아니고 작업 후 남지 않는 것을 격리 테스트에서 확인했다. 운영 환경 파일시스템 검증은 별도 미완료다.
+
+
+### 2027-01-02 예약 백업 수정 SHA 통합 CI
+
+- 코드 SHA 8d356ae3827852e23ada2dcd68c381acd6ba22c1에서 기본 CI [53186049323](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049323), Docker 통합·보안 [53186049259](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049259), Linux Deployment Checks [53186049230](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049230)가 모두 전체 성공했다.
+- 예약 백업 lifecycle, ShellCheck, Docker AuthZ/integration, security scans와 SBOM이 통과했다. 실제 Ubuntu 저장장치, systemd 활성화와 전원 장애 복원은 미검증이다.

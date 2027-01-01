@@ -1115,3 +1115,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - backup.sh의 PID 기반 임시 경로를 같은 대상 디렉터리에서 권한 0600으로 생성하는 mktemp 경로로 교체했다. final backup 생성 전 임시 파일이 예측되거나 기본 umask로 노출되는 창을 줄였다.
 - 격리 scheduled backup test는 실행 중 임시 파일이 정확히 하나 있고 symlink가 아니며 mode 0600인지 확인한 뒤, 종료 후 임시 경로가 남지 않는 것도 검증한다. 전체 격리 테스트와 bash syntax check가 통과했다.
 - 기존 운영 파일은 대상으로 하지 않았다. 파일시스템 구현 및 Ubuntu에서의 실제 내구성은 여전히 미검증이다.
+
+
+### 2027-01-02 예약 백업 지속성 수정 Linux 검증 완료
+
+- 코드 SHA 8d356ae3827852e23ada2dcd68c381acd6ba22c1 기준 기본 CI [53186049323](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049323), Docker 통합·보안 [53186049259](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049259), Linux Deployment Checks [53186049230](https://github.com/bangcepslabs/HomePilot/actions/runs/53186049230)가 모두 전체 성공했다.
+- 기본 CI의 Backend pytest/Ruff/compile, audit, Compose, runtime image scan과 frontend typecheck/lint/Vitest/build/Playwright가 성공했다. Docker workflow의 Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy, CycloneDX SBOM, daemon AuthZ와 Docker integration이 성공했다. Linux workflow의 ShellCheck, 배포 script, isolated lifecycle, egress 차단 및 실제 API browser integration도 성공했다.
+- Windows 격리 fixture와 Linux CI가 검증한 것은 코드/호출 흐름이다. 실제 Ubuntu 디스크의 crash behavior와 systemd timer 설치·운영은 확인하지 않았다. 이전 사용자 작업 및 검증 artifact는 계속 보존한다. 전체 Goal은 미완료다.
