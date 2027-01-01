@@ -343,6 +343,7 @@ test("실제 수집기·SQLite·CharacterState API가 가상 사무실 이동에
   await page.getByTestId("office-service-phase8-office-fixture").click();
   await expect(page.locator("[data-health-state=STALE]")).toHaveAttribute("data-health-state", "STALE");
   await expect(page.locator(".office-facts")).toContainText("STALE");
+  await expect(page.locator(".office-recent").first()).toContainText("관측 데이터 오래됨");
   await page.screenshot({ path: join(evidence, "phase8-live-office-stale-desktop.png"), fullPage: true, style: ".user-chip { visibility: hidden !important; }" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
