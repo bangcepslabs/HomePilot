@@ -1216,3 +1216,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - API는 허용된 필드만 포징하고 UI는 최근 5건을 표시한다. 실패 이력 표시와 재실행 후 이력 유지를 검증했다.
 - 검증: `tests/scheduled_report.sh`, backend API 계약 테스트 25개, Ruff, compileall, frontend typecheck/ESLint/Vitest 62개/production build, Preferences desktop/mobile Playwright 2개 통과.
 - 이 결과는 로컬 fixture 검증이다. 전체 Linux CI, 전체 Git 이력 Gitleaks, Trivy DB revision 확인 및 Full Soak을 대체하지 않는다. 전체 Goal은 계속 미완료이며 운영 권한 경계, Ubuntu 확인 및 기존 장기 Soak 잔여 항목은 유지한다.
+
+### 2027-01-02 가상 사무실 WebGL 런타임 장애 대체 화면
+
+- Pixi canvas가 초기화된 뒤 `webglcontextlost` 이벤트를 받으면 ticker를 멈추고 기존 접근 가능한 서비스 목록 대체 화면으로 전환하도록 연결했다. component unmount 때 context-loss listener도 제거한다.
+- 데스크톱과 모바일 Chromium에서 실제 office 페이지를 연 뒤 canvas context-loss 이벤트를 발생시켜 사무실 canvas가 빠지고 서비스 목록 대체 화면이 나타나는 것을 확인했다. 이 검증은 fixture API 및 브라우저 이벤트 시뮬레이션이며 GPU 드라이버 장애나 실제 장치 context 복원 능력을 입증하지 않는다.
+- 변경 전 Playwright 검사는 fallback 부재로 실패했고, 수정 후 두 viewport에서 통과했다. Frontend TypeScript typecheck, ESLint, Vitest 62개 및 production build도 통과했다.
+- 전체 제품 Goal은 미완료다. 실제 GPU, 장기 성능, 운영 서비스 데이터 및 Linux/CI의 이번 변경 SHA 검증은 아직 확인하지 않았다.

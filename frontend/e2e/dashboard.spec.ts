@@ -195,6 +195,9 @@ test("virtual office shows registered services, keeps stale separate, and provid
   mkdirSync("../artifacts/verification/autonomous/office-placement", { recursive: true });
   await page.screenshot({ path: `../artifacts/verification/autonomous/office-placement/office-fixture-${test.info().project.name}.png`, fullPage: true });
   if (test.info().project.name === "mobile") expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.locator("canvas").evaluate((canvas) => canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true })));
+  await expect(page.getByTestId("office-canvas-fallback")).toBeVisible();
+  await expect(page.getByTestId("office-canvas")).toHaveCount(0);
 });
 
 test("idle office character breathes while stationary and pauses for reduced motion", async ({ page }) => {
