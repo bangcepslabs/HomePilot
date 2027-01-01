@@ -434,4 +434,11 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 
 | 항목 | 상태 | 증거 / 한계 |
 |---|---|---|
-| FastAPI/SQLite 실제 freshness 만료 및 가상 사무실 STALE projection | 격리 브라우저 E2E 통과 | DATA_STALE, host STALE, character activity UNKNOWN, 미관측 서비스 UNKNOWN, 회복 event 없음을 확인. JSON 및 desktop/mobile PNG는 \artifacts/verification/phase8/integration/에 보존. 운영 adapter 및 장기 observation은 미검증.
+| FastAPI/SQLite 실제 freshness 만료 및 가상 사무실 STALE projection | 격리 브라우저 E2E 통과 | DATA_STALE, host STALE, character activity UNKNOWN, 미관측 서비스 UNKNOWN, 회복 event 없음을 확인. JSON 및 desktop/mobile PNG는 artifacts/verification/phase8/integration/에 보존. 운영 adapter 및 장기 observation은 미검증.
+
+
+### TEST-only Recovery Executor transport
+
+| Item | Status | Evidence / limit |
+|---|---|---|
+| Separate TEST process, independent allowlists and durable replay connection | Local implementation/checks ready; Linux process integration CI pending | TEST mode only, loopback only. Linux test uses a fake mTLS endpoint, fixed restart route and replay rejection after process restart. Windows skips this test because OpenSSL is unavailable. OS sandbox, daemon authorization boundary and operational enablement remain incomplete. |

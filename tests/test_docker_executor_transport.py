@@ -1,6 +1,12 @@
 import json
+import os
+import socket
 import ssl
+import subprocess
+import sys
+import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -9,6 +15,25 @@ from homepilot.services.executor_boundary import ExecutorAction, ExecutorEnvelop
 
 CONTAINER_ID = "abcdef0123456789"
 FINGERPRINT = "a" * 64
+
+
+def test_executor_process_refuses_to_start_outside_test_mode():
+    environment = os.environ.copy()
+    environment["HOMEPILOT_EXECUTOR_PROCESS_MODE"] = "PRODUCTION"
+    repository_root = Path(__file__).resolve().parents[1]
+    environment["PYTHONPATH"] = str(repository_root / "backend")
+    result = subprocess.run(
+        [sys.executable, "-m", "homepilot.services.executor_process"],
+        cwd=repository_root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
+
+    assert result.returncode == 78
+    assert result.stderr.strip() == "executor_process_test_mode_required"
 
 
 class FakeResponse:
@@ -207,16 +232,10 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
     import shutil
     import subprocess
     import threading
-    from http.client import HTTPSConnection
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    from homepilot.services.executor_boundary import (
-        ExecutorRequestGuard,
-        SignedControllerApprovalVerifier,
-        SQLiteReplayStore,
-        sign,
-    )
-    from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH, serve_executor
+    from homepilot.services.executor_boundary import sign
+    from homepilot.services.executor_transport import EXECUTOR_ACTION_PATH
 
     if shutil.which("openssl") is None:
         pytest.skip("OpenSSL is required to create isolated TLS certificates")
@@ -360,38 +379,74 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         encoding="utf-8",
     )
     allowlist_path.chmod(0o600)
-
-    transport_errors = []
-
-    class DiagnosticHTTPSConnection(HTTPSConnection):
-        def connect(self):
-            try:
-                super().connect()
-            except Exception as exc:
-                # Test-only diagnostics; production transport keeps ambiguous
-                # outcomes deliberately opaque and never logs TLS material.
-                transport_errors.append(f"{type(exc).__name__}: {exc}")
-                raise
-
-    docker_executor = DockerTLSExecutor.from_files(
-        f"https://127.0.0.1:{server.server_port}",
-        ca_file=str(ca_cert),
-        client_cert_file=str(client_cert),
-        client_key_file=str(client_key),
-        allowlist_file=str(allowlist_path),
-        timeout_seconds=2,
-        connection_factory=DiagnosticHTTPSConnection,
+    executor_allowlist_path = tmp_path / "executor-targets.json"
+    executor_allowlist_path.write_text(
+        json.dumps(
+            [
+                {
+                    "compose_project": "fixture-lab",
+                    "service_id": "web",
+                    "fingerprint": FINGERPRINT,
+                }
+            ]
+        ),
+        encoding="utf-8",
     )
+    executor_allowlist_path.chmod(0o600)
+
     controller_key = b"isolated-controller-key-material-32-bytes"
-    guard = ExecutorRequestGuard(
-        key=controller_key,
-        allowed_targets={("fixture-lab", "web"): FINGERPRINT},
-        replay_store=SQLiteReplayStore(str(tmp_path / "executor-replay.sqlite3")),
-        approval_verifier=SignedControllerApprovalVerifier(),
+    key_file = tmp_path / "controller.key"
+    key_file.write_bytes(controller_key)
+    key_file.chmod(0o600)
+    replay_db = tmp_path / "executor-replay.sqlite3"
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        executor_port = probe.getsockname()[1]
+
+    process_env = os.environ.copy()
+    process_env.update(
+        {
+            "HOMEPILOT_EXECUTOR_PROCESS_MODE": "TEST",
+            "HOMEPILOT_EXECUTOR_LISTEN_PORT": str(executor_port),
+            "HOMEPILOT_EXECUTOR_HMAC_KEY_FILE": str(key_file),
+            "HOMEPILOT_EXECUTOR_REPLAY_DB": str(replay_db),
+            "HOMEPILOT_EXECUTOR_TARGET_ALLOWLIST_FILE": str(executor_allowlist_path),
+            "HOMEPILOT_EXECUTOR_DOCKER_ENDPOINT": f"https://127.0.0.1:{server.server_port}",
+            "HOMEPILOT_EXECUTOR_DOCKER_CA_FILE": str(ca_cert),
+            "HOMEPILOT_EXECUTOR_DOCKER_CERT_FILE": str(client_cert),
+            "HOMEPILOT_EXECUTOR_DOCKER_KEY_FILE": str(client_key),
+            "HOMEPILOT_EXECUTOR_DOCKER_ALLOWLIST_FILE": str(allowlist_path),
+            "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "backend"),
+        }
     )
-    guarded_server = serve_executor(guard, docker_executor)
-    guarded_thread = threading.Thread(target=guarded_server.serve_forever, daemon=True)
-    guarded_thread.start()
+
+    def start_executor_process():
+        process = subprocess.Popen(
+            [sys.executable, "-m", "homepilot.services.executor_process"],
+            cwd=Path(__file__).resolve().parents[1],
+            env=process_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and process.poll() is None:
+            try:
+                with http.client.HTTPConnection(
+                    "127.0.0.1", executor_port, timeout=0.2
+                ) as connection:
+                    connection.request("GET", "/health")
+                    response = connection.getresponse()
+                    if response.status == 200 and json.loads(response.read()) == {"status": "ok"}:
+                        return process
+            except OSError:
+                time.sleep(0.05)
+        process.terminate()
+        process.wait(timeout=2)
+        raise AssertionError("isolated executor process did not become ready")
+
+    def stop_executor_process(process):
+        process.terminate()
+        process.wait(timeout=3)
 
     command = envelope(ExecutorAction.RESTART, mode="AUTOMATIC")
     request_body = json.dumps(
@@ -403,7 +458,7 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
 
     def send(payload):
         connection = http.client.HTTPConnection(
-            "127.0.0.1", guarded_server.server_port, timeout=3
+            "127.0.0.1", executor_port, timeout=3
         )
         try:
             connection.request(
@@ -417,16 +472,20 @@ def test_from_files_uses_verified_mutual_tls_and_fixed_restart_route(tmp_path):
         finally:
             connection.close()
 
+    process = start_executor_process()
     try:
-        assert send(request_body) == (200, {"result": "executed"}), transport_errors
+        assert send(request_body) == (200, {"result": "executed"})
         docker_route = f"/v1.41/containers/{CONTAINER_ID}/restart?t=10"
         assert Handler.requested == [docker_route]
+    finally:
+        stop_executor_process(process)
+
+    process = start_executor_process()
+    try:
         assert send(request_body) == (403, {"result": "denied", "reason": "policy_rejected"})
         assert Handler.requested == [docker_route]
     finally:
-        guarded_server.shutdown()
-        guarded_server.server_close()
-        guarded_thread.join(timeout=2)
+        stop_executor_process(process)
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
