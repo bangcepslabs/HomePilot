@@ -133,7 +133,9 @@ class DockerTLSExecutor:
                 )
             # On POSIX, pass stable references to the already verified open files.
             # Reopening the original names after lstat would reintroduce a path swap.
-            if os.name != "nt" and os.path.isdir("/proc/self/fd"):
+            if os.name != "nt":
+                if not os.path.isdir("/proc/self/fd"):
+                    raise ValueError("stable TLS file descriptors are unavailable")
                 ca_source = f"/proc/self/fd/{opened['ca']}"
                 cert_source = f"/proc/self/fd/{opened['certificate']}"
                 key_source = f"/proc/self/fd/{opened['private_key']}"

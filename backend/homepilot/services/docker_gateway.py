@@ -82,7 +82,9 @@ def daemon_tls_context(
             ("private_key", key_file, True),
         ):
             opened[label] = _open_verified_tls_file(value, private=private)
-        if os.name != "nt" and os.path.isdir("/proc/self/fd"):
+        if os.name != "nt":
+            if not os.path.isdir("/proc/self/fd"):
+                raise ValueError("stable Docker daemon TLS descriptors are unavailable")
             ca_source = f"/proc/self/fd/{opened['ca']}"
             cert_source = f"/proc/self/fd/{opened['certificate']}"
             key_source = f"/proc/self/fd/{opened['private_key']}"
