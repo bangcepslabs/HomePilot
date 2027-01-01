@@ -252,6 +252,7 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
   // Mobile DPR 3 software rendering can make the unchanged 8 x 1-second
   // observations take longer than two minutes on a hosted runner.
   test.setTimeout(180_000);
+  const evidenceDirectory = process.env.HOMEPILOT_RENDER_EVIDENCE_DIR ?? "../artifacts/verification/product/office-performance";
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/demo/office");
@@ -338,8 +339,8 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
         jsHeapTotalBytes: after.get("JSHeapTotalSize") ?? null,
       });
     }
-    mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
-    await page.screenshot({ path: `../artifacts/verification/product/office-performance/${services}-services-${testInfo.project.name}.png`, fullPage: true });
+    mkdirSync(evidenceDirectory, { recursive: true });
+    await page.screenshot({ path: `${evidenceDirectory}/${services}-services-${testInfo.project.name}.png`, fullPage: true });
     scenarios.push({ services, rendererResolution, samples });
   }
   const devicePixelRatio = await page.evaluate(() => window.devicePixelRatio);
@@ -357,8 +358,8 @@ test("virtual office records comparable 5, 10 and 30 service renderer samples", 
     maxFpsConfigured: 30,
     scenarios,
   };
-  mkdirSync("../artifacts/verification/product/office-performance", { recursive: true });
-  writeFileSync(`../artifacts/verification/product/office-performance/rendering-${testInfo.project.name}.json`, `${JSON.stringify(evidence, null, 2)}\n`);
+  mkdirSync(evidenceDirectory, { recursive: true });
+  writeFileSync(`${evidenceDirectory}/rendering-${testInfo.project.name}.json`, `${JSON.stringify(evidence, null, 2)}\n`);
   expect(scenarios).toHaveLength(3);
   expect(scenarios.every((scenario) => scenario.samples.every((sample) => Number.isFinite(sample.fps) && sample.fps > 0))).toBe(true);
 });

@@ -994,3 +994,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 가상 사무실은 서비스 목록 인덱스로 기본 좌석을 계산해, 서비스가 추가되거나 정렬 순서가 바뀌면 저장되지 않은 기존 캐릭터 좌석이 이동할 수 있었다. 기존 사용자 지정 순서를 유지하면서 신규 서비스 ID를 뒤에 추가해 기존 서비스의 배치를 안정화했다. 좌석은 계속 현재 열 수 설정으로 계산하며, 사용자가 직접 저장한 좌표는 그대로 우선 적용한다.
 - Vitest 50개, TypeScript typecheck, ESLint, production build가 통과했다. 데스크톱/모바일 Chromium fixture E2E에서 초기 서비스 순서 저장, 수동 좌석 이동 후 재로드, API 목록의 앞쪽에 신규 서비스 삽입, 기존 ID 순서와 좌석 유지 및 새 서비스의 뒤쪽 배치를 확인했다. 이는 fixture 검증이며 실제 서비스 추가 API 호출은 포함하지 않는다.
 - 전체 Goal은 미완료다. 임의 사용자 배치의 전체 이동 충돌, 업무 기반 방 이동, 실제 GPU/안정적인 30FPS, 운영 Docker 권한 경계, Ubuntu 운영 검증, Full Soak은 남아 있다.
+
+### 2027-01-01 SwiftShader 30서비스 픽셀 예산 실험
+
+- 기존 1,000,000px 프로파일과 30서비스 장면만 850,000px로 제한한 프로파일을 같은 Windows Chromium SwiftShader에서 비교했다. 각 viewport에서 5/10/30서비스를 측정하고 장면별 8회 × 1초 표본을 수집했다. 기존 증거를 덮어쓰지 않고 `artifacts/verification/experiments/office-render-pixel-850k/`에 JSON과 desktop/mobile PNG를 저장했다.
+- 30서비스 renderer resolution은 0.8010→0.7385였다. 평균 frame time은 desktop 34.0288→33.9950ms, mobile 34.5313→34.4450ms로 사실상 차이가 없었고 두 설정 모두 최대 표본 100ms였다. 브라우저 전체 프로세스 CPU 표본 평균은 604.7→530.0%(desktop), 604.7→533.4%(mobile)로 낮았지만 단일 측정이며 SwiftShader 결과라 성능 이득의 안정성을 입증하지 못한다.
+- 화질 밀도 손실에 비해 30FPS 달성에 필요한 frame time 개선이 없어 850,000px 설정은 적용하지 않고 기존 1,000,000px 상한을 유지한다. 실제 GPU와 저사양 기기 검증은 남는다.

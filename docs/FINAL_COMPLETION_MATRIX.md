@@ -446,3 +446,7 @@ Worker history ?? ??? ?? Backend ??? 211 passed, 1 Linux-only skipped?? frontend
 ### 보완 검증: 서비스 추가 시 기존 캐릭터 배치 안정성
 
 기존 서비스 ID 순서를 브라우저 설정에 유지하고 새 ID를 끝에 추가한다. 좌석 계산은 열 수 설정과 사용자가 저장한 좌표를 계속 반영한다. Desktop/mobile E2E에서 서비스 API 목록 재정렬과 앞쪽 삽입 후 기존 순서/좌석 보존 및 신규 서비스 자동 배치를 확인했다. 실제 backend 등록 API를 거친 브라우저 추가 흐름과 전체 임의 배치 collision은 미검증이다.
+
+### 렌더러 픽셀 예산 실험
+
+Windows Chromium SwiftShader에서 30서비스를 1,000,000px와 850,000px 예산으로 각각 8×1초 표본 비교했다. renderer resolution은 0.8010→0.7385였고 frame mean은 desktop 34.0288→33.9950ms, mobile 34.5313→34.4450ms로 유의미한 개선이 없었다. 브라우저 전체 process CPU 표본 평균은 낮아졌으나 단일 환경 측정이다. 화질 저하 대비 frame-time 이득이 없어 기존 예산을 유지한다. JSON/PNG는 `artifacts/verification/experiments/office-render-pixel-850k/`에 있다.
