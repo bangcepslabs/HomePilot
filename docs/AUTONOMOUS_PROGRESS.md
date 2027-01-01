@@ -1198,5 +1198,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - Linux `prlimit` 경계에 자식 프로세스 상한 `RLIMIT_NPROC=32`를 추가했다. 기존 address-space, CPU 시간, 파일 크기, 열린 파일, core dump 한도와 함께 bubblewrap 안에서 적용되도록 연결했다.
 - 격리 Linux probe가 `/proc`의 커널 제한값을 직접 읽어 프로세스 한도도 검증하도록 보강했다. 이 경계는 AI Runner의 선택 실행 경로에만 적용되고 실제 AI 호출은 하지 않는다.
-- Windows 로컬 pytest 수집은 SQLAlchemy 미설치, Ruff 실행은 Ruff 미설치로 수행되지 않았다. `py_compile` 및 `git diff --check`는 통과했다. 최신 변경의 실제 Linux 커널 probe와 전체 CI 결과는 push 후 확인한다.
+- 코드 SHA `5a22916874ec7f204b19e4cd5ba1fd593a276b8b`의 Linux Deployment Checks [53203140162](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140162), 기본 CI [53203140210](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140210), Docker integration/security [53203140220](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140220)가 모두 전체 성공했다. Linux bubblewrap probe가 `RLIMIT_NPROC=32`를 포함한 제한값을 확인했고, pytest/Ruff/compileall/audit/Compose/Trivy, frontend 전체 Playwright, Docker/AuthZ 및 SBOM 단계가 통과했다. Docker workflow의 full-soak job은 수동 실행 전용이라 skip 상태이며 이번에 실행하지 않았다.
 - 운영 AI Runner는 계속 비활성이다. 전체 Goal은 미완료다.

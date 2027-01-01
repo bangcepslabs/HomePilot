@@ -632,4 +632,4 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 증거 / 제한 |
 |---|---|---|
-| Bubblewrap 자식 프로세스 상한 | 코드 및 Linux probe 보강, 최신 CI 확인 대기 | `prlimit --nproc=32`를 추가하고 Linux probe가 `RLIMIT_NPROC` 값을 확인하도록 연결했다. 실제 최신 SHA에서 Linux runner 결과를 확보하기 전까지 OS 경계 검증 완료로 확정하지 않는다. 운영 AI 호출은 비활성 상태다. |
+| Bubblewrap 자식 프로세스 상한 | 격리 Linux runner 통과 | 코드 SHA `5a22916874ec7f204b19e4cd5ba1fd593a276b8b`, Linux Deployment Checks [53203140162](https://github.com/bangcepslabs/HomePilot/actions/runs/53203140162)에서 `RLIMIT_NPROC=32`를 포함한 커널 제한 probe 성공. 이 결과는 격리된 runner의 OS sandbox 증거이며 운영 AI 호출 또는 Ubuntu 운영 활성화 증거는 아니다. |
