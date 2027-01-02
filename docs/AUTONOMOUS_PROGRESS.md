@@ -1325,3 +1325,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - SHA `f021784f3f65a262e9914cd7dc86733d544ce38c` 기본 CI [53252355229](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355229)와 Linux deployment [53252355160](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355160)은 성공했다. Docker integration/security [53252355194](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355194)는 security job의 기존 Gitleaks 4건과 컨테이너 재생성 조건 timeout으로 실패했다. AuthZ, Trivy, SBOM 및 30개 120초 freshness 단계는 성공했다.
 - Docker evidence `artifacts/verification/phase8/docker-integration-run-53252355194/docker-integration.json`에서 freshness sample 24건, stale 0, 누락 0, max age 10.019초를 확인했다. 삭제 후 컨테이너 재생성은 완료됐으나 새 컨테이너가 projection에 나타나지 않았다. 다음 격리 검증에는 daemon 상태와 projection 결과를 제한된 진단값으로 기록한다.
 - 로컬 전체 backend pytest 265 passed, 4 skipped. Skip은 Linux-only bubblewrap/Docker AuthZ 및 OpenSSL 조건에 따른다. 전체 Goal과 Full Soak은 미완료다.
+
+### 2027-01-02 Docker API allowlist 격리 통합 재검증
+
+- 진단 보강 SHA `fb0af19b76d72e196fcac1b1c239b72189b4a8a9` 기본 CI [53253381676](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381676) 전체 성공. Backend tests, Ruff, compileall, runtime/dev pip-audit, frontend typecheck/ESLint/Vitest/build/Playwright 및 offline E2E가 성공했다.
+- Docker integration/security run [53253381640](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381640)에서 Docker daemon integration, AuthZ integration, runtime/Collector Trivy 및 CycloneDX SBOM job은 성공했다. 통합 script의 5/10/30 API p95는 6.036/6.423/6.393ms이며 30개 컨테이너 120.157초 측정에서 stale 0, 누락 0, 최대 관측 age 10.025초였다. 제거·재생성 뒤 논리 ID 유지도 통과했다.
+- Docker workflow 전체 conclusion은 Gitleaks가 기존 4개 과거 finding을 검출해 failure다. 검사 예외/allowlist/history rewrite는 하지 않았다. 90분 Full Soak은 skip 상태로 미완료다. 이 통합 증거는 GitHub-hosted 격리 Docker daemon 대상이며 운영 daemon 권한 경계 해결을 뜻하지 않는다.
