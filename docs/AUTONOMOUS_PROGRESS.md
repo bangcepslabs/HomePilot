@@ -1490,3 +1490,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Docker workflow 전체는 실패했다. Gitleaks full-history는 394 commits에서 기존 8개 finding을 보고했다. Trivy 0.77.0 결과에 High/Critical finding은 없었지만 DB SHA-256이 직전 run과 같고 `NextUpdate=2027-01-01`인 stale DB를 가져와 freshness gate가 실패했다. runtime/Collector SBOM은 생성됐다. Full Soak은 skip됐다.
 - 예약 백업 CLI는 API와 동일한 stale 임계값으로 동작한다. 오래된 성공과 정체된 RUNNING을 `STALE`과 exit 1로 표시하고 별도의 freshness 사유를 출력한다. 마지막 사유 문구 조정은 local `bash tests/scheduled_backup_lock.sh`, `bash -n`, `git diff --check`에서 확인했으며 해당 문구만 바뀐 뒤의 Linux job은 미실행이다.
 - 전체 Goal은 미완료다. Gitleaks 전체 이력 및 Trivy DB freshness 해결, 90분 soak, virtual office 잔여 동작/시각 작업과 운영 검증이 남아 있다.
+
+### 2027-01-02 예약 백업 CLI 최신 SHA 최종 workflow 확인
+
+- SHA `4ef589b5a846b21ad058f4187e07cae31299e1bb`의 기본 CI [run 53278493959](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493959)가 전체 성공했다. Backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose, runtime 이미지 검사와 frontend audit, typecheck, ESLint, Vitest, build, Playwright 및 offline E2E가 모두 끝났다.
+- 같은 SHA Linux deployment [run 53278493876](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493876)는 전체 성공했다. 배포/lifecycle, Linux ShellCheck, 격리 권한 및 egress 검증이 포함된다.
+- Docker integration/security [run 53278493895](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493895)에서 Docker daemon 통합과 disposable AuthZ daemon job은 성공했다. workflow 전체는 Gitleaks full-history와 Trivy DB freshness gate에서 실패했으며 Full Soak은 skip됐다. Gitleaks는 기존 8개 finding을 유지했고 검사 예외는 추가하지 않았다. Trivy가 보고한 High/Critical 수치만으로 만료된 DB를 최신 보안 검증으로 취급하지 않는다.
+- 이 결과는 최신 기본 및 Linux deployment workflow 통과 증거다. 전체 Docker/security gate와 Full Soak은 미완료이며 전체 Goal은 계속 미완료다.

@@ -777,6 +777,15 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 예약 백업 상태 모니터링 CLI | Linux lifecycle 및 로컬 회귀 검증 | 36시간 지난 성공과 2시간 지난 RUNNING을 `STALE`/exit 1로 표시하며 API threshold와 일치한다. Linux deployment run `53277323243` isolated lifecycle, ShellCheck 및 retention 검증이 통과했다. 후속 local 문구 명확화는 `bash tests/scheduled_backup_lock.sh`로 통과했으며 그 문자열 수정 뒤의 Linux run은 아직 없다. |
 | Full Soak / 전체 Goal | 미완료 | Full Soak은 skip됐다. 운영 권한 경계, 제품 잔여 기능 및 장기 검증도 완료되지 않았다. |
 
+### 2027-01-02 최신 예약 백업 CLI workflow 상태
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| SHA `4ef589b5a846b21ad058f4187e07cae31299e1bb` 기본 CI | 전체 성공 | [run 53278493959](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493959). Backend pytest, Ruff, compileall, runtime/dev pip-audit, Compose, runtime image scan, frontend audit/typecheck/ESLint/Vitest/build/Playwright/offline E2E 전체 job이 성공했다. |
+| 같은 SHA Linux deployment checks | 전체 성공 | [run 53278493876](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493876). Linux ShellCheck 및 배포·격리 lifecycle 검증이 성공했다. |
+| 같은 SHA Docker integration/security | workflow 실패, 개별 Docker 통합/AuthZ 성공 | [run 53278493895](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493895). Docker 통합과 disposable AuthZ daemon job은 성공했다. 전체 이력 Gitleaks의 기존 8개 탐지와 Trivy DB freshness 실패로 전체 workflow는 실패했고 Full Soak은 skip됐다. 검사 예외는 추가하지 않았다. |
+| 전체 Goal | 미완료 | 운영 Docker 권한 경계, Ubuntu/실제 외부 연동, 사무실 공간 상호작용 및 전체 충돌 검증, 안정적 30FPS와 최신 구성 Full Soak이 남아 있다. |
+
 ### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측
 
 | 항목 | 상태 | 근거 / 남은 검증 |
