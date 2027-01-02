@@ -592,6 +592,10 @@ def docker_containers(
                 raise ValueError("invalid collector quality")
             container_count = payload.get("container_count")
             refresh_duration_ms = payload.get("refresh_duration_ms")
+            refresh_failures_total = payload.get("refresh_failures_total", 0)
+            consecutive_refresh_failures = payload.get("consecutive_refresh_failures", 0)
+            last_refresh_error = payload.get("last_refresh_error")
+            error_categories = {"TIMEOUT", "TRANSPORT_ERROR", "PROJECTION_ERROR", "INTERNAL_ERROR"}
             if container_count is not None and (
                 isinstance(container_count, bool)
                 or not isinstance(container_count, int)
@@ -611,6 +615,18 @@ def docker_containers(
                     raise ValueError("invalid collector duration")
             if container_count is not None and container_count != len(items):
                 raise ValueError("collector count does not match projection")
+            for counter in (refresh_failures_total, consecutive_refresh_failures):
+                if (
+                    isinstance(counter, bool)
+                    or not isinstance(counter, int)
+                    or not 0 <= counter <= 2**63 - 1
+                ):
+                    raise ValueError("invalid collector failure diagnostics")
+            if last_refresh_error is not None and (
+                not isinstance(last_refresh_error, str)
+                or last_refresh_error not in error_categories
+            ):
+                raise ValueError("invalid collector failure category")
             request.app.state.docker_collector_status = (
                 "STALE"
                 if quality == "STALE"
@@ -624,6 +640,9 @@ def docker_containers(
                 "observed_at": payload.get("observed_at"),
                 "container_count": container_count,
                 "refresh_duration_ms": refresh_duration_ms,
+                "refresh_failures_total": refresh_failures_total,
+                "consecutive_refresh_failures": consecutive_refresh_failures,
+                "last_refresh_error": last_refresh_error,
                 "items": items[offset : offset + limit],
                 "registered_services": [
                     _serialize(item, _latest(session, item.id)) for item in candidates

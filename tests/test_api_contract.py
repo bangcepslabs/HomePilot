@@ -631,6 +631,9 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "observed_at": "2026-12-21T00:00:00Z",
             "container_count": 1,
             "refresh_duration_ms": 234.5,
+            "refresh_failures_total": 3,
+            "consecutive_refresh_failures": 1,
+            "last_refresh_error": "TRANSPORT_ERROR",
             "items": [{
                 "container_name": "sample",
                 "execution_state": "RUNNING",
@@ -660,6 +663,14 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "container_count": 1,
             "items": [{"container_name": "sample", "cpu_percent": True}],
         },
+        {
+            "source": "DOCKER_COLLECTOR",
+            "quality": "STALE",
+            "refresh_failures_total": 1,
+            "consecutive_refresh_failures": 1,
+            "last_refresh_error": ["secret-bearing-error-message"],
+            "items": [],
+        },
     ]
     monkeypatch.setattr(
         "homepilot.api.service_routes.urlopen",
@@ -683,6 +694,7 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
         malformed_diagnostic = client.get("/api/v1/docker/containers")
         mismatched_count = client.get("/api/v1/docker/containers")
         malformed_metric = client.get("/api/v1/docker/containers")
+        malformed_error = client.get("/api/v1/docker/containers")
 
     assert unknown.json()["source"] == "UNAVAILABLE"
     assert unknown.json()["quality"] == "UNKNOWN"
@@ -696,11 +708,16 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert "must-not-leak" not in stale.text
     assert stale.json()["container_count"] == 1
     assert stale.json()["refresh_duration_ms"] == 234.5
+    assert stale.json()["refresh_failures_total"] == 3
+    assert stale.json()["consecutive_refresh_failures"] == 1
+    assert stale.json()["last_refresh_error"] == "TRANSPORT_ERROR"
     assert malformed_shape.json()["source"] == "UNAVAILABLE"
     assert malformed_shape.json()["quality"] == "NOT_CONFIGURED"
     assert malformed_diagnostic.json()["source"] == "UNAVAILABLE"
     assert mismatched_count.json()["source"] == "UNAVAILABLE"
     assert malformed_metric.json()["source"] == "UNAVAILABLE"
+    assert malformed_error.json()["source"] == "UNAVAILABLE"
+    assert "secret-bearing" not in malformed_error.text
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:

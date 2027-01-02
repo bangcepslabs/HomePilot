@@ -140,6 +140,9 @@ class ProjectionCache:
         self._items: list[dict] | None = None
         self._observed_at: datetime | None = None
         self._refresh_duration_ms: float | None = None
+        self._refresh_failures_total = 0
+        self._consecutive_refresh_failures = 0
+        self._last_refresh_error = None
 
     def update(
         self,
@@ -151,6 +154,23 @@ class ProjectionCache:
             self._items = [dict(item) for item in items]
             self._observed_at = observed_at or datetime.now(UTC)
             self._refresh_duration_ms = refresh_duration_ms
+            self._consecutive_refresh_failures = 0
+            self._last_refresh_error = None
+
+    def record_refresh_failure(self, error: Exception) -> None:
+        """Keep bounded diagnostics without retaining exception text or request data."""
+        if isinstance(error, TimeoutError):
+            category = "TIMEOUT"
+        elif isinstance(error, OSError):
+            category = "TRANSPORT_ERROR"
+        elif isinstance(error, RuntimeError):
+            category = "PROJECTION_ERROR"
+        else:
+            category = "INTERNAL_ERROR"
+        with self._lock:
+            self._refresh_failures_total += 1
+            self._consecutive_refresh_failures += 1
+            self._last_refresh_error = category
 
     def snapshot(self, now: datetime | None = None) -> dict:
         checked_at = now or datetime.now(UTC)
@@ -158,6 +178,9 @@ class ProjectionCache:
             items = None if self._items is None else [dict(item) for item in self._items]
             observed_at = self._observed_at
             refresh_duration_ms = self._refresh_duration_ms
+            refresh_failures_total = self._refresh_failures_total
+            consecutive_refresh_failures = self._consecutive_refresh_failures
+            last_refresh_error = self._last_refresh_error
 
         if items is None or observed_at is None:
             return {
@@ -166,6 +189,9 @@ class ProjectionCache:
                 "observed_at": None,
                 "age_seconds": None,
                 "refresh_duration_ms": None,
+                "refresh_failures_total": refresh_failures_total,
+                "consecutive_refresh_failures": consecutive_refresh_failures,
+                "last_refresh_error": last_refresh_error,
                 "container_count": 0,
                 "items": [],
             }
@@ -178,6 +204,9 @@ class ProjectionCache:
             "observed_at": observed_at,
             "age_seconds": round(age_seconds, 3),
             "refresh_duration_ms": refresh_duration_ms,
+            "refresh_failures_total": refresh_failures_total,
+            "consecutive_refresh_failures": consecutive_refresh_failures,
+            "last_refresh_error": last_refresh_error,
             "container_count": len(items),
             "items": items,
         }
@@ -196,9 +225,9 @@ def refresh_loop(cache: ProjectionCache, stop_event: threading.Event) -> None:
         try:
             refresh_projection(cache)
             refreshed = True
-        except Exception:
+        except Exception as error:
             # Preserve the last observation. snapshot() marks it STALE by age.
-            pass
+            cache.record_refresh_failure(error)
         # Keep successful refreshes on a fixed cadence. Sleeping a full interval
         # after a slow Docker round-trip needlessly makes the cached projection stale.
         # Failed refreshes retain the bounded retry delay to avoid hammering a daemon.

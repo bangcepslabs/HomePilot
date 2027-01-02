@@ -1435,3 +1435,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 최신 Docker 통합·보안 [run 53270158868](https://github.com/bangcepslabs/HomePilot/actions/runs/53270158868)은 Docker integration freshness assertion, Trivy DB stale gate 및 전체 이력 Gitleaks 때문에 실패했다. AuthZ daemon job은 성공했다. Full Soak은 skip됐다.
 - Docker freshness 실패 표본은 `artifacts/verification/phase8/docker-integration-run-53270158868/docker-integration.json`에 보존했다. 30개 대상에서 23개 표본 중 마지막 1개가 `STALE`, 최대 관측 나이 19.678초, refresh duration 표시는 약 10.06초였다. 앞선 run 53267851527 및 53268671136의 freshness 구간은 성공했다. 이 차이를 runner 변동으로 단정하지 않고 실제 간헐 freshness 공백으로 유지한다.
 - 기존 코드 경로가 전체 refresh 실패를 fail-closed 처리하고 stale을 반환하는 동작은 바꾸지 않았다. 15초 stale 기준 또는 120초 무-stale 검증 조건을 완화하지 않았다. refresh 지연의 특정 Docker 요청 및 원인은 아직 로그로 계측되지 않아 미확인이다. 전체 Goal은 미완료다.
+
+### 2027-01-02 Collector refresh 오류의 안전한 진단 추가
+
+- Docker Collector refresh 실패를 조용히 삼키던 경로에 누계, 연속 실패 수와 제한된 분류(`TIMEOUT`, `TRANSPORT_ERROR`, `PROJECTION_ERROR`, `INTERNAL_ERROR`)를 추가했다. 성공한 refresh는 연속 실패 수와 최근 오류 분류를 초기화한다.
+- 원 예외 메시지, URL, container inspect 응답은 보관하거나 전달하지 않는다. HomePilot 관리자 Docker 관측 응답에는 검증된 정수 카운터와 허용 분류만 통과시키고, 알 수 없는 오류 문자열은 fail-closed 처리한다.
+- 영향 범위 pytest 53개 통과, 전체 backend pytest 269 passed/4 skipped, Python compileall 및 대상 Ruff lint 통과. 4개 skip은 Linux bubblewrap, Unix socket Docker AuthZ, OpenSSL 기반 mTLS 검증으로 Windows 로컬에서 실행할 수 없는 테스트다. formatter check에는 기존 파일의 무관한 미정렬 줄이 있어 전체 파일 포맷은 변경하지 않았다.
+- 이번 변경 전 최신 원격 SHA `7a9b51f43a02cbbef70c1b596662c14becb8a905` 기본 CI [53271275077](https://github.com/bangcepslabs/HomePilot/actions/runs/53271275077) 확인 시 backend, runtime/Collector 검사 및 SBOM은 성공했고 frontend E2E는 진행 중이었다. Docker/security [53271275052](https://github.com/bangcepslabs/HomePilot/actions/runs/53271275052)에서는 Docker integration과 AuthZ 성공, Gitleaks 및 Trivy DB freshness 실패, Full Soak skip을 확인했다. 본 Collector 변경의 Linux CI 결과는 별도 확인 전이며, 이전 통합의 간헐 stale, Gitleaks 전체 이력 finding, 만료된 Trivy DB 문제는 해결된 것으로 간주하지 않는다.
+- 전체 Goal은 계속 미완료다.

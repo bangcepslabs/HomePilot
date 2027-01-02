@@ -209,6 +209,9 @@ def test_projection_cache_exposes_only_bounded_collection_diagnostics():
         "observed_at",
         "age_seconds",
         "refresh_duration_ms",
+        "refresh_failures_total",
+        "consecutive_refresh_failures",
+        "last_refresh_error",
         "container_count",
         "items",
     }
@@ -327,12 +330,31 @@ def test_successful_refresh_waits_only_remaining_fixed_interval(monkeypatch):
 
 
 def test_failed_refresh_keeps_bounded_retry_interval(monkeypatch):
+    cache = docker_collector.ProjectionCache()
+
     def fail_refresh(_cache):
-        raise OSError("fixture daemon unavailable")
+        raise OSError("fixture daemon unavailable with sensitive detail")
 
     monkeypatch.setattr(docker_collector, "refresh_projection", fail_refresh)
     stop_event = StopAfterWait()
 
-    docker_collector.refresh_loop(docker_collector.ProjectionCache(), stop_event)
+    docker_collector.refresh_loop(cache, stop_event)
 
     assert stop_event.wait_seconds == docker_collector.REFRESH_INTERVAL_SECONDS
+    snapshot = cache.snapshot()
+    assert snapshot["refresh_failures_total"] == 1
+    assert snapshot["consecutive_refresh_failures"] == 1
+    assert snapshot["last_refresh_error"] == "TRANSPORT_ERROR"
+    assert "sensitive detail" not in str(snapshot)
+
+
+def test_successful_refresh_clears_consecutive_failure_diagnostics():
+    cache = docker_collector.ProjectionCache()
+    cache.record_refresh_failure(OSError("do not retain this text"))
+    cache.update([])
+
+    snapshot = cache.snapshot()
+
+    assert snapshot["refresh_failures_total"] == 1
+    assert snapshot["consecutive_refresh_failures"] == 0
+    assert snapshot["last_refresh_error"] is None
