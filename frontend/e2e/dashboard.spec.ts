@@ -60,6 +60,19 @@ test("docker screen shows not configured and does not fabricate containers", asy
   await expect(page.getByText("실제 컨테이너 데이터를 표시하지 않고 미구성 상태를 유지합니다.")).toBeVisible();
 });
 
+test("docker screen exposes bounded Collector refresh diagnostics", async ({ page }) => {
+  await signedIn(page);
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: {
+    source: "DOCKER_COLLECTOR", quality: "OBSERVED", observed_at: new Date().toISOString(),
+    items: [], registered_services: [], total: 0, limit: 100, offset: 0,
+    refresh_failures_total: 5, consecutive_refresh_failures: 0, last_refresh_error: null,
+  } }));
+  if (test.info().project.name === "mobile") await page.getByRole("button", { name: "메뉴 열기" }).click();
+  await page.getByRole("link", { name: /Docker 발견/ }).click();
+  await expect(page.getByTestId("collector-refresh-diagnostics")).toContainText("누적 5회 · 현재 연속 0회");
+  await expect(page.getByText("refresh 실패 기록")).toBeVisible();
+});
+
 test("unauthenticated sessions are directed to the administrator login", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthorized", message: "Authentication required" } } }));
   await page.goto("/");

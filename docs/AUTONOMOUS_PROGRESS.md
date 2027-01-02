@@ -1449,6 +1449,13 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - `d08d7061c314b6bd6d82617cb1434dea8b24fb4f`의 Linux 배포 workflow [53272158744](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158744)는 전체 성공했다. Host Agent/Docker 경계, AI Runner bubblewrap OS 격리, egress 제한 Demo, Compose, 배포 스크립트 lifecycle 검증 job이 성공했다.
 - Docker workflow [53272158705](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158705)의 docker-integration 및 disposable daemon AuthZ job은 성공했다. 통합 JSON을 `artifacts/verification/phase8/docker-integration-run-53272158705/docker-integration.json`에 보존했다. 30개 freshness window는 120.137초/24 samples/stale 0/candidate miss 0/max observation age 10.021초, API p95 5/10/30개 5.611/5.663/7.713ms다.
 - Docker workflow 전체는 성공하지 않았다. 전체 이력 Gitleaks 단계와 Trivy DB metadata freshness 단계가 실패했고 Full Soak은 skip됐다. CycloneDX SBOM 생성 및 이미지 scan 단계 자체는 성공했지만 Trivy DB freshness를 통과한 최신 보안 검증으로 보지 않는다.
-- 기본 CI [53272158752](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158752) backend/security/build job은 성공했고 Playwright job은 확인 시 아직 실행 중이었다.
-- 다음 수정에서는 실제 gateway interruption/recovery 동안 Collector failure diagnostic의 증가 및 초기화를 Linux integration JSON에 기록하도록 통합 verifier를 보강한다. 해당 변경은 현재 CI에서 아직 실행되지 않았다.
+- 기본 CI [53272158752](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158752)는 전체 성공으로 종료했다. Backend pytest, compileall, Ruff, runtime/dev pip-audit, Compose, runtime image/Trivy 및 frontend npm audit/typecheck/ESLint/Vitest/build/Playwright가 완료됐다.
+- 이전 `53272158705` artifact에는 오류 카운터가 없었다. 후속 `c725beb` verifier에서 단절 시 카운터/분류 증가와 복구 후 reset을 추가하고 [run 53273205608](https://github.com/bangcepslabs/HomePilot/actions/runs/53273205608)에서 통과했다.
 - 전체 Goal은 미완료다.
+
+### 2027-01-02 Collector 오류 진단의 실제 Linux 및 UI 확인
+
+- `c725bebf1bb8e8eff32c850997ec958b04096df3`의 Docker integration run [53273205608](https://github.com/bangcepslabs/HomePilot/actions/runs/53273205608)에서 verifier가 성공했다. 단절 중 실제 HomePilot API가 `TRANSPORT_ERROR`, 전체 5회 및 연속 4회를 보고했고, Gateway 복구 뒤 연속 실패 0 및 오류 분류 초기화를 확인했다. 증거는 `artifacts/verification/phase8/docker-integration-run-53273205608/docker-integration.json`에 보존했다.
+- 같은 run 30-container freshness 120.158초, 24 samples, stale 0, miss 0, 최대 age 10.036초였다. Docker daemon/AuthZ 개별 job은 성공했다. workflow 전체는 기존 전체 이력 Gitleaks와 stale Trivy DB gate 때문에 실패했으며 Full Soak은 skip이다.
+- Docker 발견 UI에 refresh 실패 총계, 연속 실패 및 제한된 오류 분류를 표시한다. `frontend/e2e/dashboard.spec.ts`의 데스크톱·모바일 fixture E2E 2개, typecheck, ESLint, Vitest 65개, production build가 로컬에서 통과했다. 화면 표시 테스트는 fixture 기반이며, 수치의 실제 runtime 근거는 위 격리 Linux integration artifact다.
+- 변경 상태는 로컬 검증 완료, 원격 기본 CI 대기다. 전체 Goal은 미완료다.
