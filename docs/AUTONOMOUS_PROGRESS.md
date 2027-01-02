@@ -1459,3 +1459,8 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 run 30-container freshness 120.158초, 24 samples, stale 0, miss 0, 최대 age 10.036초였다. Docker daemon/AuthZ 개별 job은 성공했다. workflow 전체는 기존 전체 이력 Gitleaks와 stale Trivy DB gate 때문에 실패했으며 Full Soak은 skip이다.
 - Docker 발견 UI에 refresh 실패 총계, 연속 실패 및 제한된 오류 분류를 표시한다. `frontend/e2e/dashboard.spec.ts`의 데스크톱·모바일 fixture E2E 2개, typecheck, ESLint, Vitest 65개, production build가 로컬에서 통과했다. 화면 표시 테스트는 fixture 기반이며, 수치의 실제 runtime 근거는 위 격리 Linux integration artifact다.
 - 변경 상태는 로컬 검증 완료, 원격 기본 CI 대기다. 전체 Goal은 미완료다.
+### 2027-01-02 예약 백업 이력 상한 회귀 검증
+
+- `tests/scheduled_backup_lock.sh`에 종료 이력 30건 상한 회귀를 추가했다. 이미 30건이 있는 격리 백업 설치에 새 성공 이벤트를 추가하고 private/public projection 모두 최신 30건만 유지하며 공개 projection 필드가 제한되는지 실제 스크립트 실행으로 확인한다.
+- `bash tests/scheduled_backup_lock.sh` 및 `bash -n tests/scheduled_backup_lock.sh` 통과. Windows 개발 환경에는 ShellCheck이 없어 로컬 ShellCheck는 미실행이며, Linux deployment workflow에서 확인한다.
+- 전체 Goal은 미완료다.

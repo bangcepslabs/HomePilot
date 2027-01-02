@@ -760,3 +760,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Collector refresh 실패 진단 | backend 및 Linux 통합 완료 | 실패 총계, 연속 실패 수와 제한 오류 분류를 Collector snapshot/API에 연결했다. 원 예외 메시지는 전달하지 않는다. 전체 pytest 269 passed/4 Windows platform skip, Ruff/compileall 및 [Linux integration run 53273205608](https://github.com/bangcepslabs/HomePilot/actions/runs/53273205608) 통과. |
 | Collector 실패 진단 Linux 통합 결과 | 완료, 제한 있는 격리 검증 | [run 53273205608](https://github.com/bangcepslabs/HomePilot/actions/runs/53273205608), artifact `artifacts/verification/phase8/docker-integration-run-53273205608/docker-integration.json`: 단절 중 `TRANSPORT_ERROR`, total 5/consecutive 4, 복구 후 diagnostics reset. 30-container freshness 120.158초, 24 samples, stale/miss 0, max age 10.036초. 운영 daemon 권한 경계는 검증하지 않았다. |
 | Collector 오류 진단 UI | 로컬 구현 및 fixture E2E 완료 | Docker 발견 화면에 refresh failure counters 및 제한 분류를 표시한다. Desktop/mobile Playwright 2개, typecheck, ESLint, Vitest 65개, build 통과. Remote CI는 최신 frontend UI 수정 SHA 기준 대기. |
+### 예약 백업 이력 상한 회귀 검증 (2027-01-02)
+
+| 항목 | 상태 | 근거 / 남은 검증 |
+|---|---|---|
+| 종료 이력 30건 상한 | 로컬 격리 lifecycle 통과 | 30개 terminal row를 준비한 뒤 새 백업 실행을 추가해 private/public history가 최신 30개로 한정되고 공개 필드 allowlist를 유지함을 `bash tests/scheduled_backup_lock.sh`로 확인했다. `bash -n` 통과. 로컬 ShellCheck은 설치되지 않아 Linux deployment workflow 확인이 필요하다. |
+| 전체 Goal | 미완료 | 기존 Collector 진단 CI는 진행 중이다. 전체 이력 Gitleaks와 Trivy DB freshness, 전체 목표 기능 및 90분 Full Soak 등은 여전히 미완료다. |

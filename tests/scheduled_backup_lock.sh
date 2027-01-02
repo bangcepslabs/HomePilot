@@ -136,4 +136,42 @@ grep -q 'SUCCEEDED' "$tmp/history.txt"
 grep -q 'SKIPPED_LOCKED' "$tmp/history.txt"
 grep -q 'FAILED' "$tmp/history.txt"
 [[ "$(wc -l < "$tmp/history.txt")" -eq 3 ]]
+
+# Verify that appending a new terminal event keeps the newest 30 rows and
+# replaces history atomically instead of allowing unbounded growth.
+python3 - "$install_dir/backups/.scheduled-run-history.jsonl" <<'PY'
+import json
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+records = [
+    {
+        "schema_version": 1,
+        "status": "SUCCEEDED",
+        "started_at_utc": f"2026-12-{day:02d}T00:00:00Z",
+        "finished_at_utc": f"2026-12-{day:02d}T00:01:00Z",
+        "backup_size_bytes": day,
+    }
+    for day in range(1, 31)
+]
+path.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
+PY
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/scheduled-backup.sh" > "$tmp/capped-history.log" 2>&1
+python3 - "$install_dir/backups/.scheduled-run-history.jsonl" "$install_dir/automation-status/summary.json" <<'PY'
+import json
+import pathlib
+import sys
+
+history_path, public_path = map(pathlib.Path, sys.argv[1:])
+records = [json.loads(line) for line in history_path.read_text(encoding="utf-8").splitlines()]
+public = json.loads(public_path.read_text(encoding="utf-8"))
+assert len(records) == 30
+assert records[0]["started_at_utc"] == "2026-12-02T00:00:00Z"
+assert records[-1]["started_at_utc"] != "2026-12-30T00:00:00Z"
+assert records[-1]["status"] == "SUCCEEDED"
+assert len(public["history"]) == 30
+assert public["history"][-1]["status"] == "SUCCEEDED"
+assert all(set(row) == {"status", "started_at_utc", "finished_at_utc", "backup_size_bytes"} for row in public["history"])
+PY
 echo "Concurrent scheduled backup rejected; one isolated SQLite backup passed integrity check."
