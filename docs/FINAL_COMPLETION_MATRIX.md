@@ -739,3 +739,4 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 |---|---|---|
 | 복구·알림·AI 대기열 관리자 요약 | 로컬 구현 및 영향 범위 검증 완료 | 관리자 전용 aggregate API와 설정 화면 추가. 큐별 대기 수와 가장 오래된 요청의 나이를 표시하며 ID, 대상, payload는 노출하지 않는다. 전체 backend pytest 267 passed, 4 skipped. Linux/운영 장기 구동과 실제 외부 연동은 미검증이다. |
 | 대기열 기능 회귀 검증 | 로컬 전체 회귀 통과 | 전체 pytest 267 passed/4 Linux 전용 skip, Ruff/compileall, frontend typecheck·ESLint·Vitest 62 passed·production build 통과. 이번 SHA의 원격 CI는 미실행이며 앞선 Docker integration/security workflow 실패와 Gitleaks 이력 finding은 해결 전이다. |
+| 알림 retry terminal 상태 집계 | 수정 및 전체 backend 회귀 통과 | Worker와 동일한 `MAX_DELIVERY_ATTEMPTS` 정책을 적용해 영구 종료 FAILED delivery를 pending count에서 제외한다. 회귀 테스트에서 재시도 가능 FAILED 포함, terminal FAILED 제외를 확인했다. 전체 pytest 267 passed/4 Linux·OpenSSL 조건 skip, Ruff/compileall 통과. |

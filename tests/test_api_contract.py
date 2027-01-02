@@ -15,6 +15,8 @@ from homepilot.db.models import (
     HostMetric,
     Incident,
     Notification,
+    NotificationChannel,
+    NotificationDelivery,
     utc_now,
 )
 from homepilot.main import _cleanup_expired, create_app
@@ -390,6 +392,42 @@ def test_automation_queue_status_is_admin_only_and_projects_aggregates(tmp_path)
                 )
             )
             session.commit()
+            channel = NotificationChannel(
+                name="Internal test channel", channel_type="IN_APP", enabled=True, config={}
+            )
+            notification = Notification(
+                notification_type="TEST",
+                severity="INFO",
+                title="Queue test",
+                message="Safe fixture",
+            )
+            terminal_notification = Notification(
+                notification_type="TEST_TERMINAL",
+                severity="INFO",
+                title="Terminal queue test",
+                message="Safe fixture",
+            )
+            session.add_all((channel, notification, terminal_notification))
+            session.flush()
+            session.add_all(
+                (
+                    NotificationDelivery(
+                        notification_id=terminal_notification.id,
+                        channel_id=channel.id,
+                        status="FAILED",
+                        attempts=2,
+                        created_at=now - timedelta(seconds=125),
+                    ),
+                    NotificationDelivery(
+                        notification_id=notification.id,
+                        channel_id=channel.id,
+                        status="FAILED",
+                        attempts=5,
+                        created_at=now - timedelta(seconds=600),
+                    ),
+                )
+            )
+            session.commit()
         response = client.get("/api/v1/automation/queues")
 
     assert response.status_code == 200
@@ -402,6 +440,11 @@ def test_automation_queue_status_is_admin_only_and_projects_aggregates(tmp_path)
     ai_queue = next(item for item in payload["items"] if item["queue"] == "ai_analysis")
     assert ai_queue["pending_count"] == 1
     assert ai_queue["oldest_pending_age_seconds"] >= 120
+    notification_queue = next(
+        item for item in payload["items"] if item["queue"] == "notifications"
+    )
+    assert notification_queue["pending_count"] == 1
+    assert notification_queue["oldest_pending_age_seconds"] >= 120
     assert private_target not in response.text
     assert "must-not-be-returned" not in response.text
 

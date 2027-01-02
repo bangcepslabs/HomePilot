@@ -1353,3 +1353,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 전체 Ruff, backend/tests compileall 및 diff whitespace 검사 통과.
 - Frontend typecheck, ESLint, Vitest 62 passed, production build 통과.
 - 이 변경 SHA에 대한 원격 CI는 아직 실행하지 않았다. 앞선 원격 Docker integration/security workflow에는 Docker 재생성 검증 실패와 Gitleaks 전체 이력 finding이 남아 있으므로 원격 검증 성공 및 push 완료로 표시하지 않는다.
+
+### 2027-01-02 알림 대기열 집계 경계 보완
+
+- 알림 outbox 대기 건수 집계가 재시도 한도를 소진해 영구 종료된 FAILED delivery까지 포함하던 경계를 수정했다. 실제 worker가 사용하는 `MAX_DELIVERY_ATTEMPTS` 상수를 재사용해 정책 불일치를 막는다.
+- API 계약 fixture에서 재시도 가능한 FAILED 항목은 집계하고 attempts 한도에 도달한 FAILED 항목은 제외됨을 확인했다.
+- 변경 후 전체 backend pytest 267 passed, 4 Linux/OpenSSL 조건 skip, Ruff, compileall 통과. 이전 프론트 변경은 typecheck, ESLint, Vitest 62 passed 및 production build로 검증했다.

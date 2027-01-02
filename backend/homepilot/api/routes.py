@@ -64,6 +64,7 @@ from homepilot.db.models import (
     NotificationDelivery,
     utc_now,
 )
+from homepilot.services.alerting import MAX_DELIVERY_ATTEMPTS
 from homepilot.services.worker_heartbeat import worker_status_projection
 from homepilot.services.worker_monitor import read_worker_health_history, read_worker_health_trend
 
@@ -613,7 +614,8 @@ def automation_queue_status(request: Request) -> AutomationQueuesResponse:
         (
             "notifications",
             NotificationDelivery,
-            NotificationDelivery.status.in_(("PENDING", "FAILED")),
+            NotificationDelivery.status.in_(("PENDING", "FAILED"))
+            & (NotificationDelivery.attempts < MAX_DELIVERY_ATTEMPTS),
             NotificationDelivery.created_at,
         ),
         ("ai_analysis", AIAnalysisJob, AIAnalysisJob.status == "PENDING", AIAnalysisJob.created_at),
