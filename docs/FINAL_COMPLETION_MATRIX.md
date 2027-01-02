@@ -844,7 +844,7 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 결과 | 증거 / 한계 |
 |---|---|---|
-| 24종 custom 캐릭터 sprite | 로컬 구현·브라우저 검증 | 신규 idle/working A·B/walking A·B 6×4 transparent atlas를 기본 24종에 연결. 기존 6종은 유지. desktop/mobile 30서비스 screenshot: `artifacts/verification/experiments/office-pixel-atlas-20270102/30-services-desktop.png`, `30-services-mobile.png`. |
+| 24종 custom 캐릭터 sprite | 로컬 구현·브라우저 검증 | 신규 idle/working A·B/walking A·B 6×4 transparent atlas를 기본 24종에 연결. working B는 같은 키보드 자세에서 손 위치만 달라지는 프레임으로 보정했다. 기존 6종은 유지. desktop/mobile 30서비스 screenshot: `artifacts/verification/experiments/office-pixel-atlas-20270102/30-services-desktop.png`, `30-services-mobile.png`. |
 | 프론트엔드 회귀 | 통과 | TypeScript, ESLint, Vitest 66, production build 및 desktop/mobile Playwright 8 passed. 신규 atlas 전체 약 5.9 MB이며 초기 페이지 bundle이 아닌 lazy-loaded OfficeCanvas 자산이다. |
 | 동일 조건 SwiftShader 성능 | 경계 통과, 개선 입증 불충분 | desktop FPS 5/10/30=30/30/30, 30개 renderer CPU 평균 7.36%; mobile FPS 30/30/30. 기존 baseline은 일부 시나리오에서 28.8 FPS. GPU 실사용·저사양 기기 성능은 미측정이고 이 표본으로 안정 30FPS를 확정하지 않는다. |
 | 원격 검증 SHA `9b96ea9a1fcf3ac4de991748337cd86c64ec7d20` | 기본 CI 성공, Docker workflow 실패 | 기본 CI [53288327485](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327485) 성공. Docker [53288327502](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327502): integration/AuthZ 성공, Gitleaks 및 Trivy DB freshness 실패, Full Soak skip. |

@@ -1548,6 +1548,15 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 기존 24종의 고유 idle/working/walking atlas를 사무실 배경과 어울리는 신규 16-bit 픽셀 아트로 교체했다. idle, working A/B, walking A/B 각각 6×4 셀, 1536×1024, transparent RGBA 원본이며, 프로젝트용 WebP lossless로 변환했다. 기존 6종 atlas와 동일한 cell crop/render 경로를 사용한다.
 - 새 시트를 직접 시각 검토했고, 30서비스 desktop/mobile 장면 캡처에서 캐릭터·모니터·책상 합성을 확인했다. 새 증거는 `artifacts/verification/experiments/office-pixel-atlas-20270102/`에 저장하고 기존 추적 성능 PNG/JSON은 원본으로 복구했다.
 - TypeScript typecheck, ESLint, Vitest 66개, production build, 30서비스 포함 desktop/mobile Playwright 8개 통과. Build는 OfficeCanvas lazy chunk에 atlas를 포함하며 일반 초기 JS bundle에는 추가하지 않는다. Atlas 합계는 약 5.9 MB다.
+- 추가 시각 검토에서 working A/B가 키보드와 노트북을 번갈아 보여 소품이 튀는 문제를 확인했다. working B를 같은 keyboard/seated pose에서 손 위치만 바뀌는 프레임으로 교체했고, 두 포즈 30종 렌더 전환 desktop/mobile Playwright 2개를 통과했다. obsolete working-alt v1 atlas는 제거했다.
 - 같은 조건의 SwiftShader 측정은 5/10/30 desktop FPS 30.0/30.0/30.0, 30서비스 renderer CPU 평균 7.36%; mobile FPS도 5/10/30 모두 30.0이었다. 비교 baseline에서는 일부 장면이 28.8 FPS였고 CPU 변화는 장면별로 혼재한다. 이는 30FPS 경계에 고정된 소프트웨어 렌더링 표본이며 실제 GPU나 안정적인 하드웨어 성능 증거는 아니다.
 - SHA `9b96ea9` 기본 CI [53288327485](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327485) 전체 성공. Docker integration [53288327502](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327502)는 Docker integration/AuthZ 통과, image-security는 Trivy DB freshness metadata 실패, security-audit는 full-history Gitleaks 기존 탐지로 실패, Full Soak은 skip. 전체 Docker workflow는 성공이 아니다.
 - 전체 Goal은 미완료다. 역할별 더 풍부한 반복 frame, 전체 동시 경로 조합, 물리 GPU·실기기 성능 및 Full Soak은 남아 있다.
+
+### 2027-01-02 캐릭터 작업 atlas 보조 포즈 보정 및 CI 회귀 수정
+
+- 첫 atlas 변경 SHA `a41d002e57e39fae3c39dac3a8f0cf7204397be6`의 기본 CI [53290615624](https://github.com/bangcepslabs/HomePilot/actions/runs/53290615624)는 frontend E2E에서 desktop/mobile 2건 실패했다. 상세 로그상 optional walking atlas 실패 fixture가 이전 atlas URL만 차단해 관찰된 unique walking pose 5개를 0으로 기대한 테스트 계약 오류였다. 제품 runtime 오류는 아니었다.
+- fixture 경로를 실제 신규 `office-characters-pixel-walking-v1/alt-v1` asset URL로 갱신했고 해당 desktop/mobile 테스트 2개가 로컬에서 통과했다. 30종 working frame switching도 desktop/mobile 2개 통과했다.
+- working alternate atlas를 keyboard typing의 작은 손 위치 변화로 교체했다. 앞 v1 보조 atlas는 제거했다. typecheck, ESLint, Vitest 66, production build 통과. 새 SHA의 전체 원격 CI는 push 후 재확인한다.
+- 같은 SHA Docker workflow [53290615870](https://github.com/bangcepslabs/HomePilot/actions/runs/53290615870)는 Docker integration 및 AuthZ job 성공, Gitleaks full-history와 Trivy DB freshness 실패, Full Soak skip으로 전체 실패했다. 보안 검사 조건은 변경하지 않았다.
+- 전체 Goal은 계속 미완료이며 이번 캐릭터 작업 범위를 넘는 구현은 아직 진행 중이다.
