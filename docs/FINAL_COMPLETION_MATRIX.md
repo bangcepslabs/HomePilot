@@ -741,3 +741,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 대기열 기능 회귀 검증 | 로컬 전체 회귀 통과 | 전체 pytest 267 passed/4 Linux 전용 skip, Ruff/compileall, frontend typecheck·ESLint·Vitest 62 passed·production build 통과. 이번 SHA의 원격 CI는 미실행이며 앞선 Docker integration/security workflow 실패와 Gitleaks 이력 finding은 해결 전이다. |
 | 알림 retry terminal 상태 집계 | 수정 및 전체 backend 회귀 통과 | Worker와 동일한 `MAX_DELIVERY_ATTEMPTS` 정책을 적용해 영구 종료 FAILED delivery를 pending count에서 제외한다. 회귀 테스트에서 재시도 가능 FAILED 포함, terminal FAILED 제외를 확인했다. 전체 pytest 267 passed/4 Linux·OpenSSL 조건 skip, Ruff/compileall 통과. |
 | 저장 layout 혼합 충돌 회귀 | 테스트 보강 완료 | 36개 결정론적 조합에서 1/5/10/30 services, 3/4/5 columns, decoration on/off에 대한 위치 범위, 캐릭터 간 clearance, 가구/식물 obstacle 회피를 검증했다. model 53, 전체 Vitest 63, typecheck, ESLint, production build 통과. polygon 전수 및 실시간 이동 간 충돌은 미검증이다. |
+
+### 2027-01-02 사무실 편집 중 현재 캐릭터 위치 검사
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 편집 중 캐릭터 위치 보존 및 정지 위치 충돌 | 구현 및 로컬 회귀 검증 | 편집 진입 시 현재 렌더 위치를 보존하고 drag·키 입력은 다른 캐릭터의 현재 sprite 위치를 검사한다. 회의실 위치 blocker를 model test로 확인했다. 전체 Vitest 64, typecheck, ESLint, production build 통과; 저장·편집·30-character·회의실 위치 보존 desktop/mobile Playwright 6개 통과. 브라우저 E2E는 다른 캐릭터 좌석을 직접 겨냥한 충돌 거부는 검증하지 않았으며 fixture 기반이다. |
+| 전체 Goal | 미완료 | 임의 pixel polygon, 동시에 움직이는 캐릭터 충돌, 업무 기반 방 이동, 새 SHA의 원격 Linux/Docker workflow 및 Full Soak은 남아 있다. |

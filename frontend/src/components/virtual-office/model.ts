@@ -753,6 +753,14 @@ export function isOfficePositionAvailable(
   });
 }
 
+/** Return current rendered positions for layout-edit collision checks. */
+export function officeCharacterBlockers(
+  targetId: string,
+  characters: Array<{ id: string; position: OfficePosition }>,
+): OfficePosition[] {
+  return characters.filter((character) => character.id !== targetId).map(({ position }) => position);
+}
+
 /** Centers of the two decorative plant rows drawn into the fixed office floor. */
 export function officeDecorationObstacles(height: number): OfficePosition[] {
   const obstacles: OfficePosition[] = [];

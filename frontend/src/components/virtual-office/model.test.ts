@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -897,6 +897,17 @@ describe("virtual office status mapping", () => {
     expect(new Set(first.values()).size).toBe(30);
     expect([...first.entries()]).toEqual([...reversed.entries()]);
     expect([...first.values()].every((appearance) => appearance >= 0 && appearance < 30)).toBe(true);
+  });
+  it("uses the current rendered position of other characters while editing a layout", () => {
+    const rendered = [
+      { id: "meeting-visitor", position: { x: 470, y: 115 } },
+      { id: "other-visitor", position: { x: 530, y: 115 } },
+      { id: "working-at-desk", position: { x: 870, y: 540 } },
+    ];
+    const blockers = officeCharacterBlockers("meeting-visitor", rendered);
+    expect(blockers).toEqual([{ x: 530, y: 115 }, { x: 870, y: 540 }]);
+    expect(isOfficePositionAvailable({ x: 530, y: 115 }, blockers)).toBe(false);
+    expect(isOfficePositionAvailable({ x: 672, y: 115 }, blockers)).toBe(true);
   });
   it("keeps local display names separate and bounded", () => {
     expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");

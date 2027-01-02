@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -143,7 +143,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       pointerStart = { x: event.clientX, y: event.clientY, px: local.x - dragX, py: local.y - dragY };
       didDrag = false;
       movingCharacter = editingRef.current ? [...characters].reverse().find((item) => Math.abs(p.x - item.sprite.x) < 34 && Math.abs(p.y - item.sprite.y + 24) < 38) ?? null : null;
-      if (movingCharacter) moveOffset = { x: p.x - movingCharacter.baseX, y: p.y - movingCharacter.baseY };
+      if (movingCharacter) moveOffset = { x: p.x - movingCharacter.sprite.x, y: p.y - movingCharacter.sprite.y };
     };
     const move = (event: PointerEvent) => {
       if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, localPoint(event));
@@ -170,8 +170,12 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const raw = { x: Math.round((p.x - moveOffset.x) / 14) * 14, y: Math.round((p.y - moveOffset.y) / 14) * 14 };
         const placement = { x: Math.max(64, Math.min(956, raw.x)), y: Math.max(360, Math.min(height - 48, raw.y - 45)) };
         const candidate = { x: placement.x, y: placement.y + 45 };
-        const occupied = characters.filter((item) => item !== movingCharacter).map((item) => ({ x: item.baseX, y: item.baseY }));
-        if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied, officeCollisionObstacles(height, decorationsRef.current))) { movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y; }
+        const occupied = officeCharacterBlockers(movingCharacter.id, characters.map((item) => ({ id: item.id, position: { x: item.sprite.x, y: item.sprite.y } })));
+        if (isOfficePosition(placement, height) && isOfficePositionAvailable(candidate, occupied, officeCollisionObstacles(height, decorationsRef.current))) {
+          movingCharacter.baseX = candidate.x; movingCharacter.baseY = candidate.y; movingCharacter.sprite.x = candidate.x; movingCharacter.sprite.y = candidate.y;
+          const journey = stateJourneys.get(movingCharacter.id);
+          if (journey) journey.current = candidate;
+        }
         return;
       }
       const local = localPoint(event); dragX = local.x - pointerStart.px; dragY = local.y - pointerStart.py; scene.x = dragX; scene.y = dragY;
@@ -198,13 +202,15 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       event.preventDefault();
       const height = currentSceneHeight;
       const placement = {
-        x: Math.max(64, Math.min(956, target.baseX + delta.x)),
-        y: Math.max(360, Math.min(height - 48, target.baseY - 45 + delta.y)),
+        x: Math.max(64, Math.min(956, target.sprite.x + delta.x)),
+        y: Math.max(360, Math.min(height - 48, target.sprite.y - 45 + delta.y)),
       };
       const candidate = { x: placement.x, y: placement.y + 45 };
-      const occupied = characters.filter((item) => item !== target).map((item) => ({ x: item.baseX, y: item.baseY }));
+      const occupied = officeCharacterBlockers(target.id, characters.map((item) => ({ id: item.id, position: { x: item.sprite.x, y: item.sprite.y } })));
       if (!isOfficePosition(placement, height) || !isOfficePositionAvailable(candidate, occupied, officeCollisionObstacles(height, decorationsRef.current))) return;
       target.baseX = candidate.x; target.baseY = candidate.y; target.sprite.x = candidate.x; target.sprite.y = candidate.y;
+      const journey = stateJourneys.get(target.id);
+      if (journey) journey.current = candidate;
       positionChangeRef.current?.(target.id, placement);
     };
     mount.addEventListener("pointerdown", down); mount.addEventListener("pointermove", move); mount.addEventListener("pointerup", up); mount.addEventListener("pointercancel", up);
@@ -407,6 +413,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
       mount.dataset.recoveryRunningCount = String(list.filter((item) => recoveryVisualState(item.character?.recovery_status) === "RUNNING").length);
       list.forEach((item, index) => {
         const pos = slots[index]; if (!pos) return; const id = item.service.id; const home = { x: pos.x, y: pos.y + 45 }; const previousJourney = stateJourneys.get(id);
+        const renderedPosition = previousJourney?.current ?? home;
         const currentRecoveryState = recoveryVisualState(item.character?.recovery_status);
         const ambientAnimationEnabled = preferencesRef.current[id]?.animation !== false;
         if (!previousJourney) {
@@ -493,37 +500,38 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               ? uniqueWorkingCharacterFrames[identity - 6]
               : uniqueCharacterFrames[identity - 6];
           if (texture) {
-            const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = pos.x; sprite.y = pos.y + 45;
+            const sprite = new Sprite(texture); sprite.anchor.set(0.5, 1); sprite.width = 60; sprite.height = 60; sprite.x = renderedPosition.x; sprite.y = renderedPosition.y;
             const workingTexture = identity < 6 ? characterFrames[1]?.[identity] : uniqueWorkingCharacterFrames[identity - 6];
             const alternateWorkingTexture = identity < 6 ? legacyWorkingAlternateCharacterFrames[identity] : uniqueWorkingAlternateCharacterFrames[identity - 6];
             const walkingTexture = identity < 6 ? legacyWalkingCharacterFrames[identity] : uniqueWalkingCharacterFrames[identity - 6];
             const alternateWalkingTexture = identity < 6 ? legacyWalkingCharacterFrames[identity + 6] : uniqueWalkingAlternateCharacterFrames[identity - 6];
-            const shadow = new Graphics(); shadow.ellipse(0, 0, 15, 3).fill({ color: 0x19232c, alpha: 0.28 }); shadow.x = pos.x; shadow.y = pos.y + 45; scene.addChild(shadow, sprite);
-            characters.push({ sprite, idleTexture: texture, workingTexture, alternateWorkingTexture, walkingTexture, alternateWalkingTexture, shadow, id, state: item.state, recoveryState, baseY: sprite.y, baseX: sprite.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
+            const shadow = new Graphics(); shadow.ellipse(0, 0, 15, 3).fill({ color: 0x19232c, alpha: 0.28 }); shadow.x = renderedPosition.x; shadow.y = renderedPosition.y; scene.addChild(shadow, sprite);
+            characters.push({ sprite, idleTexture: texture, workingTexture, alternateWorkingTexture, walkingTexture, alternateWalkingTexture, shadow, id, state: item.state, recoveryState, baseY: home.y, baseX: home.x, baseScaleX: sprite.scale.x, baseScaleY: sprite.scale.y, baseRotation: sprite.rotation, index });
             canvasCharacter = characters.at(-1);
           }
         } else if (item.state === "OFFLINE" && editingRef.current) {
-          const dragTarget = new Sprite(Texture.WHITE); dragTarget.alpha = 0; dragTarget.anchor.set(0.5, 1); dragTarget.width = 60; dragTarget.height = 60; dragTarget.x = pos.x; dragTarget.y = pos.y + 45;
-          characters.push({ sprite: dragTarget, id, state: item.state, recoveryState: null, baseY: dragTarget.y, baseX: dragTarget.x, baseScaleX: dragTarget.scale.x, baseScaleY: dragTarget.scale.y, baseRotation: dragTarget.rotation, index });
+          const dragTarget = new Sprite(Texture.WHITE); dragTarget.alpha = 0; dragTarget.anchor.set(0.5, 1); dragTarget.width = 60; dragTarget.height = 60; dragTarget.x = renderedPosition.x; dragTarget.y = renderedPosition.y;
+          characters.push({ sprite: dragTarget, id, state: item.state, recoveryState: null, baseY: home.y, baseX: home.x, baseScaleX: dragTarget.scale.x, baseScaleY: dragTarget.scale.y, baseRotation: dragTarget.rotation, index });
           canvasCharacter = characters.at(-1);
         }
-        if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
+        if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(renderedPosition.x - 61, renderedPosition.y - 58, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
         const labelOutline = themeRef.current === "dark" ? 0x18212b : 0xfff7e7;
-        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "700", stroke: { color: labelOutline, width: 3 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
+        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "700", stroke: { color: labelOutline, width: 3 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); label.anchor.set(0.5, 0); label.x = renderedPosition.x; label.y = renderedPosition.y + 60; scene.addChild(label);
         const displayedState = item.service.health_state === "STALE" ? "STALE" : item.state;
-        const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 10, fill: stateColors[displayedState] ?? stateColors.UNKNOWN!, fontWeight: "700", stroke: { color: labelOutline, width: 2 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
+        const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 10, fill: stateColors[displayedState] ?? stateColors.UNKNOWN!, fontWeight: "700", stroke: { color: labelOutline, width: 2 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); status.anchor.set(0.5, 0); status.x = renderedPosition.x; status.y = renderedPosition.y + 75; scene.addChild(status);
         if (canvasCharacter) { canvasCharacter.label = label; canvasCharacter.labelHomeText = label.text; canvasCharacter.status = status; }
         const recoveryCue = recoveryState ? recoveryCues[recoveryState] : undefined;
         const hasStateBubble = item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS";
         if (preference?.bubble !== false && (recoveryCue || hasStateBubble)) {
           const bubble = new Graphics();
-          bubble.roundRect(pos.x + 24, pos.y - 28, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8);
-          bubble.circle(pos.x + 32, pos.y - 18, 3).fill(recoveryCue?.color ?? stateColors[item.state] ?? stateColors.UNKNOWN!);
+          bubble.roundRect(renderedPosition.x + 24, renderedPosition.y - 73, 27, 20, 7).fill(themeRef.current === "dark" ? 0x202b35 : 0xfff8e8);
+          bubble.circle(renderedPosition.x + 32, renderedPosition.y - 63, 3).fill(recoveryCue?.color ?? stateColors[item.state] ?? stateColors.UNKNOWN!);
           const text = recoveryCue?.mark ?? (item.state === "ERROR" ? "!" : item.state === "SUCCESS" ? "✓" : "…");
           const mark = new Text({ text, style: new TextStyle({ fontSize: 12, fill: 0x303640, fontWeight: "700" }) });
-          mark.x = pos.x + 37; mark.y = pos.y - 29; scene.addChild(bubble, mark);
+          mark.x = renderedPosition.x + 37; mark.y = renderedPosition.y - 74; scene.addChild(bubble, mark);
         }
       });
+      if (import.meta.env.DEV) mount.dataset.characterPositions = JSON.stringify(characters.map(({ id, sprite }) => ({ id, x: sprite.x, y: sprite.y })));
       app.stage.removeChildren(); app.stage.addChild(scene); scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render();
     };
     redrawRef.current = draw;
@@ -659,6 +667,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         }
         if (import.meta.env.DEV) {
           mount.dataset.walkingCount = String(walking); mount.dataset.uniqueWalkingActiveCount = String(uniqueWalking); mount.dataset.workingMainFrameCount = String(workingMainFrames); mount.dataset.workingAlternateFrameCount = String(workingAlternateFrames); mount.dataset.meetingVisitors = String(meetingVisitors); mount.dataset.loungeVisitors = String(loungeVisitors); mount.dataset.loungeCaptionAlignedCount = String(loungeCaptionAlignedCount); mount.dataset.stateReturnWalkers = String(stateReturnWalkers); mount.dataset.recoveryWorkers = String(recoveryWorkers);
+          mount.dataset.characterPositions = JSON.stringify(characters.map(({ id, sprite }) => ({ id, x: sprite.x, y: sprite.y })));
         }
       });
       observer = new IntersectionObserver(([entry]) => { if (!app) return; if (entry?.isIntersecting && document.visibilityState === "visible" && !motionRef.current && !editingRef.current) app.start(); else app.stop(); }); observer.observe(mount);
