@@ -669,3 +669,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Full Soak 최초 실행 | 실패, 측정 시작 전 | run [53223729503](https://github.com/bangcepslabs/HomePilot/actions/runs/53223729503), SHA `a8c615313ceb49c00918f1affaec66285894b7ea`. Collector를 시작했지만 요구되는 별도 Gateway 프로세스가 없어 readiness timeout; 90분 단계 및 성능 수치는 미측정. Artifact가 전체 `artifacts/` 업로드로 54,963,426 bytes가 된 것도 확인. |
 | startup 및 artifact 결함 수정 | 로컬 구현, Linux 재검증 필요 | Soak script가 Gateway readiness 후 Collector를 시작하고 startup 실패는 stage/type 결과를 기록하도록 변경했다. upload 경로는 run JSON/Markdown만 지정. 다음 격리 runner 실행이 통과하기 전에는 Full Soak 완료로 보지 않는다. |
 | 최신 Soak 수정 회귀 | 로컬 통과 / Linux 재실행 대기 | Full backend pytest 259 passed/4 환경 조건 skip, Ruff 및 compileall 통과. Gateway 프로세스 생성과 5/10/30 전체 측정은 수정 commit의 GitHub-hosted Linux workflow에서 확인해야 한다. |
+
+### 2027-01-02 실제 NVIDIA GPU 렌더링 및 장면 가독성
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| Windows hardware renderer | 실제 GPU 경로 확인 | NVIDIA GeForce RTX 2060, Chromium ANGLE/D3D11 renderer. SwiftShader baseline과 별도 증거를 저장했다. |
+| 5/10/30 renderer samples | desktop/mobile 단기 측정 완료 | Chromium ticker FPS: desktop 28.75/30/30, mobile DPR 3 30/30/30. 각 장면 8 × 1초. frame mean은 desktop 34.11/33.94/34.06ms, mobile 34.00/33.94/34.10ms. 이 결과만으로 장기 30 FPS를 보증하지 않는다. |
+| GPU CPU 및 JS heap | 제한된 측정 | Chromium GPU process CPU 약 6.1–6.7% of one logical core. JS heap sample을 저장했으며 OS process RSS와 물리 GPU memory는 측정하지 않았다. |
+| 이름 및 상태 text contrast | 구현 및 renderer E2E 통과 | 테마별 Pixi text outline, 작은 shadow, 12/10px 굵은 글자. typecheck, ESLint, Vitest 62, build 및 hardware renderer 5/10/30 E2E desktop/mobile 통과. |
+| PNG/JSON 증거 | 저장 | `artifacts/verification/experiments/office-hardware-gpu-20270102/`. DEMO/MOCK fixture이며 운영 데이터가 아니다. |

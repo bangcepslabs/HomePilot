@@ -1260,3 +1260,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - Gateway를 명시적으로 먼저 올린 변경 후 Windows 전체 backend pytest를 다시 실행해 259 passed, 4 Linux/OpenSSL/bubblewrap 조건부 skip을 확인했다. `.venv` Ruff 전체 backend/tests/alembic/scripts 검사와 `compileall`도 통과했다.
 - Windows Docker Desktop은 BlogPilot 등 기존 리소스와 공유하므로 Soak을 로컬에서 실행하지 않았다. 결과 path 제한, Gateway+Collector startup, 실패 JSON 기록의 실제 Linux 증거는 다음 owner-only guarded GitHub run에서 확인한다.
+### 2027-01-02 실제 NVIDIA GPU 가상 사무실 비교 및 이름 가독성 보완
+
+- 이 Windows PC의 장치 조회에서 NVIDIA GeForce RTX 2060과 driver `32.0.16.1088`을 확인했다. Chromium WebGL context는 `ANGLE (NVIDIA, NVIDIA GeForce RTX 2060 (0x00001F08) Direct3D11 vs_5_0 ps_5_0, D3D11)`을 반환했다. 이 측정은 SwiftShader와 구분되는 하드웨어 경로다.
+- 기존 5/10/30 서비스 Playwright 측정 방식을 사용해 desktop DPR 1 및 mobile-emulated DPR 3에서 각각 장면별 8회 1초 sample을 수집했다. desktop 평균 FPS는 5/10/30에서 28.75/30/30, mobile은 30/30/30이었다. frame mean 평균은 desktop 34.11/33.94/34.06ms, mobile 34.00/33.94/34.10ms였다. sampling 간헐성 및 30 FPS ticker 제한을 고려해 단기 ticker 결과로만 해석하며 지속 30 FPS 보증으로 보지 않는다.
+- Chromium GPU process CPU 평균은 장면에 따라 약 6.1–6.7% of one logical core였다. JS heap은 sample에 기록했으며 OS process RSS와 물리 GPU memory는 이 테스트에서 측정하지 않았다. 실측 JSON과 desktop/mobile 5/10/30 PNG는 `artifacts/verification/experiments/office-hardware-gpu-20270102/`에 있다. 화면은 DEMO/MOCK fixture다.
+- 30서비스 화면에서 갈색 바닥 위 이름/상태 글자의 대비가 낮아 Pixi text에 밝고 어두운 테마별 outline, 미세 shadow 및 읽기 쉬운 굵기를 적용했다. TypeScript, ESLint, Vitest 62개 및 production build, 실제 NVIDIA D3D11 renderer로 desktop/mobile 5/10/30 비교 E2E 2개가 통과했다. 화면을 육안 확인했으며 전체 배치 밀도, 가구 polygon과 캐릭터 충돌은 여전히 미완료다.
+- 전체 Goal은 미완료다. 실물 GPU 단기 비교는 확보했지만 저사양 기기, 장기 안정성, 전체 UI 개선과 90분 backend Soak은 별도 증거로 관리한다.

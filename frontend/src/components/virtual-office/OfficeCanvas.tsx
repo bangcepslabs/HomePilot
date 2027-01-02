@@ -508,9 +508,10 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           canvasCharacter = characters.at(-1);
         }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(pos.x - 61, pos.y - 13, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
-        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 11, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "600" }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
+        const labelOutline = themeRef.current === "dark" ? 0x18212b : 0xfff7e7;
+        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "700", stroke: { color: labelOutline, width: 3 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); label.anchor.set(0.5, 0); label.x = pos.x; label.y = pos.y + 105; scene.addChild(label);
         const displayedState = item.service.health_state === "STALE" ? "STALE" : item.state;
-        const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 9, fill: stateColors[displayedState] ?? stateColors.UNKNOWN! }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
+        const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 10, fill: stateColors[displayedState] ?? stateColors.UNKNOWN!, fontWeight: "700", stroke: { color: labelOutline, width: 2 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); status.anchor.set(0.5, 0); status.x = pos.x; status.y = pos.y + 120; scene.addChild(status);
         if (canvasCharacter) { canvasCharacter.label = label; canvasCharacter.labelHomeText = label.text; canvasCharacter.status = status; }
         const recoveryCue = recoveryState ? recoveryCues[recoveryState] : undefined;
         const hasStateBubble = item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS";
