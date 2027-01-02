@@ -579,13 +579,57 @@ def main() -> None:
                 unavailable = client.get("/api/v1/docker/containers").json()
                 assert unavailable["source"] == "UNAVAILABLE"
                 process = collector_process(token, gateway_token, gateway_port, port)
-                wait_for(
-                    lambda: (
-                        process.poll() is None
-                        and client.get("/api/v1/docker/containers").json().get("source")
-                        == "DOCKER_COLLECTOR"
+                try:
+                    wait_for(
+                        lambda: (
+                            process.poll() is None
+                            and collector_ready(port)
+                            and client.get("/api/v1/docker/containers").json().get("source")
+                            == "DOCKER_COLLECTOR"
+                        )
                     )
-                )
+                except TimeoutError:
+                    collector_status = None
+                    api_status = None
+                    try:
+                        collector_status_code, collector_payload_value = collector_payload(
+                            port, token
+                        )
+                        collector_status = {
+                            "status_code": collector_status_code,
+                            "source": collector_payload_value.get("source"),
+                            "quality": collector_payload_value.get("quality"),
+                            "container_count": collector_payload_value.get("container_count"),
+                        }
+                    except (
+                        URLError,
+                        TimeoutError,
+                        OSError,
+                        ValueError,
+                        json.JSONDecodeError,
+                    ) as error:
+                        collector_status = {"error_type": type(error).__name__}
+                    try:
+                        api_payload, api_duration_ms = measured_api_snapshot(
+                            client, project, evidence
+                        )
+                        api_status = {
+                            "status_code": evidence["last_api_response"]["status_code"],
+                            "duration_ms": round(api_duration_ms, 3),
+                            "source": api_payload.get("source"),
+                            "quality": api_payload.get("quality"),
+                            "candidate_count": evidence["last_api_response"]["candidate_count"],
+                        }
+                    except Exception as error:
+                        api_status = {"error_type": type(error).__name__}
+                    evidence["checks"]["collector_failure_recovery_diagnostic"] = {
+                        "process_alive": process.poll() is None,
+                        "process_exit_code": process.poll(),
+                        "collector_ready": collector_ready(port),
+                        "collector_status": collector_status,
+                        "api_status": api_status,
+                    }
+                    raise
                 evidence["checks"]["collector_failure_recovery"] = True
 
                 gateway.terminate()

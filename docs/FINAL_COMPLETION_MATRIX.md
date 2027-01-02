@@ -766,3 +766,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 |---|---|---|
 | 종료 이력 30건 상한 | 로컬 격리 lifecycle 통과, Linux 검증 연결 | 30개 terminal row를 준비한 뒤 새 백업 실행을 추가해 private/public history가 최신 30개로 한정되고 공개 필드 allowlist를 유지함을 `bash tests/scheduled_backup_lock.sh`로 확인했다. `bash -n` 통과. Linux deployment workflow의 push/PR path filter에 해당 스크립트를 넣었다. 로컬 ShellCheck/actionlint는 설치되지 않아 새 SHA의 workflow가 최종 확인한다. |
 | 전체 Goal | 미완료 | 기존 Collector 진단 CI는 진행 중이다. 전체 이력 Gitleaks와 Trivy DB freshness, 전체 목표 기능 및 90분 Full Soak 등은 여전히 미완료다. |
+
+### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측
+
+| 항목 | 상태 | 근거 / 남은 검증 |
+|---|---|---|
+| 5/10/30 Docker 단기 관측 및 freshness | freshness 통과 | Docker integration run [53274926483](https://github.com/bangcepslabs/HomePilot/actions/runs/53274926483), SHA `8a49b7a250698e74f68f9006e2a6221c7604f2b1`: 5/10/30 API p95 6.487/5.318/8.135ms, 30개 window 120.158초·24 samples·stale/miss 0·max age 10.058초. |
+| Collector stop/restart 복구 | 실패, 원인 미확정 | freshness 이후 Collector restart 대기에서 30초 timeout. 그 시점의 process/readiness/projection 증거가 없어 단순 환경 문제로 분류하지 않는다. 다음 verifier 변경은 실패 시 이 제한된 상태를 수집하며 timeout이나 통과 조건을 완화하지 않는다. |
+| Gitleaks 전체 이력 | workflow 실패, 기존 finding 8건 | redacted run artifact는 6개 Python image 공개 GPG metadata 사본과 2개 기존 test/report 식별자 문맥을 가리킨다. 새로운 실제 credential을 입증하는 finding은 현재 확보 증거에서 확인되지 않았지만 job은 실패로 유지한다. |
+| Trivy / SBOM | scan 0건 표시, freshness 실패 / SBOM 생성 | raw runtime 및 Collector JSON은 각각 High 0/Critical 0을 표시했으나 DB UpdatedAt 2026-12-31, NextUpdate 2027-01-01, 검사 시각 2027-01-02로 stale다. 두 CycloneDX SBOM은 각각 979 components로 생성됐다. |
+| 후속 verifier 계측 | 로컬 변경, 최신 Linux 검증 대기 | Collector restart timeout 때 process alive/exit, `/ready`, sanitized projection 및 API state를 저장한다. 관련 Python script Ruff/compileall 통과. |

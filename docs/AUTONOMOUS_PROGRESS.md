@@ -1384,6 +1384,14 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 충돌은 정적 blocker를 기준으로 tick 순서에 따라 검사한다. 픽셀 단위 sprite mask 충돌, 다수 캐릭터의 동시 경로 최적화, 모든 방 배치와 장시간 성능은 증명하지 않는다. fixture 브라우저 검증이며 실제 backend·운영 상태 연동 검증이 아니다.
 - 전체 Goal은 미완료다.
 
+### 2027-01-02 Collector 재시작 실패 진단 보강
+
+- SHA `8a49b7a250698e74f68f9006e2a6221c7604f2b1` Docker integration run `53274926483`은 5/10/30 단기 관측 및 120.158초 30개 freshness window(24 samples, stale/miss 0, p95 8.135ms)를 통과한 뒤 Collector 재시작 복구 대기에서 timeout됐다. 해당 실패 artifact에는 restart 당시 Collector readiness/process 상태와 최신 API projection이 없어 원인을 확정할 수 없다.
+- timeout이나 성공 조건은 바꾸지 않고 실패 시 process alive/exit code, Collector `/ready` 결과, 인증된 projection의 status/quality/count, 제한된 API status/quality/count/latency를 artifact에 남기도록 verifier를 보강했다. 원본 응답과 인증정보는 기록하지 않는다.
+- 같은 SHA의 Linux Deployment Checks는 전체 성공했다. 기본 CI와 Docker 통합 workflow의 전체 상태는 실행 중이며, Docker workflow의 보안 job은 전체 이력 Gitleaks 및 Trivy DB freshness gate 때문에 실패했다. Full Soak은 skip됐다.
+- 해당 Trivy artifact는 runtime/Collector 각각 High 0, Critical 0을 보고했지만 DB `UpdatedAt`은 2026-12-31, `NextUpdate`는 2027-01-01이고 검사 시각은 2027-01-02여서 신선한 취약점 DB 검증으로 인정하지 않는다. CycloneDX runtime 및 Collector SBOM은 생성됐으며 각 979 components다. Gitleaks는 8개 historical finding을 보고했다: Python image public GPG metadata copies와 기존 test/report 식별자 문맥이다. 허용 목록은 추가하지 않았다.
+- 전체 Goal은 미완료다.
+
 ### 2027-01-02 동적 이동 충돌 변경 후 렌더링 재측정
 
 - 최신 동적 이동 충돌 변경 후 동일한 Playwright 계측으로 5/10/30개 장면을 다시 측정했다. Desktop은 Chromium SwiftShader DPR 1, mobile emulation은 DPR 3이며 각 장면은 2초 warmup 뒤 1초 표본 8개를 사용했다. 실제 GPU 측정이 아니다.
