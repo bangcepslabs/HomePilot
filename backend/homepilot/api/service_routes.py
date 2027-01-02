@@ -56,6 +56,7 @@ _DOCKER_PROJECTION_STRING_FIELDS = {
     "compose_service",
     "logical_service_id",
     "container_id",
+    "source",
     "created_at",
     "started_at",
     "finished_at",

@@ -338,7 +338,32 @@ def main() -> None:
                     "block_write_bytes",
                     "restart_count",
                 }
-                assert set(observed) == set(collector_observed)
+                approved_projection_fields = {
+                    "container_name",
+                    "image",
+                    "execution_state",
+                    "health_state",
+                    "health_check_defined",
+                    "created_at",
+                    "started_at",
+                    "finished_at",
+                    "restart_count",
+                    "memory_limit_bytes",
+                    "source",
+                    "quality",
+                    "metrics_state",
+                    "cpu_percent",
+                    "memory_usage_bytes",
+                    "network_rx_bytes",
+                    "network_tx_bytes",
+                    "block_read_bytes",
+                    "block_write_bytes",
+                    "compose_project",
+                    "compose_service",
+                    "logical_service_id",
+                    "container_id",
+                }
+                assert set(observed) == set(collector_observed) & approved_projection_fields
                 stable_fields = set(collector_observed) - metric_fields
                 mismatched_stable_fields = sorted(
                     key for key in stable_fields if observed[key] != collector_observed[key]
