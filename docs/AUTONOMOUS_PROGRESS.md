@@ -1267,3 +1267,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Chromium GPU process CPU 평균은 장면에 따라 약 6.1–6.7% of one logical core였다. JS heap은 sample에 기록했으며 OS process RSS와 물리 GPU memory는 이 테스트에서 측정하지 않았다. 실측 JSON과 desktop/mobile 5/10/30 PNG는 `artifacts/verification/experiments/office-hardware-gpu-20270102/`에 있다. 화면은 DEMO/MOCK fixture다.
 - 30서비스 화면에서 갈색 바닥 위 이름/상태 글자의 대비가 낮아 Pixi text에 밝고 어두운 테마별 outline, 미세 shadow 및 읽기 쉬운 굵기를 적용했다. TypeScript, ESLint, Vitest 62개 및 production build, 실제 NVIDIA D3D11 renderer로 desktop/mobile 5/10/30 비교 E2E 2개가 통과했다. 화면을 육안 확인했으며 전체 배치 밀도, 가구 polygon과 캐릭터 충돌은 여전히 미완료다.
 - 전체 Goal은 미완료다. 실물 GPU 단기 비교는 확보했지만 저사양 기기, 장기 안정성, 전체 UI 개선과 90분 backend Soak은 별도 증거로 관리한다.
+
+### 2027-01-02 GPU 보완 커밋 CI와 Full Soak 진행 상태
+
+- 커밋 `f58a421010fb8276fda139904d6c2eb383414a3a`의 기본 CI [53226756225](https://github.com/bangcepslabs/HomePilot/actions/runs/53226756225)는 Backend, frontend typecheck/lint/Vitest/build 및 전체 Playwright를 포함해 성공했다.
+- 같은 SHA의 Docker 통합·보안 workflow [53226756255](https://github.com/bangcepslabs/HomePilot/actions/runs/53226756255)는 Docker integration, daemon AuthZ, runtime/Collector Trivy, CycloneDX SBOM, runtime/dev pip-audit가 성공했다. `security-audit`의 Gitleaks는 전체 이력에서 앞서 확인한 4건으로 실패했다. workflow가 올린 최신 redacted report에도 같은 4건뿐이며 추가 탐지는 없다. workflow 전체는 실패로 유지한다.
+- backend Gateway startup 보완 커밋 `5cb9d680b0556febdc2e2e19e815fdb33fb3dcf8`의 Linux Full Soak [53224971380](https://github.com/bangcepslabs/HomePilot/actions/runs/53224971380)은 측정 workflow에서 아직 실행 중이다. 결과는 완료 후 별도로 기록하며 GPU/UI SHA와 동일 commit으로 표현하지 않는다.
+- 현재 원격은 `f58a421010fb8276fda139904d6c2eb383414a3a`와 일치한다. 작업 트리에는 이 작업과 무관한 기존 수정/미추적 artifact가 있으므로 이를 정리하지 않았다.

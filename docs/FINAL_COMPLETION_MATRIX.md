@@ -679,3 +679,12 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | GPU CPU 및 JS heap | 제한된 측정 | Chromium GPU process CPU 약 6.1–6.7% of one logical core. JS heap sample을 저장했으며 OS process RSS와 물리 GPU memory는 측정하지 않았다. |
 | 이름 및 상태 text contrast | 구현 및 renderer E2E 통과 | 테마별 Pixi text outline, 작은 shadow, 12/10px 굵은 글자. typecheck, ESLint, Vitest 62, build 및 hardware renderer 5/10/30 E2E desktop/mobile 통과. |
 | PNG/JSON 증거 | 저장 | `artifacts/verification/experiments/office-hardware-gpu-20270102/`. DEMO/MOCK fixture이며 운영 데이터가 아니다. |
+
+### 2027-01-02 GPU/가독성 커밋 원격 검증
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 기본 CI | 전체 성공 | SHA `f58a421010fb8276fda139904d6c2eb383414a3a`, [run 53226756225](https://github.com/bangcepslabs/HomePilot/actions/runs/53226756225). Backend와 전체 frontend E2E 포함. |
+| Docker/보안 workflow | Gitleaks 때문에 전체 실패 | [run 53226756255](https://github.com/bangcepslabs/HomePilot/actions/runs/53226756255). Docker integration, disposable daemon AuthZ, image Trivy, CycloneDX SBOM, pip-audit는 성공. Gitleaks 전체 history에서 과거 동일 4건 탐지; 새 탐지 없음. 검사 예외는 추가하지 않았다. |
+| Full Soak | 진행 중 | backend/Gateway 수정 SHA `5cb9d680b0556febdc2e2e19e815fdb33fb3dcf8`, [run 53224971380](https://github.com/bangcepslabs/HomePilot/actions/runs/53224971380). 이 결과는 frontend GPU 커밋의 soak으로 간주하지 않는다. |
+| 원격 SHA | 일치 | `feature/phase-8-deployment` local/remote SHA `f58a421010fb8276fda139904d6c2eb383414a3a`. |
