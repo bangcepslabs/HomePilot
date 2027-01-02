@@ -46,3 +46,34 @@ def test_worker_monitor_reports_its_own_liveness() -> None:
     assert projection["worker_health_monitor"] == ("RUNNING", now)
     task._done = True
     assert worker_status_projection(app, now=now)["worker_health_monitor"][0] == "FAILED"
+
+
+def test_slow_configured_loops_are_not_marked_stale_before_their_cadence() -> None:
+    now = datetime.now(UTC)
+    settings = Settings(
+        _env_file=None,
+        collection_interval_seconds=300,
+        analysis_interval_seconds=3600,
+        worker_health_sample_interval_seconds=600,
+    )
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            settings=settings,
+            worker_heartbeats={
+                "host_metrics_collector": now - timedelta(seconds=500),
+                "statistical_analysis": now - timedelta(seconds=7_200),
+                "worker_health_monitor": now - timedelta(seconds=1_200),
+            },
+            collector_task=FakeTask(),
+            analysis_task=FakeTask(),
+            worker_health_monitor_task=FakeTask(),
+        )
+    )
+
+    projection = worker_status_projection(app, now=now)
+
+    assert projection["host_metrics_collector"][0] == "RUNNING"
+    assert projection["statistical_analysis"][0] == "RUNNING"
+    assert projection["worker_health_monitor"][0] == "RUNNING"
+    app.state.worker_heartbeats["statistical_analysis"] = now - timedelta(seconds=7_231)
+    assert worker_status_projection(app, now=now)["statistical_analysis"][0] == "STALE"

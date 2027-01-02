@@ -18,6 +18,7 @@ def worker_state(
     heartbeat_at: datetime | None,
     *,
     configured: bool = True,
+    stale_after_seconds: float = WORKER_STALE_AFTER_SECONDS,
     now: datetime | None = None,
 ) -> str:
     if not configured:
@@ -32,7 +33,7 @@ def worker_state(
         return "STARTING"
     current = now or datetime.now(UTC)
     age = max(0.0, (current - heartbeat_at).total_seconds())
-    if age > WORKER_STALE_AFTER_SECONDS:
+    if age > stale_after_seconds:
         return "STALE"
     return "RUNNING"
 
@@ -61,12 +62,30 @@ def worker_status_projection(
             RecoveryExecutorMode.LOOPBACK_FIXTURE,
         }
     }
+    # Some loops intentionally sleep for configurable intervals. Their
+    # heartbeat age must be compared with that cadence, not a global 90s
+    # threshold, or healthy low-frequency workers appear stale.
+    stale_after = {
+        "host_metrics_collector": max(
+            WORKER_STALE_AFTER_SECONDS,
+            (settings.collection_interval_seconds * 2) + 30,
+        ),
+        "statistical_analysis": max(
+            WORKER_STALE_AFTER_SECONDS,
+            (settings.analysis_interval_seconds * 2) + 30,
+        ),
+        "worker_health_monitor": max(
+            WORKER_STALE_AFTER_SECONDS,
+            (settings.worker_health_sample_interval_seconds * 2) + 30,
+        ),
+    }
     return {
         name: (
             worker_state(
                 task,
                 heartbeats.get(name),
                 configured=configured.get(name, True),
+                stale_after_seconds=stale_after.get(name, WORKER_STALE_AFTER_SECONDS),
                 now=now,
             ),
             heartbeats.get(name),

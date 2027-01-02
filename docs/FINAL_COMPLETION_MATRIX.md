@@ -725,3 +725,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Docker Collector → API projection | 응답 field allowlist 보강 | API는 UI에 필요한 제한된 scalar field만 전달하고 임의의 nested inspect/environment payload는 제거한다. 잘못된 허용 field type 및 metric은 fail-closed. targeted pytest 13 passed; 최신 Linux CI 결과 대기 중. | Collector/Gateway 운영 권한 경계와 daemon compromise 위험은 미해결이며 운영 기능은 비활성. |
 | Docker 재생성 식별 Linux 검증 | 통과 | SHA `fb0af19b76d72e196fcac1b1c239b72189b4a8a9` Docker integration run [53253381640](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381640)에서 제거 후 재생성 및 논리 ID 유지 성공. 30개 120.157초 freshness: 24 samples, stale 0, 누락 0, 최대 age 10.025초. |
 | 최신 workflow 요약 | 부분 통과 | 기본 CI [53253381676](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381676) 전체 성공. Docker daemon integration, AuthZ, Trivy 및 SBOM job 성공하지만 workflow 전체는 Gitleaks 과거 4건으로 실패. Full Soak skip. Linux deployment 이전 SHA [53252355160](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355160) 성공; 이번 스크립트 진단 변경에는 deployment workflow 미실행. |
+# 2027-01-02 Worker heartbeat 주기 보정
+
+| 항목 | 상태 | 근거 / 남은 확인 |
+|---|---|---|
+| 저빈도 worker heartbeat 신선도 | 로컬 구현 및 회귀 검증 완료 | Collector, statistical analysis, worker health monitor 기준을 설정 주기에서 계산한다. heartbeat 3개 테스트, system API/worker monitor 관련 30개 테스트, 전체 backend pytest 266 passed/4 platform-dependent skipped, Ruff, compileall 통과. 코드 변경 후 Linux CI 확인 필요. |
+| Docker 제거·재생성 통합 | 미완료 | run [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)의 재생성 대기가 timeout됐다. 제한 진단은 daemon running 및 대상 projection 포함을 보였으나 30초 안에 predicate가 성공하지 않았다. 근본 원인을 해결하기 전에는 통과로 표시하지 않는다. |
+| 전체 Goal | 미완료 | Docker Gateway 운영 권한 경계, 실제 운영 adapter/Ubuntu 검증, 사무실 업무 기반 이동과 완전한 충돌 처리, hardware 30 FPS, 장시간 Full Soak 및 운영 검증이 남아 있다. |

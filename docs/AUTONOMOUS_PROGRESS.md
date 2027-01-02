@@ -1331,3 +1331,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 진단 보강 SHA `fb0af19b76d72e196fcac1b1c239b72189b4a8a9` 기본 CI [53253381676](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381676) 전체 성공. Backend tests, Ruff, compileall, runtime/dev pip-audit, frontend typecheck/ESLint/Vitest/build/Playwright 및 offline E2E가 성공했다.
 - Docker integration/security run [53253381640](https://github.com/bangcepslabs/HomePilot/actions/runs/53253381640)에서 Docker daemon integration, AuthZ integration, runtime/Collector Trivy 및 CycloneDX SBOM job은 성공했다. 통합 script의 5/10/30 API p95는 6.036/6.423/6.393ms이며 30개 컨테이너 120.157초 측정에서 stale 0, 누락 0, 최대 관측 age 10.025초였다. 제거·재생성 뒤 논리 ID 유지도 통과했다.
 - Docker workflow 전체 conclusion은 Gitleaks가 기존 4개 과거 finding을 검출해 failure다. 검사 예외/allowlist/history rewrite는 하지 않았다. 90분 Full Soak은 skip 상태로 미완료다. 이 통합 증거는 GitHub-hosted 격리 Docker daemon 대상이며 운영 daemon 권한 경계 해결을 뜻하지 않는다.
+# 2027-01-02 Worker heartbeat 주기 보정
+
+- 공통 90초 worker 기준이 설정 가능한 저빈도 loop와 맞지 않았다. collection_interval_seconds와 analysis_interval_seconds는 최대 3,600초이고 worker history sampling도 최대 3,600초라서, 정상 heartbeat가 90초 뒤 STALE로 표시될 수 있었다.
+- Collector, statistical analysis, worker health monitor는 각각 max(90초, 설정 주기 * 2 + 30초)를 사용한다. 빠른 loop는 기존 90초 기준을 유지한다. 설정 주기 안에서는 RUNNING이고 grace를 넘으면 STALE인 회귀 테스트를 추가했다.
+- tests/test_worker_heartbeat.py: 3 passed. tests/test_api_contract.py, tests/test_worker_monitor.py, tests/test_worker_heartbeat.py: 30 passed. 전체 backend pytest는 266 passed, 4 skipped (Linux/OpenSSL 전용)였다. 전체 Ruff, compileall도 통과했다.
+- HEAD 92ff822 기본 CI [53254718594](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718594)는 전체 성공했다. Docker integration/security [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)는 실패했다. AuthZ daemon integration 및 runtime/Collector Trivy·SBOM은 통과했고 Full Soak은 skip됐다. Docker integration은 remove/recreate 30초 wait에서 timeout됐다. 실패 후 제한 진단은 daemon running과 대상 projection 포함을 확인했다. 재생성 대기 근본 원인은 미해결이므로 통과로 보지 않는다. 기존 Gitleaks 이력 탐지도 별도 실패로 남아 있다.
+- heartbeat 수정은 로컬 변경이며 아직 커밋·원격 CI 검증 전이다. 다음 작업은 recreate timeout 근본 원인 분석과 회귀 및 CI 재확인이다.
