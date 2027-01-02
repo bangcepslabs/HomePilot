@@ -852,3 +852,16 @@ test("dashboard layout preferences persist locally and fullscreen has a graceful
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement) || document.querySelector(".app-shell")?.classList.contains("focus-mode"))).toBe(true);
   if (await page.evaluate(() => Boolean(document.fullscreenElement))) await page.evaluate(() => document.exitFullscreen());
 });
+
+test("fullscreen fallback enters and exits focus mode when the browser API is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "requestFullscreen", { configurable: true, value: undefined });
+  });
+  await signedIn(page);
+  const fullscreenButton = page.locator(".top-actions button").first();
+  await expect(fullscreenButton).toBeVisible();
+  await fullscreenButton.click();
+  await expect(page.locator(".app-shell")).toHaveClass(/focus-mode/);
+  await fullscreenButton.click();
+  await expect(page.locator(".app-shell")).not.toHaveClass(/focus-mode/);
+});

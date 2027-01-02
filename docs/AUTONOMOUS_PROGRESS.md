@@ -1230,3 +1230,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 두 identity의 원문 URI를 파싱 전에 검사하여 모든 C0 제어 문자와 DEL을 거부하는 공통 검사를 추가했다. 허용 Docker 경로와 운영 활성화 설정은 바꾸지 않았다.
 - 두 identity 경로에서 32개 ASCII 제어 문자 전체를 검사했다. 전체 backend suite는 259 passed, Windows/환경 조건부 skip 4개였고 저장소 Ruff와 Python compileall도 통과했다. 코드 SHA `04c28e1e9a10149bcf87d46df7c5a3262e24bfac`의 [기본 CI](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943807), [Docker 통합·보안](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943979), [Linux Deployment Checks](https://github.com/bangcepslabs/HomePilot/actions/runs/53217943926)가 모두 성공했다. Linux daemon AuthZ negative/recovery job, Gitleaks checkout, runtime/dev pip-audit, runtime/Collector Trivy 및 CycloneDX SBOM 단계도 성공했다. Full Soak은 manual-only라 skip됐다.
 - 전체 제품 Goal은 미완료다.
+
+### 2027-01-02 전체 화면 API fallback E2E
+
+- Fullscreen API가 없는 Chromium 환경을 Playwright 초기화 단계에서 구성하고, 전체 화면 버튼이 desktop 및 모바일 project에서 focus mode를 열고 다시 닫는 동작을 검증했다. Playwright 2개 통과.
+- 제품 감사표의 전체 화면 항목을 실제 데스크톱/모바일 Chromium fallback 증거로 갱신했다. 실제 iOS/Android 기기와 제조사 브라우저별 동작은 미검증으로 유지한다.
+- 기존 Fullscreen API E2E는 유지했다. 전체 제품 Goal은 계속 미완료다.
