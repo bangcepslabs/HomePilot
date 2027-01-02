@@ -679,6 +679,7 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | GPU CPU 및 JS heap | 제한된 측정 | Chromium GPU process CPU 약 6.1–6.7% of one logical core. JS heap sample을 저장했으며 OS process RSS와 물리 GPU memory는 측정하지 않았다. |
 | 이름 및 상태 text contrast | 구현 및 renderer E2E 통과 | 테마별 Pixi text outline, 작은 shadow, 12/10px 굵은 글자. typecheck, ESLint, Vitest 62, build 및 hardware renderer 5/10/30 E2E desktop/mobile 통과. |
 | PNG/JSON 증거 | 저장 | `artifacts/verification/experiments/office-hardware-gpu-20270102/`. DEMO/MOCK fixture이며 운영 데이터가 아니다. |
+| 캐릭터 이동 영상 | 저장 및 프레임 검토 | `artifacts/verification/experiments/office-hardware-gpu-20270102/office-characters-15s-desktop.webm`, 17.8초 / 1440×1000 / 25 FPS / 무음. fixture 기반 회의실 방문과 책상 복귀 화면이다. |
 
 ### 2027-01-02 GPU/가독성 커밋 원격 검증
 

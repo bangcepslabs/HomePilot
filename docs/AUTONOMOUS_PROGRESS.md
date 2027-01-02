@@ -1265,6 +1265,7 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 이 Windows PC의 장치 조회에서 NVIDIA GeForce RTX 2060과 driver `32.0.16.1088`을 확인했다. Chromium WebGL context는 `ANGLE (NVIDIA, NVIDIA GeForce RTX 2060 (0x00001F08) Direct3D11 vs_5_0 ps_5_0, D3D11)`을 반환했다. 이 측정은 SwiftShader와 구분되는 하드웨어 경로다.
 - 기존 5/10/30 서비스 Playwright 측정 방식을 사용해 desktop DPR 1 및 mobile-emulated DPR 3에서 각각 장면별 8회 1초 sample을 수집했다. desktop 평균 FPS는 5/10/30에서 28.75/30/30, mobile은 30/30/30이었다. frame mean 평균은 desktop 34.11/33.94/34.06ms, mobile 34.00/33.94/34.10ms였다. sampling 간헐성 및 30 FPS ticker 제한을 고려해 단기 ticker 결과로만 해석하며 지속 30 FPS 보증으로 보지 않는다.
 - Chromium GPU process CPU 평균은 장면에 따라 약 6.1–6.7% of one logical core였다. JS heap은 sample에 기록했으며 OS process RSS와 물리 GPU memory는 이 테스트에서 측정하지 않았다. 실측 JSON과 desktop/mobile 5/10/30 PNG는 `artifacts/verification/experiments/office-hardware-gpu-20270102/`에 있다. 화면은 DEMO/MOCK fixture다.
+- 실제 GPU Chromium에서 DEMO/MOCK 사무실의 15초 캐릭터 이동 영상을 녹화했다. `office-characters-15s-desktop.webm`은 metadata 기준 17.8초, 1440×1000, 25 FPS, 오디오 없음이다. 재생 프레임에서 초기 화면 준비 후 캐릭터의 회의실 방문 및 책상 복귀가 보인다. 이 영상은 운영 API 데이터나 실제 서비스 작업을 나타내지 않는다.
 - 30서비스 화면에서 갈색 바닥 위 이름/상태 글자의 대비가 낮아 Pixi text에 밝고 어두운 테마별 outline, 미세 shadow 및 읽기 쉬운 굵기를 적용했다. TypeScript, ESLint, Vitest 62개 및 production build, 실제 NVIDIA D3D11 renderer로 desktop/mobile 5/10/30 비교 E2E 2개가 통과했다. 화면을 육안 확인했으며 전체 배치 밀도, 가구 polygon과 캐릭터 충돌은 여전히 미완료다.
 - 전체 Goal은 미완료다. 실물 GPU 단기 비교는 확보했지만 저사양 기기, 장기 안정성, 전체 UI 개선과 90분 backend Soak은 별도 증거로 관리한다.
 
