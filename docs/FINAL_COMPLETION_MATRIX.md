@@ -790,7 +790,9 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
-| Trivy vulnerability DB source | 수정, 신 SHA 검증 대기 | `.github/workflows/docker-integration.yml`에서 공식 Trivy DB 설정 문서가 지원하는 Aqua 공개 ECR mirror `public.ecr.aws/aquasecurity/trivy-db:2`를 runtime/Collector scan에 지정했다. 취약점 scope/severity/exit 기준과 freshness gate는 유지한다. `41e020c`의 기존 실행은 아직 GHCR DB를 사용했으므로 ECR source 검증이 아니다. |
+| Trivy vulnerability DB source | 검증 실패, freshness 미해결 | SHA `05686a16e95348d0300c551125caa2776856f894`, Docker workflow [run 53280803993](https://github.com/bangcepslabs/HomePilot/actions/runs/53280803993)에서 공식 지원 Aqua 공개 ECR mirror를 사용했지만, GHCR에서 받은 것과 같은 DB SHA-256 및 stale `UpdatedAt`/`NextUpdate`를 확인했다. Metadata gate가 실패했으며 High/Critical 0 표시는 최신 DB 검증 성공이 아니다. severity/exit criteria는 변경하지 않았다. |
+| SHA `05686a1` 기본 CI | 전체 성공 | [run 53280803994](https://github.com/bangcepslabs/HomePilot/actions/runs/53280803994). Backend 및 frontend 전체 테스트와 audit/build/E2E job이 성공했다. |
+| SHA `05686a1` Docker 통합·보안 | 전체 실패, 통합 검증 성공 | [run 53280803993](https://github.com/bangcepslabs/HomePilot/actions/runs/53280803993): Docker integration 및 disposable AuthZ job 성공, Gitleaks full-history 기존 8개 탐지와 stale Trivy DB gate 실패, SBOM 생성, Full Soak skip. 최신 fresh-DB 보안 통과로 보지 않는다. |
 
 ### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측
 
