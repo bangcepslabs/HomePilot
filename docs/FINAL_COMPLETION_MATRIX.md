@@ -832,3 +832,6 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | SHA `d21a24985c02dd4a13ca941f4a98f0d515a58f0f` 기본 CI | 전체 성공 | [run 53284367605](https://github.com/bangcepslabs/HomePilot/actions/runs/53284367605): Backend 272 passed/1 skip, Ruff, compileall, runtime/dev pip-audit, Compose, runtime image scan; frontend npm audit 0 vulnerabilities, typecheck, ESLint, Vitest 65, production build, Playwright 61 passed/3 conditional skip, offline E2E 2 passed. |
 | 같은 SHA Docker integration/security | 통합/AuthZ 성공, workflow 전체 실패 | [run 53284367638](https://github.com/bangcepslabs/HomePilot/actions/runs/53284367638): 30개 freshness 120.157초·24 samples·stale 0·max age 10.062초·refresh failure 0. 5/10/30 API p95 21.009/6.682/6.995ms. Gitleaks 기존 8 findings와 Trivy stale DB gate로 전체 실패, SBOM 생성, Full Soak skip. |
 | 전체 Goal | 미완료 | Docker intermittent freshness 원인, Gitleaks full-history 및 fresh Trivy DB, 제품 완료 매트릭스 잔여 항목, 최종 Linux 검증과 90분 Full Soak이 남아 있다. |
+
+
+| Docker refresh attempt 진단 | 구현·로컬 회귀 검증 완료, Linux 실제 연동 재검증 필요 | Collector와 API에 진행 상태 및 현재/직전 시도 duration을 추가하고 CI freshness sample로 보존한다. 과거 intermittent STALE 원인은 아직 미확인이다. |

@@ -1525,3 +1525,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA Docker integration/security [run 53284367638](https://github.com/bangcepslabs/HomePilot/actions/runs/53284367638)의 Docker integration과 disposable AuthZ job은 성공했다. Freshness 120.157초 동안 24 samples, stale/miss 0, maximum age 10.062초, refresh failure 0이었다. 5/10/30 API p95는 21.009/6.682/6.995ms. Gitleaks의 기존 8건 및 stale Trivy DB로 전체 workflow는 실패했고 Full Soak은 skip됐다.
 - 증거 디렉터리 `artifacts/verification/phase8/docker-integration-run-53284367638/`. 로컬 HEAD에는 이 결과를 반영한 문서 commit이 있으며 remote push는 docs-only CI 반복을 피하려고 다음 기능 변경과 묶어 진행한다.
 - 전체 Goal은 미완료다. Docker freshness intermittent failure의 root cause, Gitleaks/Trivy 상태, 제품 매트릭스 잔여 기능과 최종 Full Soak이 남아 있다.
+
+
+### 2027-01-02 Docker Collector freshness 진단 보강
+
+- 기존 30-container 통합 실행에서는 이전 STALE 재현이 없었고, 성공 실행의 refresh 실패 카운터도 0이었다. 이는 과거 실패 원인을 해명하지 못한다.
+- Collector projection에 제한된 진단값 `refresh_in_progress`, `refresh_attempt_duration_ms`를 추가했다. API는 두 값을 타입과 유한한 비음수 duration으로 검증하고, 통합 harness는 freshness sample마다 기록한다. 원본 daemon 응답과 예외 문자열은 저장하지 않는다.
+- Windows 로컬 검증: Collector/API targeted pytest 41 passed, Ruff 통과, compileall 통과, frontend typecheck 통과. Linux daemon 통합에서 freshness가 다시 관측될 때 인과관계를 확인할 수 있도록 한 보강이며, 실제 Linux 통합 실행 전에는 원인 해결로 간주하지 않는다.
+- 기존 사용자/검증 artifact와 임시 PNG는 보존했다. 전체 Goal은 계속 미완료다.

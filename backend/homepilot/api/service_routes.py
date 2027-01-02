@@ -592,6 +592,8 @@ def docker_containers(
                 raise ValueError("invalid collector quality")
             container_count = payload.get("container_count")
             refresh_duration_ms = payload.get("refresh_duration_ms")
+            refresh_in_progress = payload.get("refresh_in_progress", False)
+            refresh_attempt_duration_ms = payload.get("refresh_attempt_duration_ms")
             refresh_failures_total = payload.get("refresh_failures_total", 0)
             consecutive_refresh_failures = payload.get("consecutive_refresh_failures", 0)
             last_refresh_error = payload.get("last_refresh_error")
@@ -613,6 +615,19 @@ def docker_containers(
                     finite_duration = False
                 if not finite_duration or refresh_duration_ms < 0:
                     raise ValueError("invalid collector duration")
+            if not isinstance(refresh_in_progress, bool):
+                raise ValueError("invalid collector refresh state")
+            if refresh_attempt_duration_ms is not None:
+                if isinstance(refresh_attempt_duration_ms, bool) or not isinstance(
+                    refresh_attempt_duration_ms, (int, float)
+                ):
+                    raise ValueError("invalid collector attempt duration")
+                try:
+                    finite_attempt_duration = math.isfinite(float(refresh_attempt_duration_ms))
+                except OverflowError:
+                    finite_attempt_duration = False
+                if not finite_attempt_duration or refresh_attempt_duration_ms < 0:
+                    raise ValueError("invalid collector attempt duration")
             if container_count is not None and container_count != len(items):
                 raise ValueError("collector count does not match projection")
             for counter in (refresh_failures_total, consecutive_refresh_failures):
@@ -640,6 +655,8 @@ def docker_containers(
                 "observed_at": payload.get("observed_at"),
                 "container_count": container_count,
                 "refresh_duration_ms": refresh_duration_ms,
+                "refresh_in_progress": refresh_in_progress,
+                "refresh_attempt_duration_ms": refresh_attempt_duration_ms,
                 "refresh_failures_total": refresh_failures_total,
                 "consecutive_refresh_failures": consecutive_refresh_failures,
                 "last_refresh_error": last_refresh_error,

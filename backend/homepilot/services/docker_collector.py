@@ -140,9 +140,23 @@ class ProjectionCache:
         self._items: list[dict] | None = None
         self._observed_at: datetime | None = None
         self._refresh_duration_ms: float | None = None
+        self._refresh_in_progress = False
+        self._refresh_attempt_started_monotonic: float | None = None
+        self._refresh_attempt_duration_ms: float | None = None
         self._refresh_failures_total = 0
         self._consecutive_refresh_failures = 0
         self._last_refresh_error = None
+
+    def begin_refresh(self, started_monotonic: float) -> None:
+        with self._lock:
+            self._refresh_in_progress = True
+            self._refresh_attempt_started_monotonic = started_monotonic
+
+    def finish_refresh(self, duration_ms: float) -> None:
+        with self._lock:
+            self._refresh_in_progress = False
+            self._refresh_attempt_started_monotonic = None
+            self._refresh_attempt_duration_ms = duration_ms
 
     def update(
         self,
@@ -181,6 +195,14 @@ class ProjectionCache:
             refresh_failures_total = self._refresh_failures_total
             consecutive_refresh_failures = self._consecutive_refresh_failures
             last_refresh_error = self._last_refresh_error
+            refresh_in_progress = self._refresh_in_progress
+            attempt_started = self._refresh_attempt_started_monotonic
+            refresh_attempt_duration_ms = self._refresh_attempt_duration_ms
+
+        if refresh_in_progress and attempt_started is not None:
+            refresh_attempt_duration_ms = round(
+                max(0.0, time.monotonic() - attempt_started) * 1000, 3
+            )
 
         if items is None or observed_at is None:
             return {
@@ -189,6 +211,8 @@ class ProjectionCache:
                 "observed_at": None,
                 "age_seconds": None,
                 "refresh_duration_ms": None,
+                "refresh_in_progress": refresh_in_progress,
+                "refresh_attempt_duration_ms": refresh_attempt_duration_ms,
                 "refresh_failures_total": refresh_failures_total,
                 "consecutive_refresh_failures": consecutive_refresh_failures,
                 "last_refresh_error": last_refresh_error,
@@ -204,6 +228,8 @@ class ProjectionCache:
             "observed_at": observed_at,
             "age_seconds": round(age_seconds, 3),
             "refresh_duration_ms": refresh_duration_ms,
+            "refresh_in_progress": refresh_in_progress,
+            "refresh_attempt_duration_ms": refresh_attempt_duration_ms,
             "refresh_failures_total": refresh_failures_total,
             "consecutive_refresh_failures": consecutive_refresh_failures,
             "last_refresh_error": last_refresh_error,
@@ -222,18 +248,22 @@ def refresh_loop(cache: ProjectionCache, stop_event: threading.Event) -> None:
     while not stop_event.is_set():
         refresh_started = time.monotonic()
         refreshed = False
+        cache.begin_refresh(refresh_started)
         try:
             refresh_projection(cache)
             refreshed = True
         except Exception as error:
             # Preserve the last observation. snapshot() marks it STALE by age.
             cache.record_refresh_failure(error)
+        finally:
+            refresh_finished = time.monotonic()
+            cache.finish_refresh(max(0.0, refresh_finished - refresh_started) * 1000)
         # Keep successful refreshes on a fixed cadence. Sleeping a full interval
         # after a slow Docker round-trip needlessly makes the cached projection stale.
         # Failed refreshes retain the bounded retry delay to avoid hammering a daemon.
         delay = REFRESH_INTERVAL_SECONDS
         if refreshed:
-            delay = max(0.0, REFRESH_INTERVAL_SECONDS - (time.monotonic() - refresh_started))
+            delay = max(0.0, REFRESH_INTERVAL_SECONDS - (refresh_finished - refresh_started))
         stop_event.wait(delay)
 
 

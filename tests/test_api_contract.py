@@ -631,6 +631,8 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "observed_at": "2026-12-21T00:00:00Z",
             "container_count": 1,
             "refresh_duration_ms": 234.5,
+            "refresh_in_progress": True,
+            "refresh_attempt_duration_ms": 8100.0,
             "refresh_failures_total": 3,
             "consecutive_refresh_failures": 1,
             "last_refresh_error": "TRANSPORT_ERROR",
@@ -708,6 +710,8 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert "must-not-leak" not in stale.text
     assert stale.json()["container_count"] == 1
     assert stale.json()["refresh_duration_ms"] == 234.5
+    assert stale.json()["refresh_in_progress"] is True
+    assert stale.json()["refresh_attempt_duration_ms"] == 8100.0
     assert stale.json()["refresh_failures_total"] == 3
     assert stale.json()["consecutive_refresh_failures"] == 1
     assert stale.json()["last_refresh_error"] == "TRANSPORT_ERROR"

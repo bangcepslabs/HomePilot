@@ -530,6 +530,10 @@ def main() -> None:
                         "candidate_count": len(items),
                         "observation_age_seconds": observation_age_seconds,
                         "collector_refresh_duration_ms": payload.get("refresh_duration_ms"),
+                        "collector_refresh_in_progress": payload.get("refresh_in_progress"),
+                        "collector_refresh_attempt_duration_ms": payload.get(
+                            "refresh_attempt_duration_ms"
+                        ),
                         # Keep only bounded collector counters and the fixed error
                         # category. Never persist raw daemon or exception details.
                         "collector_refresh_failures_total": payload.get(
@@ -576,6 +580,11 @@ def main() -> None:
                     )
                     assert isinstance(payload.get("refresh_duration_ms"), (int, float))
                     assert payload["refresh_duration_ms"] >= 0
+                    assert isinstance(payload.get("refresh_in_progress"), bool)
+                    attempt_duration = payload.get("refresh_attempt_duration_ms")
+                    assert attempt_duration is None or (
+                        isinstance(attempt_duration, (int, float)) and attempt_duration >= 0
+                    )
                     assert observation_age_seconds is not None
                     assert observation_age_seconds <= docker_collector.STALE_AFTER_SECONDS
                     time.sleep(5)

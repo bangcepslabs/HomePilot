@@ -209,6 +209,8 @@ def test_projection_cache_exposes_only_bounded_collection_diagnostics():
         "observed_at",
         "age_seconds",
         "refresh_duration_ms",
+        "refresh_in_progress",
+        "refresh_attempt_duration_ms",
         "refresh_failures_total",
         "consecutive_refresh_failures",
         "last_refresh_error",
@@ -327,6 +329,22 @@ def test_successful_refresh_waits_only_remaining_fixed_interval(monkeypatch):
     docker_collector.refresh_loop(docker_collector.ProjectionCache(), stop_event)
 
     assert stop_event.wait_seconds == 1.0
+
+
+def test_projection_cache_reports_inflight_refresh_duration(monkeypatch):
+    cache = docker_collector.ProjectionCache()
+    cache.begin_refresh(10.0)
+    monkeypatch.setattr(docker_collector.time, "monotonic", lambda: 12.5)
+
+    snapshot = cache.snapshot()
+
+    assert snapshot["source"] == "UNAVAILABLE"
+    assert snapshot["refresh_in_progress"] is True
+    assert snapshot["refresh_attempt_duration_ms"] == 2500.0
+    cache.finish_refresh(2600.0)
+    finished = cache.snapshot()
+    assert finished["refresh_in_progress"] is False
+    assert finished["refresh_attempt_duration_ms"] == 2600.0
 
 
 def test_failed_refresh_keeps_bounded_retry_interval(monkeypatch):

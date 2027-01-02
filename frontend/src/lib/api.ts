@@ -55,6 +55,7 @@ export type Event = {
 export type DockerList = {
   source: "UNAVAILABLE" | "DOCKER_COLLECTOR"; quality: "NOT_CONFIGURED" | "UNKNOWN" | "STALE" | "OBSERVED";
   observed_at?: string | null; items: DockerContainer[]; registered_services: Service[];
+  refresh_duration_ms?: number | null; refresh_in_progress?: boolean; refresh_attempt_duration_ms?: number | null;
   refresh_failures_total?: number; consecutive_refresh_failures?: number; last_refresh_error?: string | null;
   total: number; limit: number; offset: number;
 };
