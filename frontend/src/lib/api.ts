@@ -71,6 +71,7 @@ export type BackupRunSummary = { status: string; started_at_utc: string | null; 
 export type BackupAutomationStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; backup_size_bytes: number | null; age_seconds: number | null; history: BackupRunSummary[]; restore_verification: BackupRunSummary | null };
 export type OperationsReportRunSummary = { status: string; started_at_utc: string; finished_at_utc: string; report_size_bytes: number | null };
 export type OperationsReportStatus = { configured: boolean; status: string; started_at_utc: string | null; finished_at_utc: string | null; age_seconds: number | null; report_size_bytes: number | null; history: OperationsReportRunSummary[] };
+export type AutomationQueues = { observed_at_utc: string; items: Array<{ queue: "recovery" | "notifications" | "ai_analysis"; pending_count: number; oldest_pending_age_seconds: number | null }> };
 export type WorkerHealthHistoryEntry = { worker_name: string; status: string; sampled_at_utc: string; heartbeat_at_utc: string | null };
 export type WorkerHealthHistory = { from_utc: string; to_utc: string; sample_interval_seconds: number; bucket_interval_seconds?: number; source_sample_count?: number; truncated: boolean; items: WorkerHealthHistoryEntry[] };
 export type EventList = { items: Event[]; total: number; limit: number; offset: number };
@@ -169,6 +170,7 @@ export const api = {
   system: () => request<SystemStatus>("/api/v1/system/status"),
   backupAutomation: () => request<BackupAutomationStatus>("/api/v1/automation/backup"),
   operationsReportStatus: () => request<OperationsReportStatus>("/api/v1/automation/report"),
+  automationQueues: () => request<AutomationQueues>("/api/v1/automation/queues"),
   workerHealthHistory: (hours: 24 | 168 = 24) => request<WorkerHealthHistory>(`/api/v1/automation/workers/history?hours=${hours}`),
   workerHealthTrend: () => request<WorkerHealthHistory>("/api/v1/automation/workers/trend?days=30"),
   host: () => request<HostInfo>("/api/v1/host/info"),

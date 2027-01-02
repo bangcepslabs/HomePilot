@@ -1338,3 +1338,18 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 새 heartbeat sleep 테스트 및 tests/test_api_contract.py, tests/test_worker_monitor.py, tests/test_worker_heartbeat.py 30개가 통과했다. 최종 heartbeat sleep 통합 기준 전체 backend pytest는 266 passed, 4 platform-dependent skipped; 전체 Ruff 및 compileall도 통과했다.
 - HEAD 92ff822 기본 CI [53254718594](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718594)는 전체 성공했다. Docker integration/security [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)는 실패했다. AuthZ daemon integration 및 runtime/Collector Trivy·SBOM은 통과했고 Full Soak은 skip됐다. 제한 evidence의 30개 container collector refresh는 약 10.08초였다. recreate test는 poll마다 전체 daemon projection을 다시 계산해 30초 경계에서 timeout됐고, timeout 직후 제한 진단에서는 daemon running 및 대상 projection 포함을 확인했다.
 - 수정: 재생성 상태는 실제 HomePilot API의 asynchronous projection cache로 poll하고, 발견 뒤 daemon inspect의 ID prefix와 API ID를 한 번 대조한다. 성공 계약은 유지하고 전체 30개 대상 재수집 반복만 제거했다. 이 수정은 아직 Linux workflow에서 검증되지 않았다. 기존 Gitleaks 이력 탐지도 별도 실패로 남아 있다.
+
+### 2027-01-02 운영 자동화 대기열 관측 보완
+
+- 관리자 전용 `GET /api/v1/automation/queues`를 추가했다. 복구 요청(QUEUED), 알림 전송(PENDING/FAILED), AI 분석(PENDING)의 대기 건수와 가장 오래된 생성 시점 기준 대기 시간을 집계한다.
+- 응답은 큐 종류와 집계값만 포함하며 작업 ID, 대상 서비스, AI 입력·결과, 알림 본문 및 인증 정보를 반환하지 않는다. 무인증 요청은 기존 API 관리자 인증에서 401로 차단된다.
+- 설정 화면에 15초 자동 갱신되는 대기 작업 요약을 연결했다. 개별 큐 데이터가 없을 때도 0건으로 표시된다.
+- 검증: backend 전체 pytest 진행 중(이 기록 시점), API 계약 테스트 26 passed, Ruff, compileall, frontend typecheck/ESLint/Vitest 62 passed 및 production build 통과. 운영 데이터베이스 및 외부 채널에는 연결하지 않았다.
+- 이 기능은 운영 큐 적체의 집계 가시성을 보완할 뿐, 실제 Ubuntu 운영 timer·Worker 감시나 Docker 권한 경계를 검증하지 않는다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 운영 자동화 큐 가시성 최종 로컬 검증
+
+- 전체 backend pytest: 267 passed, 4 skipped(Windows에서 bubblewrap, Unix socket AuthZ, OpenSSL mTLS fixture를 수행할 수 없어 Linux 전용 검증으로 skip).
+- 전체 Ruff, backend/tests compileall 및 diff whitespace 검사 통과.
+- Frontend typecheck, ESLint, Vitest 62 passed, production build 통과.
+- 이 변경 SHA에 대한 원격 CI는 아직 실행하지 않았다. 앞선 원격 Docker integration/security workflow에는 Docker 재생성 검증 실패와 Gitleaks 전체 이력 finding이 남아 있으므로 원격 검증 성공 및 push 완료로 표시하지 않는다.

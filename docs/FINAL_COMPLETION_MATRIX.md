@@ -732,3 +732,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 저빈도 worker heartbeat 신선도 | 로컬 구현 및 회귀 검증 완료 | 긴 idle wait에서 30초마다 heartbeat를 갱신하고 90초 stale 기준을 유지한다. heartbeat/API/worker monitor 관련 30개 테스트, 전체 backend pytest 266 passed/4 platform-dependent skipped, Ruff, compileall 통과. 최신 Linux CI 확인 필요. |
 | Docker 제거·재생성 통합 | 원인 분석 및 검사 경로 수정, Linux 재검증 대기 | run [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)에서 30개 refresh가 약 10.08초인 상태에서 매 poll마다 daemon 전체 projection을 다시 계산해 30초 wait가 timeout됐다. 이제 실제 HomePilot API cached projection을 poll하고 최종 daemon container ID와 비교한다. 수정 SHA의 격리 Linux 통합 결과 전까지 미완료다. |
 | 전체 Goal | 미완료 | Docker Gateway 운영 권한 경계, 실제 운영 adapter/Ubuntu 검증, 사무실 업무 기반 이동과 완전한 충돌 처리, hardware 30 FPS, 장시간 Full Soak 및 운영 검증이 남아 있다. |
+
+### 운영 자동화 큐 가시성 (2027-01-02)
+
+| 기능 | 상태 | 근거 / 남은 한계 |
+|---|---|---|
+| 복구·알림·AI 대기열 관리자 요약 | 로컬 구현 및 영향 범위 검증 완료 | 관리자 전용 aggregate API와 설정 화면 추가. 큐별 대기 수와 가장 오래된 요청의 나이를 표시하며 ID, 대상, payload는 노출하지 않는다. 전체 backend 회귀 결과를 확인 중이다. Linux/운영 장기 구동과 실제 외부 연동은 미검증이다. |
+| 대기열 기능 회귀 검증 | 로컬 전체 회귀 통과 | 전체 pytest 267 passed/4 Linux 전용 skip, Ruff/compileall, frontend typecheck·ESLint·Vitest 62 passed·production build 통과. 이번 SHA의 원격 CI는 미실행이며 앞선 Docker integration/security workflow 실패와 Gitleaks 이력 finding은 해결 전이다. |

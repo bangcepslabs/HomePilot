@@ -87,6 +87,17 @@ class OperationsReportStatusResponse(BaseModel):
     history: list[OperationsReportRunSummary]
 
 
+class AutomationQueueStatus(BaseModel):
+    queue: str
+    pending_count: int
+    oldest_pending_age_seconds: int | None
+
+
+class AutomationQueuesResponse(BaseModel):
+    observed_at_utc: datetime
+    items: list[AutomationQueueStatus]
+
+
 class WorkerHealthHistoryEntry(BaseModel):
     worker_name: str
     status: str

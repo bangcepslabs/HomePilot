@@ -10,6 +10,7 @@ from homepilot.core.auth import hash_password, token_digest
 from homepilot.core.config import Settings
 from homepilot.db.models import (
     Admin,
+    AIAnalysisJob,
     AuthSession,
     HostMetric,
     Incident,
@@ -363,6 +364,46 @@ def test_operations_report_status_fails_closed_for_invalid_payload(tmp_path) -> 
         response = client.get("/api/v1/automation/report")
     assert response.status_code == 200
     assert response.json()["status"] == "STATUS_INVALID"
+
+
+def test_automation_queue_status_is_admin_only_and_projects_aggregates(tmp_path) -> None:
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path / 'queue-status.db'}")
+    app = create_app(settings, initialize_schema=True)
+    now = utc_now()
+    private_target = "private-target-must-not-be-returned"
+    with TestClient(app) as client:
+        assert client.get("/api/v1/automation/queues").status_code == 401
+        _create_admin(app)
+        _login(client)
+        with app.state.session_factory() as session:
+            session.add(
+                AIAnalysisJob(
+                    analysis_type="ANOMALY_SUMMARY",
+                    target_key=private_target,
+                    provider="MOCK",
+                    status="PENDING",
+                    request_fingerprint="a" * 64,
+                    period_start=now - timedelta(hours=1),
+                    period_end=now,
+                    input_json={"private": "must-not-be-returned"},
+                    created_at=now - timedelta(seconds=125),
+                )
+            )
+            session.commit()
+        response = client.get("/api/v1/automation/queues")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert {item["queue"] for item in payload["items"]} == {
+        "recovery",
+        "notifications",
+        "ai_analysis",
+    }
+    ai_queue = next(item for item in payload["items"] if item["queue"] == "ai_analysis")
+    assert ai_queue["pending_count"] == 1
+    assert ai_queue["oldest_pending_age_seconds"] >= 120
+    assert private_target not in response.text
+    assert "must-not-be-returned" not in response.text
 
 
 def test_analysis_api_is_admin_protected_and_reports_empty_history_safely(tmp_path) -> None:

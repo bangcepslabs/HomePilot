@@ -11,7 +11,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from homepilot import __version__
@@ -19,6 +19,8 @@ from homepilot.api.schemas import (
     AdminResponse,
     AggregateHistoryPoint,
     AggregateHistoryResponse,
+    AutomationQueuesResponse,
+    AutomationQueueStatus,
     BackupAutomationStatusResponse,
     BackupRunSummary,
     CollectorState,
@@ -51,12 +53,15 @@ from homepilot.core.auth import (
 from homepilot.db.database import database_capacity_state as get_database_capacity_state
 from homepilot.db.database import sqlite_file_sizes
 from homepilot.db.models import (
+    ActionRequest,
     Admin,
+    AIAnalysisJob,
     AuthSession,
     Host,
     HostMetric,
     HostMetricAggregate,
     LoginThrottle,
+    NotificationDelivery,
     utc_now,
 )
 from homepilot.services.worker_heartbeat import worker_status_projection
@@ -596,6 +601,38 @@ def operations_report_status(request: Request) -> OperationsReportStatusResponse
     return _read_operations_report_status(
         request.app.state.settings.operations_report_status_file
     )
+
+
+@api_router.get("/automation/queues", response_model=AutomationQueuesResponse)
+def automation_queue_status(request: Request) -> AutomationQueuesResponse:
+    """Expose bounded queue aggregates without target, payload, or credential data."""
+    now = datetime.now(UTC)
+    session_factory = request.app.state.session_factory
+    queue_specs = (
+        ("recovery", ActionRequest, ActionRequest.status == "QUEUED", ActionRequest.requested_at),
+        (
+            "notifications",
+            NotificationDelivery,
+            NotificationDelivery.status.in_(("PENDING", "FAILED")),
+            NotificationDelivery.created_at,
+        ),
+        ("ai_analysis", AIAnalysisJob, AIAnalysisJob.status == "PENDING", AIAnalysisJob.created_at),
+    )
+    items: list[AutomationQueueStatus] = []
+    with session_factory() as session:
+        for name, model, pending_filter, created_column in queue_specs:
+            count, oldest = session.execute(
+                select(func.count(model.id), func.min(created_column)).where(pending_filter)
+            ).one()
+            age = None if oldest is None else max(0, int((now - oldest).total_seconds()))
+            items.append(
+                AutomationQueueStatus(
+                    queue=name,
+                    pending_count=count,
+                    oldest_pending_age_seconds=age,
+                )
+            )
+    return AutomationQueuesResponse(observed_at_utc=now, items=items)
 
 
 @api_router.get("/automation/workers/history", response_model=WorkerHealthHistoryResponse)
