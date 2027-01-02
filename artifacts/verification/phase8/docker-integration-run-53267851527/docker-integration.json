@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "observed_at": "2027-01-02T07:46:34.978326+00:00",
+  "result": "passed",
+  "checks": {
+    "docker_gateway_ready_ms": 516.664,
+    "running_health_projection": {
+      "execution_state": "RUNNING",
+      "health_state": "HEALTHY",
+      "metric_fields": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ]
+    },
+    "collector_ready_ms": 2005.788,
+    "first_api_request_ms": 21.574,
+    "collector_api_projection_match": {
+      "stable_fields_match": true,
+      "metric_fields_validated": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ],
+      "dynamic_metric_values_compared": false
+    },
+    "homepilot_api_projection_match": true,
+    "restart_count_matches_daemon": 0,
+    "stopped_state_projection": true,
+    "container_failure_recovery": true,
+    "short_scale_latency": [
+      {
+        "containers": 5,
+        "cache_observed_at": "2027-01-02T07:47:12.288203+00:00",
+        "response_latency": {
+          "count": 18,
+          "average_ms": 5.645,
+          "p95_ms": 6.784,
+          "max_ms": 6.784
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 10,
+        "cache_observed_at": "2027-01-02T07:47:19.302740+00:00",
+        "response_latency": {
+          "count": 31,
+          "average_ms": 5.464,
+          "p95_ms": 6.71,
+          "max_ms": 6.805
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 30,
+        "cache_observed_at": "2027-01-02T07:47:37.419636+00:00",
+        "response_latency": {
+          "count": 69,
+          "average_ms": 4.861,
+          "p95_ms": 5.958,
+          "max_ms": 9.278
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      }
+    ],
+    "30_container_freshness_window": {
+      "observed_seconds": 120.163,
+      "sample_count": 24,
+      "stale_count": 0,
+      "candidate_miss_count": 0,
+      "max_observation_age_seconds": 10.041306,
+      "samples": [
+        {
+          "at": "2027-01-02T07:47:37.447565+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 0.027925,
+          "collector_refresh_duration_ms": 10067.6,
+          "collector_container_count": 30,
+          "api_ms": 4.171
+        },
+        {
+          "at": "2027-01-02T07:47:42.453908+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 5.034268,
+          "collector_refresh_duration_ms": 10067.6,
+          "collector_container_count": 30,
+          "api_ms": 6.1
+        },
+        {
+          "at": "2027-01-02T07:47:47.460946+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 10.041306,
+          "collector_refresh_duration_ms": 10067.6,
+          "collector_container_count": 30,
+          "api_ms": 6.718
+        },
+        {
+          "at": "2027-01-02T07:47:52.467930+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.987128,
+          "collector_refresh_duration_ms": 10061.094,
+          "collector_container_count": 30,
+          "api_ms": 6.685
+        },
+        {
+          "at": "2027-01-02T07:47:57.474424+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.993622,
+          "collector_refresh_duration_ms": 10061.094,
+          "collector_container_count": 30,
+          "api_ms": 6.226
+        },
+        {
+          "at": "2027-01-02T07:48:02.482129+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.935583,
+          "collector_refresh_duration_ms": 10065.685,
+          "collector_container_count": 30,
+          "api_ms": 7.355
+        },
+        {
+          "at": "2027-01-02T07:48:07.489006+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.942459,
+          "collector_refresh_duration_ms": 10065.685,
+          "collector_container_count": 30,
+          "api_ms": 6.573
+        },
+        {
+          "at": "2027-01-02T07:48:12.495982+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.889733,
+          "collector_refresh_duration_ms": 10059.637,
+          "collector_container_count": 30,
+          "api_ms": 6.665
+        },
+        {
+          "at": "2027-01-02T07:48:17.503363+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.897114,
+          "collector_refresh_duration_ms": 10059.637,
+          "collector_container_count": 30,
+          "api_ms": 7.097
+        },
+        {
+          "at": "2027-01-02T07:48:22.510479+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.845278,
+          "collector_refresh_duration_ms": 10058.887,
+          "collector_container_count": 30,
+          "api_ms": 6.779
+        },
+        {
+          "at": "2027-01-02T07:48:27.517016+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.851815,
+          "collector_refresh_duration_ms": 10058.887,
+          "collector_container_count": 30,
+          "api_ms": 6.245
+        },
+        {
+          "at": "2027-01-02T07:48:32.523927+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.799679,
+          "collector_refresh_duration_ms": 10058.983,
+          "collector_container_count": 30,
+          "api_ms": 6.606
+        },
+        {
+          "at": "2027-01-02T07:48:37.530948+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.806701,
+          "collector_refresh_duration_ms": 10058.983,
+          "collector_container_count": 30,
+          "api_ms": 6.717
+        },
+        {
+          "at": "2027-01-02T07:48:42.537828+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.746895,
+          "collector_refresh_duration_ms": 10066.612,
+          "collector_container_count": 30,
+          "api_ms": 6.603
+        },
+        {
+          "at": "2027-01-02T07:48:47.545136+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.754203,
+          "collector_refresh_duration_ms": 10066.612,
+          "collector_container_count": 30,
+          "api_ms": 7.02
+        },
+        {
+          "at": "2027-01-02T07:48:52.551206+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.69605,
+          "collector_refresh_duration_ms": 10064.152,
+          "collector_container_count": 30,
+          "api_ms": 5.807
+        },
+        {
+          "at": "2027-01-02T07:48:57.557961+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.702805,
+          "collector_refresh_duration_ms": 10064.152,
+          "collector_container_count": 30,
+          "api_ms": 6.463
+        },
+        {
+          "at": "2027-01-02T07:49:02.564959+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.647254,
+          "collector_refresh_duration_ms": 10062.473,
+          "collector_container_count": 30,
+          "api_ms": 6.713
+        },
+        {
+          "at": "2027-01-02T07:49:07.571458+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.653753,
+          "collector_refresh_duration_ms": 10062.473,
+          "collector_container_count": 30,
+          "api_ms": 6.215
+        },
+        {
+          "at": "2027-01-02T07:49:12.578258+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.595881,
+          "collector_refresh_duration_ms": 10064.598,
+          "collector_container_count": 30,
+          "api_ms": 6.517
+        },
+        {
+          "at": "2027-01-02T07:49:17.585098+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.602721,
+          "collector_refresh_duration_ms": 10064.598,
+          "collector_container_count": 30,
+          "api_ms": 6.551
+        },
+        {
+          "at": "2027-01-02T07:49:22.592480+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.549456,
+          "collector_refresh_duration_ms": 10060.586,
+          "collector_container_count": 30,
+          "api_ms": 7.087
+        },
+        {
+          "at": "2027-01-02T07:49:27.599397+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.556371,
+          "collector_refresh_duration_ms": 10060.586,
+          "collector_container_count": 30,
+          "api_ms": 6.586
+        },
+        {
+          "at": "2027-01-02T07:49:32.606349+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.503974,
+          "collector_refresh_duration_ms": 10059.278,
+          "collector_container_count": 30,
+          "api_ms": 6.656
+        }
+      ]
+    },
+    "collector_failure_recovery": true,
+    "gateway_interruption_stale": true,
+    "gateway_recovery": true,
+    "removed_container_absent": true,
+    "recreate_identity": {
+      "api_container_id_matches_daemon": true,
+      "logical_service_id_preserved": true,
+      "container_id_changed": true
+    },
+    "result": "passed"
+  },
+  "last_api_response": {
+    "status_code": 200,
+    "duration_ms": 6.656,
+    "source": "DOCKER_COLLECTOR",
+    "quality": "OBSERVED",
+    "candidate_count": 30,
+    "response_bytes": 23494
+  }
+}

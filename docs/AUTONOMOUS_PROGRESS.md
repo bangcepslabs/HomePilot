@@ -1414,3 +1414,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Gitleaks 8개 중 새로 더해진 4개는 저장된 Trivy JSON의 공식 Python 이미지 공개 GPG_KEY build metadata 탐지다. 기존 history 탐지 4개도 남아 있다. 값은 보고서에 싣지 않고 allowlist나 검사 예외를 추가하지 않았다.
 - Docker 통합은 5/10/30 수집 후보와 API latency 확인 후, 30개 신선도 구간에서 cache 관측이 15초를 넘겨 `STALE`로 바뀌며 실패했다. 안전한 freshness 기준이 동작한 것으로 보고 기준을 완화하지 않는다. 테스트 harness는 이후 실패 시에도 이미 수집한 정제 freshness 표본을 artifact에 남기도록 보강했지만, 이 보강 자체의 Linux runner 검증은 아직 없다. 현재 실패 artifact에는 원인 분해에 필요한 freshness 표본이 없어 수집 refresh가 늦어진 구체 원인은 미확인이다.
 - 같은 CI에서 Docker AuthZ disposable daemon 통합과 기본 CI는 통과했다. Full Soak은 skip됐고 운영 Docker 권한 경계는 검증 완료가 아니다. 전체 Goal은 미완료다.
+
+### 2027-01-02 Docker freshness 증거 수집 및 Linux 재확인
+
+- 보강 harness가 포함된 SHA `e779d6081d26c86e113e20251396e792f31a2085`의 Docker 통합 run [53267851527](https://github.com/bangcepslabs/HomePilot/actions/runs/53267851527)에서 실제 격리 daemon 통합 단계가 성공했다. Artifact는 `artifacts/verification/phase8/docker-integration-run-53267851527/docker-integration.json`에 보존했다.
+- 5/10/30개 단계 API p95는 6.784/6.710/5.958ms, 누락 후보와 중복 logical ID는 0이었다. 30개 대상 freshness 120.163초 동안 표본 24개, stale 0, 누락 0, 최대 관측 나이 10.041초, Collector refresh duration 약 10.059–10.068초였다. 이전 실패에서 stale가 된 구체 원인은 artifact 부재로 확정할 수 없지만, 이번 반복에서는 현 5초 refresh/15초 stale 설계 안에서 fresh observation이 계속 유지됐다.
+- Collector 연결 중단 후 복구, Gateway 중단 시 STALE 전환과 재연결 복구, Docker stop/start, 삭제 후 재생성 및 논리 식별자 유지 검증이 통과했다. 이 격리 환경 결과는 운영 daemon 권한 경계 검증을 대체하지 않는다.
+- run `53267851527`의 AuthZ job은 성공했고, image-security는 Trivy DB freshness에서 실패, security-audit는 전체 이력 Gitleaks 8건으로 실패했다. Full Soak은 skip이다. 동일 SHA 기본 CI run `53267851534`는 frontend Playwright 완료를 기다리는 중이다.
