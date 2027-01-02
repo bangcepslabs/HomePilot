@@ -106,6 +106,29 @@ def wait_for_container_state(client, container_name: str, state: str, timeout: f
     raise TimeoutError(f"container state {state} was not observed")
 
 
+def record_collector_state(evidence: dict, phase: dict, payload: dict, sampled_at: str) -> None:
+    source = payload.get("source") or "UNKNOWN"
+    quality = payload.get("quality") or "UNKNOWN"
+    state_key = f"{source}:{quality}"
+    counts = phase.setdefault("collector_state_counts", {})
+    counts[state_key] = counts.get(state_key, 0) + 1
+    if source == "DOCKER_COLLECTOR" and quality == "OBSERVED":
+        return
+    evidence["collector_errors"] += 1
+    error_samples = evidence["collector_error_samples"]
+    if len(error_samples) < 100:
+        error_samples.append(
+            {
+                "at": sampled_at,
+                "services": phase["services"],
+                "source": source,
+                "quality": quality,
+                "observed_at": payload.get("observed_at"),
+                "age_seconds": payload.get("age_seconds"),
+            }
+        )
+
+
 def stop_process(process: subprocess.Popen | None) -> None:
     if process is not None and process.poll() is None:
         process.terminate()
@@ -148,6 +171,7 @@ def main() -> None:
         "phases": [],
         "samples": [],
         "collector_errors": 0,
+        "collector_error_samples": [],
         "duplicate_logical_ids": 0,
     }
     collector = None
@@ -339,6 +363,7 @@ def main() -> None:
                             (time.perf_counter() - readiness_started) * 1000, 3
                         ),
                         "first_api_ms": round(first_api_ms, 3),
+                        "collector_state_counts": {},
                     }
                     while time.monotonic() - phase_start < duration:
                         tick += 1
@@ -369,11 +394,9 @@ def main() -> None:
                         ]
                         expected_ids = {item["logical_service_id"] for item in items}
                         evidence["duplicate_logical_ids"] += len(items) - len(expected_ids)
-                        if (
-                            payload["source"] != "DOCKER_COLLECTOR"
-                            or payload.get("quality") != "OBSERVED"
-                        ):
-                            evidence["collector_errors"] += 1
+                        record_collector_state(
+                            evidence, phase, payload, datetime.now(UTC).isoformat()
+                        )
                         assert len(items) == target_count
                         cpu_samples.append(process.cpu_percent(interval=None))
                         ram_samples.append(process.memory_info().rss)
