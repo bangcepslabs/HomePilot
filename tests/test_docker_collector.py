@@ -251,6 +251,7 @@ def test_projection_refresh_uses_bounded_parallelism(monkeypatch):
     monkeypatch.setattr(docker_collector, "docker_get", fake_get)
     projected = docker_collector.get_projection()
     assert len(projected) == 20
+    assert docker_collector.PROJECTION_WORKERS == 8
     assert maximum_active == docker_collector.PROJECTION_WORKERS
 
 

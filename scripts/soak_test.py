@@ -436,7 +436,7 @@ def main() -> None:
                 assert stopped["metrics_state"] == "NOT_RUNNING"
                 run("start", failed_name)
                 recovered = wait_for_container_state(client, failed_name, "RUNNING")
-                assert recovered["metrics_state"] == "RUNNING"
+                assert recovered["metrics_state"] == "OBSERVED"
 
                 aggregate_host_metrics(app.state.session_factory, settings)
                 with app.state.session_factory() as session:

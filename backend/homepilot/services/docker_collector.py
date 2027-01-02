@@ -24,7 +24,10 @@ from homepilot.services.adapters import parse_docker_container, parse_docker_sta
 
 API_PREFIX = "/v1.41"
 MAX_CONTAINERS = 200
-PROJECTION_WORKERS = 4
+# Each running container needs sequential inspect + stats requests. Keep the
+# collector's bounded fan-out aligned with the Gateway's eight request slots so
+# a 30-container snapshot can finish inside the 15-second freshness window.
+PROJECTION_WORKERS = 8
 REFRESH_INTERVAL_SECONDS = 5
 STALE_AFTER_SECONDS = 15
 ID_PATTERN = re.compile(r"^[a-fA-F0-9]{12,64}$")

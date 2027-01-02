@@ -465,6 +465,52 @@ def main() -> None:
                     )
                 evidence["checks"]["short_scale_latency"] = latency_stages
 
+                freshness_started = time.monotonic()
+                freshness_samples = []
+                while time.monotonic() - freshness_started < 120:
+                    payload, elapsed_ms = measured_api_snapshot(client, project, evidence)
+                    items = [
+                        item
+                        for item in payload.get("items", [])
+                        if item.get("compose_project") == project
+                    ]
+                    observed_at = payload.get("observed_at")
+                    observation_age_seconds = None
+                    if isinstance(observed_at, str):
+                        observation_time = datetime.fromisoformat(observed_at)
+                        observation_age_seconds = max(
+                            0.0, (datetime.now(UTC) - observation_time).total_seconds()
+                        )
+                    sample = {
+                        "at": datetime.now(UTC).isoformat(),
+                        "quality": payload.get("quality"),
+                        "candidate_count": len(items),
+                        "observation_age_seconds": observation_age_seconds,
+                        "api_ms": round(elapsed_ms, 3),
+                    }
+                    freshness_samples.append(sample)
+                    assert evidence["last_api_response"]["status_code"] == 200
+                    assert payload.get("source") == "DOCKER_COLLECTOR"
+                    assert payload.get("quality") == "OBSERVED"
+                    assert len(items) == 30
+                    assert observation_age_seconds is not None
+                    assert observation_age_seconds <= docker_collector.STALE_AFTER_SECONDS
+                    time.sleep(5)
+                evidence["checks"]["30_container_freshness_window"] = {
+                    "observed_seconds": round(time.monotonic() - freshness_started, 3),
+                    "sample_count": len(freshness_samples),
+                    "stale_count": sum(
+                        sample["quality"] != "OBSERVED" for sample in freshness_samples
+                    ),
+                    "candidate_miss_count": sum(
+                        sample["candidate_count"] != 30 for sample in freshness_samples
+                    ),
+                    "max_observation_age_seconds": max(
+                        sample["observation_age_seconds"] for sample in freshness_samples
+                    ),
+                    "samples": freshness_samples,
+                }
+
                 process.terminate()
                 process.wait(timeout=5)
                 unavailable = client.get("/api/v1/docker/containers").json()
