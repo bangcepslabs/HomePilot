@@ -45,6 +45,66 @@ from homepilot.services.healthcheck import HealthTargetError, validate_health_ta
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_admin)])
 
+_DOCKER_PROJECTION_STRING_FIELDS = {
+    "container_name",
+    "image",
+    "execution_state",
+    "health_state",
+    "metrics_state",
+    "quality",
+    "compose_project",
+    "compose_service",
+    "logical_service_id",
+    "container_id",
+    "created_at",
+    "started_at",
+    "finished_at",
+}
+_DOCKER_PROJECTION_NUMBER_FIELDS = {
+    "cpu_percent",
+    "memory_usage_bytes",
+    "memory_limit_bytes",
+    "network_rx_bytes",
+    "network_tx_bytes",
+    "block_read_bytes",
+    "block_write_bytes",
+    "restart_count",
+}
+
+
+def _sanitize_docker_projection_item(item: dict) -> dict:
+    """Pass only bounded scalar fields used by the UI; never forward raw inspect data."""
+    projected: dict = {}
+    for key in _DOCKER_PROJECTION_STRING_FIELDS:
+        if key not in item:
+            continue
+        value = item[key]
+        if value is not None and (not isinstance(value, str) or len(value) > 512):
+            raise ValueError("invalid collector string field")
+        projected[key] = value
+    if "health_check_defined" in item:
+        value = item["health_check_defined"]
+        if not isinstance(value, bool):
+            raise ValueError("invalid collector health check field")
+        projected["health_check_defined"] = value
+    for key in _DOCKER_PROJECTION_NUMBER_FIELDS:
+        if key not in item:
+            continue
+        value = item[key]
+        if value is None:
+            projected[key] = None
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("invalid collector metric field")
+        try:
+            finite = math.isfinite(float(value))
+        except OverflowError:
+            finite = False
+        if not finite or value < 0:
+            raise ValueError("invalid collector metric field")
+        projected[key] = value
+    return projected
+
 
 def _latest(session: Session, service_id: str) -> ServiceObservation | None:
     return session.scalar(
@@ -525,6 +585,7 @@ def docker_containers(
                 raise ValueError("invalid collector projection")
             if any(not isinstance(item, dict) for item in payload["items"]):
                 raise ValueError("invalid collector items")
+            items = [_sanitize_docker_projection_item(item) for item in payload["items"]]
             quality = payload.get("quality", "UNKNOWN")
             if quality not in {"OBSERVED", "STALE", "UNKNOWN"}:
                 raise ValueError("invalid collector quality")
@@ -547,7 +608,6 @@ def docker_containers(
                     finite_duration = False
                 if not finite_duration or refresh_duration_ms < 0:
                     raise ValueError("invalid collector duration")
-            items = payload["items"]
             if container_count is not None and container_count != len(items):
                 raise ValueError("collector count does not match projection")
             request.app.state.docker_collector_status = (

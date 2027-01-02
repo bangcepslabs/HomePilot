@@ -516,7 +516,13 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "observed_at": "2026-12-21T00:00:00Z",
             "container_count": 1,
             "refresh_duration_ms": 234.5,
-            "items": [{"container_name": "sample", "execution_state": "RUNNING"}],
+            "items": [{
+                "container_name": "sample",
+                "execution_state": "RUNNING",
+                "environment": ["PASSWORD=must-not-leak"],
+                "inspect": {"Mounts": [{"Source": "/private/data"}]},
+                "unrecognized_token": "must-not-leak-either",
+            }],
         },
         [],
         {
@@ -532,6 +538,12 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "container_count": 2,
             "refresh_duration_ms": 12,
             "items": [{"container_name": "sample"}],
+        },
+        {
+            "source": "DOCKER_COLLECTOR",
+            "quality": "OBSERVED",
+            "container_count": 1,
+            "items": [{"container_name": "sample", "cpu_percent": True}],
         },
     ]
     monkeypatch.setattr(
@@ -555,6 +567,7 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
         malformed_shape = client.get("/api/v1/docker/containers")
         malformed_diagnostic = client.get("/api/v1/docker/containers")
         mismatched_count = client.get("/api/v1/docker/containers")
+        malformed_metric = client.get("/api/v1/docker/containers")
 
     assert unknown.json()["source"] == "UNAVAILABLE"
     assert unknown.json()["quality"] == "UNKNOWN"
@@ -562,12 +575,17 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert stale.json()["source"] == "DOCKER_COLLECTOR"
     assert stale.json()["quality"] == "STALE"
     assert stale.json()["items"][0]["container_name"] == "sample"
+    assert "environment" not in stale.json()["items"][0]
+    assert "inspect" not in stale.json()["items"][0]
+    assert "unrecognized_token" not in stale.text
+    assert "must-not-leak" not in stale.text
     assert stale.json()["container_count"] == 1
     assert stale.json()["refresh_duration_ms"] == 234.5
     assert malformed_shape.json()["source"] == "UNAVAILABLE"
     assert malformed_shape.json()["quality"] == "NOT_CONFIGURED"
     assert malformed_diagnostic.json()["source"] == "UNAVAILABLE"
     assert mismatched_count.json()["source"] == "UNAVAILABLE"
+    assert malformed_metric.json()["source"] == "UNAVAILABLE"
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:
