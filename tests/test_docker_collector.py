@@ -194,6 +194,26 @@ def test_projection_cache_reports_unknown_then_stale_without_fabricating_health(
     assert stale["items"] == [{"execution_state": "RUNNING", "health_state": "HEALTHY"}]
 
 
+def test_projection_cache_exposes_only_bounded_collection_diagnostics():
+    cache = docker_collector.ProjectionCache()
+    observed_at = datetime(2026, 12, 21, tzinfo=UTC)
+    cache.update([{"container_name": "fixture"}], observed_at, refresh_duration_ms=1234.5)
+
+    snapshot = cache.snapshot(now=observed_at)
+
+    assert snapshot["container_count"] == 1
+    assert snapshot["refresh_duration_ms"] == 1234.5
+    assert set(snapshot) == {
+        "source",
+        "quality",
+        "observed_at",
+        "age_seconds",
+        "refresh_duration_ms",
+        "container_count",
+        "items",
+    }
+
+
 def test_collector_not_ready_before_first_successful_snapshot():
     from threading import Thread
     from urllib.error import HTTPError
@@ -251,8 +271,34 @@ def test_projection_refresh_uses_bounded_parallelism(monkeypatch):
     monkeypatch.setattr(docker_collector, "docker_get", fake_get)
     projected = docker_collector.get_projection()
     assert len(projected) == 20
-    assert docker_collector.PROJECTION_WORKERS == 8
+    assert docker_collector.PROJECTION_WORKERS == 6
     assert maximum_active == docker_collector.PROJECTION_WORKERS
+
+
+def test_projection_rejects_partial_container_snapshot(monkeypatch):
+    def fake_get(path):
+        if path.startswith("/containers/json"):
+            return [{"Id": "a" * 64}, {"Id": "b" * 64}]
+        if path.endswith("/json") and "/" + "b" * 64 + "/" in path:
+            raise OSError("fixture inspect unavailable")
+        if path.endswith("/json"):
+            return {
+                "Id": "a" * 64,
+                "Name": "/fixture",
+                "Config": {"Image": "fixture:test", "Labels": {}},
+                "State": {"Status": "exited"},
+                "RestartCount": 0,
+            }
+        raise AssertionError("stopped fixtures must not request stats")
+
+    monkeypatch.setattr(docker_collector, "docker_get", fake_get)
+
+    try:
+        docker_collector.get_projection()
+    except RuntimeError as error:
+        assert str(error) == "docker_projection_incomplete"
+    else:
+        raise AssertionError("partial Docker snapshot was published")
 
 
 class StopAfterWait:

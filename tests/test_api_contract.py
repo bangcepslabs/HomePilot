@@ -514,6 +514,8 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "source": "DOCKER_COLLECTOR",
             "quality": "STALE",
             "observed_at": "2026-12-21T00:00:00Z",
+            "container_count": 1,
+            "refresh_duration_ms": 234.5,
             "items": [{"container_name": "sample", "execution_state": "RUNNING"}],
         },
     ]
@@ -542,6 +544,8 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert stale.json()["source"] == "DOCKER_COLLECTOR"
     assert stale.json()["quality"] == "STALE"
     assert stale.json()["items"][0]["container_name"] == "sample"
+    assert stale.json()["container_count"] == 1
+    assert stale.json()["refresh_duration_ms"] == 234.5
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:

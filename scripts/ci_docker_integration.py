@@ -486,6 +486,8 @@ def main() -> None:
                         "quality": payload.get("quality"),
                         "candidate_count": len(items),
                         "observation_age_seconds": observation_age_seconds,
+                        "collector_refresh_duration_ms": payload.get("refresh_duration_ms"),
+                        "collector_container_count": payload.get("container_count"),
                         "api_ms": round(elapsed_ms, 3),
                     }
                     freshness_samples.append(sample)
@@ -493,6 +495,9 @@ def main() -> None:
                     assert payload.get("source") == "DOCKER_COLLECTOR"
                     assert payload.get("quality") == "OBSERVED"
                     assert len(items) == 30
+                    assert payload.get("container_count") == 30
+                    assert isinstance(payload.get("refresh_duration_ms"), (int, float))
+                    assert payload["refresh_duration_ms"] >= 0
                     assert observation_age_seconds is not None
                     assert observation_age_seconds <= docker_collector.STALE_AFTER_SECONDS
                     time.sleep(5)

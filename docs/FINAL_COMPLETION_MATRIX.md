@@ -691,11 +691,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 원격 SHA | 일치 | `feature/phase-8-deployment` local/remote SHA `f58a421010fb8276fda139904d6c2eb383414a3a`. |
 
 
-### 2027-01-02 30? Docker ?? Full Soak ?? ? ?? ??
+### Docker Collector 부분 snapshot 보완 현황 (2027-01-02)
 
-| ?? | ?? | ?? ? ?? |
+| 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
-| 5/10/30 ?? ?? | ? 91? ??, workflow ?? | run [53236035124](https://github.com/bangcepslabs/HomePilot/actions/runs/53236035124), SHA `982074916a794d8aeb5e87ce445e9a3a60b40809`. 902/901/3603?. 5/10? Collector ??? ?? OBSERVED, 30?? 633 OBSERVED?38 STALE. ?? ?? ID 0. ?? evidence `artifacts/verification/phase8/full-soak-run-53236035124/`. |
-| ?? ?? ?? | ?? assertion ?? ??, ?? freshness ?? ?? | ???? restart ? ?? ??? RUNNING? ? metric state ??? OBSERVED?. soak assertion? RUNNING? ?? ??? stop/start ???? ????. 30? ??? 38? STALE? ?? ??/?? ?? ??? ????. |
-| ?????? ?? | ??? | assertion? ?? aggregation? checkpoint ?? ?? ??? DB/WAL, restart persistence, OOM/restart summary? ??? ???. |
-| ?? ?? | ?? ????? ?? ??, Linux workflow ?? ?? | projection worker 8?(?? freshness limit/refresh interval ??), 30? ??? 120? freshness ??, stop/start expectation? OBSERVED? ??. ?? Linux Docker integration ?? ? Full Soak? ?????. |
+| 부분 projection 실패 | 로컬 수정 및 단위 검증 완료 | projection 중 하나라도 실패하면 snapshot 전체를 거부한다. `tests/test_docker_collector.py`에서 불완전 결과 미게시를 검증했다. |
+| bounded concurrency | 로컬 수정 및 단위 검증 완료 | worker 수를 6으로 제한해 Gateway 8개 요청 slot 중 일부를 남긴다. 실제 30개 부하는 Linux 격리 runner 결과 대기 중이다. |
+| 수집 진단값 | 로컬 수정 및 API 계약 테스트 완료 | 전체 count와 refresh duration만 전달한다. 원본 inspect 및 민감 필드는 전달하지 않는다. |
+| Docker 통합 | 미완료 | 이전 run [53246262631](https://github.com/bangcepslabs/HomePilot/actions/runs/53246262631)은 30개 중 28개를 `OBSERVED`로 반환해 실패했다. 현재 보완 commit의 결과는 아직 없다. |
+| Full Soak | 미완료 | [53236035124](https://github.com/bangcepslabs/HomePilot/actions/runs/53236035124)는 91분 22초 후 실패했고 30개 구간에서 38회 STALE을 기록했다. DB/WAL 및 재시작 보존 종합은 끝나지 않았다. |
+| 원격 기본 CI | 이전 SHA 실행 중 | [53246262476](https://github.com/bangcepslabs/HomePilot/actions/runs/53246262476) 대상은 `6e43ea4`; 현재 로컬 수정 SHA를 검증하지 않는다. |

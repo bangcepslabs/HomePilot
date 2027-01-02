@@ -523,6 +523,20 @@ def docker_containers(
             quality = payload.get("quality", "UNKNOWN")
             if quality not in {"OBSERVED", "STALE", "UNKNOWN"}:
                 raise ValueError("invalid collector quality")
+            container_count = payload.get("container_count")
+            refresh_duration_ms = payload.get("refresh_duration_ms")
+            if container_count is not None and (
+                isinstance(container_count, bool)
+                or not isinstance(container_count, int)
+                or container_count < 0
+            ):
+                raise ValueError("invalid collector count")
+            if refresh_duration_ms is not None and (
+                isinstance(refresh_duration_ms, bool)
+                or not isinstance(refresh_duration_ms, (int, float))
+                or refresh_duration_ms < 0
+            ):
+                raise ValueError("invalid collector duration")
             items = payload["items"]
             request.app.state.docker_collector_status = (
                 "STALE"
@@ -535,6 +549,8 @@ def docker_containers(
                 "source": payload["source"],
                 "quality": quality,
                 "observed_at": payload.get("observed_at"),
+                "container_count": container_count,
+                "refresh_duration_ms": refresh_duration_ms,
                 "items": items[offset : offset + limit],
                 "registered_services": [
                     _serialize(item, _latest(session, item.id)) for item in candidates

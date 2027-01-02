@@ -25,9 +25,9 @@ from homepilot.services.adapters import parse_docker_container, parse_docker_sta
 API_PREFIX = "/v1.41"
 MAX_CONTAINERS = 200
 # Each running container needs sequential inspect + stats requests. Keep the
-# collector's bounded fan-out aligned with the Gateway's eight request slots so
-# a 30-container snapshot can finish inside the 15-second freshness window.
-PROJECTION_WORKERS = 8
+# Leave two Gateway slots available for health checks and other bounded reads;
+# partial snapshots are rejected rather than published as observed.
+PROJECTION_WORKERS = 6
 REFRESH_INTERVAL_SECONDS = 5
 STALE_AFTER_SECONDS = 15
 ID_PATTERN = re.compile(r"^[a-fA-F0-9]{12,64}$")
@@ -126,7 +126,10 @@ def get_projection() -> list[dict]:
             return None
 
     with ThreadPoolExecutor(max_workers=PROJECTION_WORKERS) as executor:
-        return [item for item in executor.map(project, containers) if item is not None]
+        projected = list(executor.map(project, containers))
+    if any(item is None for item in projected):
+        raise RuntimeError("docker_projection_incomplete")
+    return projected
 
 
 class ProjectionCache:
@@ -136,23 +139,34 @@ class ProjectionCache:
         self._lock = threading.Lock()
         self._items: list[dict] | None = None
         self._observed_at: datetime | None = None
+        self._refresh_duration_ms: float | None = None
 
-    def update(self, items: list[dict], observed_at: datetime | None = None) -> None:
+    def update(
+        self,
+        items: list[dict],
+        observed_at: datetime | None = None,
+        refresh_duration_ms: float | None = None,
+    ) -> None:
         with self._lock:
             self._items = [dict(item) for item in items]
             self._observed_at = observed_at or datetime.now(UTC)
+            self._refresh_duration_ms = refresh_duration_ms
 
     def snapshot(self, now: datetime | None = None) -> dict:
         checked_at = now or datetime.now(UTC)
         with self._lock:
             items = None if self._items is None else [dict(item) for item in self._items]
             observed_at = self._observed_at
+            refresh_duration_ms = self._refresh_duration_ms
 
         if items is None or observed_at is None:
             return {
                 "source": "UNAVAILABLE",
                 "quality": "UNKNOWN",
                 "observed_at": None,
+                "age_seconds": None,
+                "refresh_duration_ms": None,
+                "container_count": 0,
                 "items": [],
             }
 
@@ -163,12 +177,16 @@ class ProjectionCache:
             "quality": quality,
             "observed_at": observed_at,
             "age_seconds": round(age_seconds, 3),
+            "refresh_duration_ms": refresh_duration_ms,
+            "container_count": len(items),
             "items": items,
         }
 
 
 def refresh_projection(cache: ProjectionCache) -> None:
-    cache.update(get_projection())
+    started = time.perf_counter()
+    items = get_projection()
+    cache.update(items, refresh_duration_ms=round((time.perf_counter() - started) * 1000, 3))
 
 
 def refresh_loop(cache: ProjectionCache, stop_event: threading.Event) -> None:
@@ -203,7 +221,16 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/ready":
             snapshot = self.server.projection_cache.snapshot()
             if snapshot["quality"] == "OBSERVED":
-                self._respond(200, {"status": "ready"})
+                self._respond(
+                    200,
+                    {
+                        "status": "ready",
+                        "observed_at": snapshot["observed_at"],
+                        "age_seconds": snapshot["age_seconds"],
+                        "refresh_duration_ms": snapshot["refresh_duration_ms"],
+                        "container_count": snapshot["container_count"],
+                    },
+                )
             else:
                 self._respond(503, {"status": "not_ready", "quality": snapshot["quality"]})
         elif self.path == "/v1/containers":
