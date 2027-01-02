@@ -104,32 +104,51 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           metadata="$RUNNER_TEMP/homepilot-trivy-cache/db/metadata.json"
+          database="$RUNNER_TEMP/homepilot-trivy-cache/db/trivy.db"
           test -s "$metadata"
-          python3 - "$metadata" artifacts/trivy-db-metadata.json <<'PY'
+          test -s "$database"
+          python3 - "$metadata" "$database" artifacts/trivy-db-metadata.json <<'PY'
+          import datetime
+          import hashlib
           import json
           import pathlib
           import sys
 
           source = pathlib.Path(sys.argv[1])
-          destination = pathlib.Path(sys.argv[2])
+          database = pathlib.Path(sys.argv[2])
+          destination = pathlib.Path(sys.argv[3])
           database_metadata = json.loads(source.read_text(encoding="utf-8"))
           required = ("Version", "NextUpdate", "UpdatedAt", "DownloadedAt")
           if not isinstance(database_metadata, dict) or any(
               key not in database_metadata for key in required
           ):
               raise SystemExit("Trivy database metadata is incomplete")
+          next_update = datetime.datetime.fromisoformat(
+              database_metadata["NextUpdate"].replace("Z", "+00:00")
+          )
+          if next_update.tzinfo is None:
+              raise SystemExit("Trivy database freshness timestamp has no timezone")
+          checked_at = datetime.datetime.now(datetime.timezone.utc)
+          with database.open("rb") as database_file:
+              database_digest = hashlib.file_digest(database_file, "sha256").hexdigest()
+          freshness_status = "CURRENT" if next_update > checked_at else "STALE"
           evidence = {
               "trivy_version": "0.77.0",
               "database_repository": "ghcr.io/aquasecurity/trivy-db:2",
+              "database_sha256": database_digest,
               "database_metadata": {
                   key: database_metadata[key] for key in required
               },
+              "freshness_checked_at": checked_at.isoformat(),
+              "freshness_status": freshness_status,
               "immutable_registry_digest_recorded": False,
           }
           destination.write_text(
               json.dumps(evidence, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
           )
+          if freshness_status != "CURRENT":
+              raise SystemExit("Trivy vulnerability database is stale")
           PY
       - name: Generate CycloneDX SBOMs
         if: always() && steps.build.outcome == 'success'

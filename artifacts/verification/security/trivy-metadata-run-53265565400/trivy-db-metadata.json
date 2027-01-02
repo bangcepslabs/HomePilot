@@ -1,0 +1,11 @@
+{
+  "database_metadata": {
+    "DownloadedAt": "2027-01-02T07:22:07.903226136Z",
+    "NextUpdate": "2027-01-01T07:08:14.1435781Z",
+    "UpdatedAt": "2026-12-31T07:08:14.143578721Z",
+    "Version": 2
+  },
+  "database_repository": "ghcr.io/aquasecurity/trivy-db:2",
+  "immutable_registry_digest_recorded": false,
+  "trivy_version": "0.77.0"
+}
