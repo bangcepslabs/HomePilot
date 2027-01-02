@@ -601,7 +601,11 @@ def main() -> None:
                     "while :; do sleep 1; done",
                 )
                 try:
-                    recreated = wait_for(lambda: projection_by_name(name))
+                    # Observe the collector's asynchronous cache through the
+                    # real HomePilot API. Re-running a complete daemon
+                    # projection (inspect + stats for every running container)
+                    # on every poll can take most of this timeout at 30 items.
+                    recreated = wait_for(lambda: api_container_state(client, name, "RUNNING"))
                 except TimeoutError:
                     # Keep the failure actionable without recording names, inspect
                     # payloads, labels, environment, or other daemon response data.
@@ -634,9 +638,15 @@ def main() -> None:
                         "projection_error": projection_error,
                     }
                     raise
+                daemon_container_id = docker("inspect", "--format", "{{.Id}}", name)
+                assert recreated["container_id"] == daemon_container_id[:12]
                 assert recreated["logical_service_id"] == logical_id
                 assert recreated["container_id"] != first_id
-                evidence["checks"]["recreate_identity"] = True
+                evidence["checks"]["recreate_identity"] = {
+                    "api_container_id_matches_daemon": True,
+                    "logical_service_id_preserved": True,
+                    "container_id_changed": True,
+                }
         evidence["checks"]["result"] = "passed"
         evidence["result"] = "passed"
     except Exception as error:

@@ -730,5 +730,5 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 남은 확인 |
 |---|---|---|
 | 저빈도 worker heartbeat 신선도 | 로컬 구현 및 회귀 검증 완료 | Collector, statistical analysis, worker health monitor 기준을 설정 주기에서 계산한다. heartbeat 3개 테스트, system API/worker monitor 관련 30개 테스트, 전체 backend pytest 266 passed/4 platform-dependent skipped, Ruff, compileall 통과. 코드 변경 후 Linux CI 확인 필요. |
-| Docker 제거·재생성 통합 | 미완료 | run [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)의 재생성 대기가 timeout됐다. 제한 진단은 daemon running 및 대상 projection 포함을 보였으나 30초 안에 predicate가 성공하지 않았다. 근본 원인을 해결하기 전에는 통과로 표시하지 않는다. |
+| Docker 제거·재생성 통합 | 원인 분석 및 검사 경로 수정, Linux 재검증 대기 | run [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)에서 30개 refresh가 약 10.08초인 상태에서 매 poll마다 daemon 전체 projection을 다시 계산해 30초 wait가 timeout됐다. 이제 실제 HomePilot API cached projection을 poll하고 최종 daemon container ID와 비교한다. 수정 SHA의 격리 Linux 통합 결과 전까지 미완료다. |
 | 전체 Goal | 미완료 | Docker Gateway 운영 권한 경계, 실제 운영 adapter/Ubuntu 검증, 사무실 업무 기반 이동과 완전한 충돌 처리, hardware 30 FPS, 장시간 Full Soak 및 운영 검증이 남아 있다. |
