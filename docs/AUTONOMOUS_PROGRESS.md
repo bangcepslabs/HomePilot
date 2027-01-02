@@ -1443,3 +1443,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 영향 범위 pytest 53개 통과, 전체 backend pytest 269 passed/4 skipped, Python compileall 및 대상 Ruff lint 통과. 4개 skip은 Linux bubblewrap, Unix socket Docker AuthZ, OpenSSL 기반 mTLS 검증으로 Windows 로컬에서 실행할 수 없는 테스트다. formatter check에는 기존 파일의 무관한 미정렬 줄이 있어 전체 파일 포맷은 변경하지 않았다.
 - 이번 변경 전 최신 원격 SHA `7a9b51f43a02cbbef70c1b596662c14becb8a905` 기본 CI [53271275077](https://github.com/bangcepslabs/HomePilot/actions/runs/53271275077) 확인 시 backend, runtime/Collector 검사 및 SBOM은 성공했고 frontend E2E는 진행 중이었다. Docker/security [53271275052](https://github.com/bangcepslabs/HomePilot/actions/runs/53271275052)에서는 Docker integration과 AuthZ 성공, Gitleaks 및 Trivy DB freshness 실패, Full Soak skip을 확인했다. 본 Collector 변경의 Linux CI 결과는 별도 확인 전이며, 이전 통합의 간헐 stale, Gitleaks 전체 이력 finding, 만료된 Trivy DB 문제는 해결된 것으로 간주하지 않는다.
 - 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 최신 SHA Linux 배포와 Docker 결과
+
+- `d08d7061c314b6bd6d82617cb1434dea8b24fb4f`의 Linux 배포 workflow [53272158744](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158744)는 전체 성공했다. Host Agent/Docker 경계, AI Runner bubblewrap OS 격리, egress 제한 Demo, Compose, 배포 스크립트 lifecycle 검증 job이 성공했다.
+- Docker workflow [53272158705](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158705)의 docker-integration 및 disposable daemon AuthZ job은 성공했다. 통합 JSON을 `artifacts/verification/phase8/docker-integration-run-53272158705/docker-integration.json`에 보존했다. 30개 freshness window는 120.137초/24 samples/stale 0/candidate miss 0/max observation age 10.021초, API p95 5/10/30개 5.611/5.663/7.713ms다.
+- Docker workflow 전체는 성공하지 않았다. 전체 이력 Gitleaks 단계와 Trivy DB metadata freshness 단계가 실패했고 Full Soak은 skip됐다. CycloneDX SBOM 생성 및 이미지 scan 단계 자체는 성공했지만 Trivy DB freshness를 통과한 최신 보안 검증으로 보지 않는다.
+- 기본 CI [53272158752](https://github.com/bangcepslabs/HomePilot/actions/runs/53272158752) backend/security/build job은 성공했고 Playwright job은 확인 시 아직 실행 중이었다.
+- 다음 수정에서는 실제 gateway interruption/recovery 동안 Collector failure diagnostic의 증가 및 초기화를 Linux integration JSON에 기록하도록 통합 verifier를 보강한다. 해당 변경은 현재 CI에서 아직 실행되지 않았다.
+- 전체 Goal은 미완료다.

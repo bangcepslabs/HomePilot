@@ -596,14 +596,36 @@ def main() -> None:
                     == "STALE",
                     timeout=30,
                 )
+                interrupted_payload = client.get("/api/v1/docker/containers").json()
+                assert interrupted_payload.get("source") == "DOCKER_COLLECTOR"
+                assert interrupted_payload.get("refresh_failures_total", 0) > 0
+                assert interrupted_payload.get("consecutive_refresh_failures", 0) > 0
+                assert interrupted_payload.get("last_refresh_error") == "TRANSPORT_ERROR"
+                evidence["checks"]["collector_failure_diagnostics"] = {
+                    "total_failures": interrupted_payload["refresh_failures_total"],
+                    "consecutive_failures": interrupted_payload["consecutive_refresh_failures"],
+                    "category": interrupted_payload["last_refresh_error"],
+                }
                 evidence["checks"]["gateway_interruption_stale"] = True
                 gateway = gateway_process(gateway_token, gateway_port)
                 wait_for(lambda: gateway.poll() is None and gateway_ready(gateway_port))
-                wait_for(
-                    lambda: client.get("/api/v1/docker/containers").json().get("quality")
-                    == "OBSERVED",
+                recovered_payload = wait_for(
+                    lambda: (
+                        payload
+                        if (payload := client.get("/api/v1/docker/containers").json()).get(
+                            "quality"
+                        )
+                        == "OBSERVED"
+                        else None
+                    ),
                     timeout=30,
                 )
+                assert recovered_payload.get("refresh_failures_total", 0) >= interrupted_payload[
+                    "refresh_failures_total"
+                ]
+                assert recovered_payload.get("consecutive_refresh_failures") == 0
+                assert recovered_payload.get("last_refresh_error") is None
+                evidence["checks"]["collector_failure_diagnostics_reset"] = True
                 evidence["checks"]["gateway_recovery"] = True
 
                 docker("rm", "--force", name)
