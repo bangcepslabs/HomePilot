@@ -8,7 +8,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
 
 from homepilot.db.models import WorkerHealthSample
-from homepilot.services.worker_heartbeat import touch_worker_heartbeat, worker_status_projection
+from homepilot.services.worker_heartbeat import (
+    sleep_with_worker_heartbeat,
+    touch_worker_heartbeat,
+    worker_status_projection,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,4 +141,4 @@ async def worker_health_monitor_loop(app) -> None:
                 "worker health snapshot failed",
                 extra={"error_type": type(exc).__name__},
             )
-        await asyncio.sleep(interval)
+        await sleep_with_worker_heartbeat(app, "worker_health_monitor", interval)

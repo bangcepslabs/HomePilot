@@ -42,7 +42,10 @@ from homepilot.services.analysis import run_analysis
 from homepilot.services.engine import service_monitor_loop
 from homepilot.services.recovery import mark_interrupted_actions_unknown
 from homepilot.services.recovery_worker import recovery_worker_loop
-from homepilot.services.worker_heartbeat import touch_worker_heartbeat
+from homepilot.services.worker_heartbeat import (
+    sleep_with_worker_heartbeat,
+    touch_worker_heartbeat,
+)
 from homepilot.services.worker_monitor import worker_health_monitor_loop
 
 logger = logging.getLogger("homepilot")
@@ -163,7 +166,7 @@ async def analysis_loop(app: FastAPI) -> None:
                 "last_error_type": None,
             }
         delay = max(0.0, settings.analysis_interval_seconds - (time.monotonic() - started))
-        await asyncio.sleep(delay)
+        await sleep_with_worker_heartbeat(app, "statistical_analysis", delay)
 
 
 async def _collect_loop(app: FastAPI) -> None:
@@ -172,7 +175,7 @@ async def _collect_loop(app: FastAPI) -> None:
     if not settings.metrics_enabled:
         while True:
             touch_worker_heartbeat(app, "host_metrics_collector")
-            await asyncio.sleep(60)
+            await sleep_with_worker_heartbeat(app, "host_metrics_collector", 60)
     last_persist = 0.0
     last_cleanup = 0.0
     while True:
@@ -234,7 +237,7 @@ async def _collect_loop(app: FastAPI) -> None:
                 extra={"error_type": type(exc).__name__},
             )
         delay = max(0.0, settings.collection_interval_seconds - (time.monotonic() - loop_started))
-        await asyncio.sleep(delay)
+        await sleep_with_worker_heartbeat(app, "host_metrics_collector", delay)
 
 
 def _cleanup_expired(app: FastAPI) -> None:

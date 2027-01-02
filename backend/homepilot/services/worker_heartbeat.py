@@ -1,5 +1,6 @@
 """In-process progress markers for long-running background loops."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,12 +14,30 @@ def touch_worker_heartbeat(app: Any, worker_name: str) -> None:
     app.state.worker_heartbeats[worker_name] = datetime.now(UTC)
 
 
+async def sleep_with_worker_heartbeat(
+    app: Any,
+    worker_name: str,
+    seconds: float,
+    *,
+    heartbeat_interval_seconds: float = 30,
+) -> None:
+    """Keep intentional idle waits distinguishable from a stalled worker."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + max(0.0, seconds)
+    while True:
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return
+        await asyncio.sleep(min(remaining, heartbeat_interval_seconds))
+        if deadline - loop.time() > 0:
+            touch_worker_heartbeat(app, worker_name)
+
+
 def worker_state(
     task: Any,
     heartbeat_at: datetime | None,
     *,
     configured: bool = True,
-    stale_after_seconds: float = WORKER_STALE_AFTER_SECONDS,
     now: datetime | None = None,
 ) -> str:
     if not configured:
@@ -33,7 +52,7 @@ def worker_state(
         return "STARTING"
     current = now or datetime.now(UTC)
     age = max(0.0, (current - heartbeat_at).total_seconds())
-    if age > stale_after_seconds:
+    if age > WORKER_STALE_AFTER_SECONDS:
         return "STALE"
     return "RUNNING"
 
@@ -62,30 +81,12 @@ def worker_status_projection(
             RecoveryExecutorMode.LOOPBACK_FIXTURE,
         }
     }
-    # Some loops intentionally sleep for configurable intervals. Their
-    # heartbeat age must be compared with that cadence, not a global 90s
-    # threshold, or healthy low-frequency workers appear stale.
-    stale_after = {
-        "host_metrics_collector": max(
-            WORKER_STALE_AFTER_SECONDS,
-            (settings.collection_interval_seconds * 2) + 30,
-        ),
-        "statistical_analysis": max(
-            WORKER_STALE_AFTER_SECONDS,
-            (settings.analysis_interval_seconds * 2) + 30,
-        ),
-        "worker_health_monitor": max(
-            WORKER_STALE_AFTER_SECONDS,
-            (settings.worker_health_sample_interval_seconds * 2) + 30,
-        ),
-    }
     return {
         name: (
             worker_state(
                 task,
                 heartbeats.get(name),
                 configured=configured.get(name, True),
-                stale_after_seconds=stale_after.get(name, WORKER_STALE_AFTER_SECONDS),
                 now=now,
             ),
             heartbeats.get(name),

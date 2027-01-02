@@ -1334,7 +1334,7 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 # 2027-01-02 Worker heartbeat 주기 보정
 
 - 공통 90초 worker 기준이 설정 가능한 저빈도 loop와 맞지 않았다. collection_interval_seconds와 analysis_interval_seconds는 최대 3,600초이고 worker history sampling도 최대 3,600초라서, 정상 heartbeat가 90초 뒤 STALE로 표시될 수 있었다.
-- Collector, statistical analysis, worker health monitor는 각각 max(90초, 설정 주기 * 2 + 30초)를 사용한다. 빠른 loop는 기존 90초 기준을 유지한다. 설정 주기 안에서는 RUNNING이고 grace를 넘으면 STALE인 회귀 테스트를 추가했다.
-- tests/test_worker_heartbeat.py: 3 passed. tests/test_api_contract.py, tests/test_worker_monitor.py, tests/test_worker_heartbeat.py: 30 passed. 전체 backend pytest는 266 passed, 4 skipped (Linux/OpenSSL 전용)였다. 전체 Ruff, compileall도 통과했다.
+- 첫 보정은 stale grace를 늘렸지만, 정체 감지 민감도를 유지하도록 이를 교체했다. Collector, statistical analysis, worker health monitor의 의도된 긴 idle wait는 30초 단위로 heartbeat를 갱신하고 공통 90초 stale 기준을 유지한다. 실제 작업 중 loop가 멈추면 감지 지연은 늘지 않는다.
+- 새 heartbeat sleep 테스트 및 tests/test_api_contract.py, tests/test_worker_monitor.py, tests/test_worker_heartbeat.py 30개가 통과했다. 최종 heartbeat sleep 통합 기준 전체 backend pytest는 266 passed, 4 platform-dependent skipped; 전체 Ruff 및 compileall도 통과했다.
 - HEAD 92ff822 기본 CI [53254718594](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718594)는 전체 성공했다. Docker integration/security [53254718580](https://github.com/bangcepslabs/HomePilot/actions/runs/53254718580)는 실패했다. AuthZ daemon integration 및 runtime/Collector Trivy·SBOM은 통과했고 Full Soak은 skip됐다. 제한 evidence의 30개 container collector refresh는 약 10.08초였다. recreate test는 poll마다 전체 daemon projection을 다시 계산해 30초 경계에서 timeout됐고, timeout 직후 제한 진단에서는 daemon running 및 대상 projection 포함을 확인했다.
-- 수정: 재생성 상태는 실제 HomePilot API의 asynchronous projection cache로 poll하고, 발견 뒤 daemon inspect의 ID prefix와 API ID를 한 번 대조하도록 변경했다. 성공 계약은 유지하고 전체 30개 대상 재수집 반복만 제거했다. 이 수정은 아직 Linux workflow에서 검증되지 않았다. 기존 Gitleaks 이력 탐지도 별도 실패로 남아 있다.
+- 수정: 재생성 상태는 실제 HomePilot API의 asynchronous projection cache로 poll하고, 발견 뒤 daemon inspect의 ID prefix와 API ID를 한 번 대조한다. 성공 계약은 유지하고 전체 30개 대상 재수집 반복만 제거했다. 이 수정은 아직 Linux workflow에서 검증되지 않았다. 기존 Gitleaks 이력 탐지도 별도 실패로 남아 있다.

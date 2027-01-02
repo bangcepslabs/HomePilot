@@ -1,8 +1,13 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from homepilot.core.config import Settings
-from homepilot.services.worker_heartbeat import worker_state, worker_status_projection
+from homepilot.services.worker_heartbeat import (
+    sleep_with_worker_heartbeat,
+    worker_state,
+    worker_status_projection,
+)
 
 
 class FakeTask:
@@ -48,32 +53,29 @@ def test_worker_monitor_reports_its_own_liveness() -> None:
     assert worker_status_projection(app, now=now)["worker_health_monitor"][0] == "FAILED"
 
 
-def test_slow_configured_loops_are_not_marked_stale_before_their_cadence() -> None:
-    now = datetime.now(UTC)
-    settings = Settings(
-        _env_file=None,
-        collection_interval_seconds=300,
-        analysis_interval_seconds=3600,
-        worker_health_sample_interval_seconds=600,
-    )
-    app = SimpleNamespace(
-        state=SimpleNamespace(
-            settings=settings,
-            worker_heartbeats={
-                "host_metrics_collector": now - timedelta(seconds=500),
-                "statistical_analysis": now - timedelta(seconds=7_200),
-                "worker_health_monitor": now - timedelta(seconds=1_200),
-            },
-            collector_task=FakeTask(),
-            analysis_task=FakeTask(),
-            worker_health_monitor_task=FakeTask(),
+def test_configured_idle_wait_refreshes_heartbeat_without_weakening_stale_limit(
+    monkeypatch,
+) -> None:
+    import homepilot.services.worker_heartbeat as heartbeat_module
+
+    app = SimpleNamespace(state=SimpleNamespace(worker_heartbeats={}))
+    touches: list[str] = []
+
+    def record_touch(target, name):
+        target.state.worker_heartbeats[name] = datetime.now(UTC)
+        touches.append(name)
+
+    monkeypatch.setattr(heartbeat_module, "touch_worker_heartbeat", record_touch)
+
+    asyncio.run(
+        sleep_with_worker_heartbeat(
+            app,
+            "statistical_analysis",
+            0.12,
+            heartbeat_interval_seconds=0.01,
         )
     )
 
-    projection = worker_status_projection(app, now=now)
-
-    assert projection["host_metrics_collector"][0] == "RUNNING"
-    assert projection["statistical_analysis"][0] == "RUNNING"
-    assert projection["worker_health_monitor"][0] == "RUNNING"
-    app.state.worker_heartbeats["statistical_analysis"] = now - timedelta(seconds=7_231)
-    assert worker_status_projection(app, now=now)["statistical_analysis"][0] == "STALE"
+    assert len(touches) >= 4
+    assert set(touches) == {"statistical_analysis"}
+    assert worker_state(FakeTask(), datetime.now(UTC) - timedelta(seconds=91)) == "STALE"
