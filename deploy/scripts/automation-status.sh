@@ -49,6 +49,7 @@ if [[ ! -f "$status_file" ]]; then
   exit 0
 fi
 python3 - "$status_file" <<'PY'
+import datetime
 import json
 import pathlib
 import re
@@ -75,6 +76,22 @@ for key in ("started_at_utc", "finished_at_utc"):
     ):
         print("Scheduled backup: STATUS_INVALID")
         raise SystemExit(1)
+started_at = value.get("started_at_utc")
+finished_at = value.get("finished_at_utc")
+reference = finished_at if status == "SUCCEEDED" else started_at
+stale = False
+if status in {"RUNNING", "SUCCEEDED"} and reference:
+    try:
+        reference_time = datetime.datetime.strptime(reference, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc
+        )
+    except ValueError:
+        print("Scheduled backup: STATUS_INVALID")
+        raise SystemExit(1)
+    age_seconds = max(0, int((datetime.datetime.now(datetime.timezone.utc) - reference_time).total_seconds()))
+    stale = (status == "SUCCEEDED" and age_seconds > 36 * 60 * 60) or (
+        status == "RUNNING" and age_seconds > 2 * 60 * 60
+    )
 name = value.get("backup_name")
 if name is not None and (
     not isinstance(name, str)
@@ -111,6 +128,8 @@ if status == "RUNNING" and (not value.get("started_at_utc") or value.get("finish
 if status in {"FAILED", "SKIPPED_LOCKED"} and exit_code == 0:
     print("Scheduled backup: STATUS_INVALID")
     raise SystemExit(1)
+if stale:
+    status = "STALE"
 print(f"Scheduled backup: {status}")
 print(f"Started (UTC): {value.get('started_at_utc') or 'unknown'}")
 print(f"Finished (UTC): {value.get('finished_at_utc') or 'in progress'}")
@@ -120,7 +139,7 @@ if size is not None:
     print(f"Verified backup size (bytes): {size}")
 if digest:
     print(f"Verified backup SHA-256: {digest}")
-if status in {"FAILED", "SKIPPED_LOCKED"}:
+if status in {"FAILED", "SKIPPED_LOCKED", "STALE"}:
     print(f"Exit code: {value.get('exit_code', 'unknown')}")
     raise SystemExit(1)
 PY

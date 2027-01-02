@@ -767,6 +767,16 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 종료 이력 30건 상한 | 로컬 격리 lifecycle 통과, Linux 검증 연결 | 30개 terminal row를 준비한 뒤 새 백업 실행을 추가해 private/public history가 최신 30개로 한정되고 공개 필드 allowlist를 유지함을 `bash tests/scheduled_backup_lock.sh`로 확인했다. `bash -n` 통과. Linux deployment workflow의 push/PR path filter에 해당 스크립트를 넣었다. 로컬 ShellCheck/actionlint는 설치되지 않아 새 SHA의 workflow가 최종 확인한다. |
 | 전체 Goal | 미완료 | 기존 Collector 진단 CI는 진행 중이다. 전체 이력 Gitleaks와 Trivy DB freshness, 전체 목표 기능 및 90분 Full Soak 등은 여전히 미완료다. |
 
+### 2027-01-02 Collector restart 및 예약 백업 상태 CLI
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 기본 CI | 전체 성공 | SHA `a817950de0234cbe277b7dbc2ac5df50405eba6c`, [run 53276072762](https://github.com/bangcepslabs/HomePilot/actions/runs/53276072762). Backend/frontend 검증 전체 job 완료. |
+| 격리 Docker 통합 | 통합 job 성공 | [run 53276072753](https://github.com/bangcepslabs/HomePilot/actions/runs/53276072753), 5/10/30개 API p95 6.894/6.983/7.171ms, 30개 120.17초 freshness에서 24 samples, stale/miss 0, max age 10.045s. Collector 재시작 후 process, readiness, API source를 모두 확인했다. Metrics 숫자의 원 daemon 값과 동등성은 측정하지 않았다. |
+| Docker security workflow 전체 | 실패 | Full-history Gitleaks 기존 finding 8건 및 Trivy DB freshness stale. Scan JSON High/Critical 0 표시는 있으나 DB freshness를 통과하지 않았으므로 최신 보안 성공이 아니다. CycloneDX runtime/Collector SBOM은 생성됐다. |
+| 예약 백업 상태 모니터링 CLI | 로컬 격리 검증 | 36시간 지난 성공과 2시간 지난 RUNNING을 `STALE`/exit 1로 표시하며 API threshold와 일치한다. 예약 locking, SQLite integrity, 이력 cap 테스트도 통과. 최신 Linux deployment workflow에서 stale CLI 추가 수정은 아직 재검증 전이다. |
+| Full Soak / 전체 Goal | 미완료 | Full Soak은 skip됐다. 운영 권한 경계, 제품 잔여 기능 및 장기 검증도 완료되지 않았다. |
+
 ### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측
 
 | 항목 | 상태 | 근거 / 남은 검증 |

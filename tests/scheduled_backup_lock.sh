@@ -131,6 +131,54 @@ status_exit=$?
 set -e
 [[ "$status_exit" -ne 0 ]] || { echo "Failed backup was reported as healthy." >&2; exit 1; }
 grep -q 'Scheduled backup: FAILED' "$tmp/failure-status.txt"
+python3 - "$install_dir/backups/.last-scheduled-run.json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+value = json.load(open(path, encoding="utf-8"))
+value.update(
+    status="SUCCEEDED",
+    started_at_utc="2020-01-01T00:00:00Z",
+    finished_at_utc="2020-01-01T00:01:00Z",
+    backup_name="homepilot-20200101T000100Z.db",
+    backup_size_bytes=1,
+    backup_sha256="a" * 64,
+    exit_code=0,
+)
+with open(path, "w", encoding="utf-8") as target:
+    json.dump(value, target)
+PY
+set +e
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" > "$tmp/stale-status.txt"
+stale_status_exit=$?
+set -e
+[[ "$stale_status_exit" -ne 0 ]] || { echo "A stale backup was reported as healthy." >&2; exit 1; }
+grep -q 'Scheduled backup: STALE' "$tmp/stale-status.txt"
+python3 - "$install_dir/backups/.last-scheduled-run.json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+value = json.load(open(path, encoding="utf-8"))
+value.update(
+    status="RUNNING",
+    started_at_utc="2020-01-01T00:00:00Z",
+    finished_at_utc=None,
+    backup_name=None,
+    backup_size_bytes=None,
+    backup_sha256=None,
+    exit_code=75,
+)
+with open(path, "w", encoding="utf-8") as target:
+    json.dump(value, target)
+PY
+set +e
+HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" > "$tmp/stale-running-status.txt"
+stale_running_exit=$?
+set -e
+[[ "$stale_running_exit" -ne 0 ]] || { echo "A stale running backup was reported as healthy." >&2; exit 1; }
+grep -q 'Scheduled backup: STALE' "$tmp/stale-running-status.txt"
 HOMEPILOT_INSTALL_DIR="$install_dir" "$install_dir/deploy/scripts/automation-status.sh" --history > "$tmp/history.txt"
 grep -q 'SUCCEEDED' "$tmp/history.txt"
 grep -q 'SKIPPED_LOCKED' "$tmp/history.txt"
