@@ -600,7 +600,40 @@ def main() -> None:
                     "-c",
                     "while :; do sleep 1; done",
                 )
-                recreated = wait_for(lambda: projection_by_name(name))
+                try:
+                    recreated = wait_for(lambda: projection_by_name(name))
+                except TimeoutError:
+                    # Keep the failure actionable without recording names, inspect
+                    # payloads, labels, environment, or other daemon response data.
+                    try:
+                        daemon_status = docker(
+                            "inspect", "--format", "{{.State.Status}}", name
+                        )
+                    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+                        daemon_status = "NOT_FOUND"
+                    try:
+                        current_projection = get_projection()
+                        target_projected = any(
+                            item.get("container_name") == name for item in current_projection
+                        )
+                        projection_error = None
+                        projection_count = len(current_projection)
+                    except (RuntimeError, OSError, TimeoutError) as error:
+                        target_projected = False
+                        projection_count = None
+                        projection_error = (
+                            str(error)
+                            if str(error)
+                            in {"docker_projection_incomplete", "docker_response_limit"}
+                            else type(error).__name__
+                        )
+                    evidence["checks"]["recreate_failure_diagnostic"] = {
+                        "daemon_status": daemon_status,
+                        "target_in_projection": target_projected,
+                        "projection_count": projection_count,
+                        "projection_error": projection_error,
+                    }
+                    raise
                 assert recreated["logical_service_id"] == logical_id
                 assert recreated["container_id"] != first_id
                 evidence["checks"]["recreate_identity"] = True

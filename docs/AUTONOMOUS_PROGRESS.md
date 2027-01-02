@@ -1319,3 +1319,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - HomePilot API가 Collector container item을 그대로 반환하던 경로를 고쳤다. 화면에 필요한 제한된 scalar field만 허용하고, 비인가 field 및 nested inspect/environment 값은 응답에서 제거한다. 허용 field의 비정상 type, 음수 또는 비유한 metric은 전체 관측을 `UNAVAILABLE`로 fail-closed 처리한다.
 - 회귀 테스트에서 민감 fixture 필드 제거와 bool metric 거부를 확인했다. Docker collector/API targeted pytest 13 passed, Ruff 통과. Linux workflow의 최신 SHA 검증은 진행 중이다.
 - 이 검증은 Collector 응답 projection을 보강한 것이며 Docker daemon 운영 권한 경계나 production Collector 활성화 승인이 아니다. 전체 Goal은 미완료다.
+
+### 2027-01-02 Docker projection Linux CI 후속
+
+- SHA `f021784f3f65a262e9914cd7dc86733d544ce38c` 기본 CI [53252355229](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355229)와 Linux deployment [53252355160](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355160)은 성공했다. Docker integration/security [53252355194](https://github.com/bangcepslabs/HomePilot/actions/runs/53252355194)는 security job의 기존 Gitleaks 4건과 컨테이너 재생성 조건 timeout으로 실패했다. AuthZ, Trivy, SBOM 및 30개 120초 freshness 단계는 성공했다.
+- Docker evidence `artifacts/verification/phase8/docker-integration-run-53252355194/docker-integration.json`에서 freshness sample 24건, stale 0, 누락 0, max age 10.019초를 확인했다. 삭제 후 컨테이너 재생성은 완료됐으나 새 컨테이너가 projection에 나타나지 않았다. 다음 격리 검증에는 daemon 상태와 projection 결과를 제한된 진단값으로 기록한다.
+- 로컬 전체 backend pytest 265 passed, 4 skipped. Skip은 Linux-only bubblewrap/Docker AuthZ 및 OpenSSL 조건에 따른다. 전체 Goal과 Full Soak은 미완료다.
