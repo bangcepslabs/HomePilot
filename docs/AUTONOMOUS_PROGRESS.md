@@ -1374,3 +1374,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 전체 Vitest 64개, frontend typecheck, ESLint, production build 통과. 저장·편집·30개 캐릭터 및 회의실 위치 보존 데스크톱·모바일 Playwright 6개 통과. 새 브라우저 검증은 fixture API이며 다른 캐릭터의 현재 회의 좌석을 직접 겨냥해 이동을 막는 E2E는 아니다.
 - 추가로 두 명의 WORKING fixture 캐릭터를 실제 Pixi canvas에 표시하고, desktop/mobile에서 첫 캐릭터를 두 번째 캐릭터의 현재 좌석으로 drag했을 때 저장된 위치가 충돌 clearance를 침범하지 않는 Playwright 검증을 통과했다. 이는 fixture 브라우저 동작이며 실제 운영 API 연동 증거는 아니다.
 - 전체 픽셀 polygon, 움직이는 캐릭터 사이의 실시간 충돌 및 역할에 따른 방 이동은 여전히 미완료다. 전체 Goal은 미완료다.
+
+### 2027-01-02 캐릭터 이동 경로의 동적 충돌 회피
+
+- ambient meeting/lounge 이동과 상태 전이 후 책상 복귀의 각 Pixi 이동 tick에서 다른 캐릭터의 현재 sprite 좌표를 blocker로 검사한다. 선분과 clearance 사각형의 교차를 정확히 확인해 양 끝만 안전한 경로가 한 tick에서 blocker를 통과하는 상황을 막는다. 보행 frame과 큰 시간 경과로 인한 종착 위치 이동도 검사하고 막히면 현재 위치를 유지한다.
+- 사무실 저장 배치에 사용하는 128×108 clearance는 그대로 유지한다. 실제 60×60 sprite와 60px 간격으로 설계된 회의 좌석이 지나치게 막히지 않도록 이동 중 캐릭터 clearance는 별도 56px로 적용했다.
+- endpoint가 모두 blocker와 멀어도 이동 선분이 통과하면 거부되는 모델 테스트를 추가했다. 두 IDLE fixture 캐릭터가 7초 offset을 두고 각각 인접 회의 좌석에 도착하는 브라우저 테스트를 desktop/mobile에서 확인했다.
+- Vitest 65개, frontend typecheck, ESLint, production build 통과. 관련 사무실 이동·편집·충돌·5/10/30 scene Playwright 12개 통과.
+- 충돌은 정적 blocker를 기준으로 tick 순서에 따라 검사한다. 픽셀 단위 sprite mask 충돌, 다수 캐릭터의 동시 경로 최적화, 모든 방 배치와 장시간 성능은 증명하지 않는다. fixture 브라우저 검증이며 실제 backend·운영 상태 연동 검증이 아니다.
+- 전체 Goal은 미완료다.

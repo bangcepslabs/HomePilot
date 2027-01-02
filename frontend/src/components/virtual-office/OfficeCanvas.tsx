@@ -12,7 +12,7 @@ const dayBackdropUrl = new URL("../../assets/office-backdrop-pixel-day-v1.png", 
 const nightBackdropUrl = new URL("../../assets/office-backdrop-pixel-night-v1.png", import.meta.url).href;
 const loungeUrl = new URL("../../assets/office-lounge-v1.png", import.meta.url).href;
 import type { OfficeService } from "./model";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, idleBreathingFrame, isOfficePosition, isOfficePositionAvailable, nextAmbientJoinAt, officeCanvasHeight, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeLoungeObstacles, officeMeetingSeats, officeMovementSegmentAvailable, officeSceneHeight, planOfficeDepartureRoute, planOfficeReturnRoute, recoveryVisualState, resolveOfficeLayout, scheduleOfficeReturn, scheduleOfficeReturnBatch, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeAmbientReservation, type OfficePosition, type OfficeReturnReservation, type RecoveryVisualState } from "./model";
 import type { CharacterPreference } from "./officePreferences";
 
 type Props = { services: OfficeService[]; theme: "light" | "dark"; zoom: number; pan: OfficePosition; reducedMotion: boolean; selectedId?: string | null; onSelect?: (id: string) => void; characterPreferences?: Record<string, CharacterPreference>; decorations?: boolean; columns?: number; positions?: Record<string, OfficePosition>; layoutEditing?: boolean; onPositionChange?: (id: string, position: OfficePosition) => void; onZoomChange?: (zoom: number) => void; onPanChange?: (pan: OfficePosition) => void; onReady: (ready: boolean) => void };
@@ -582,9 +582,18 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
           const phase = ticker.lastTime / 440 + item.index;
           if (usesIdleAmbientMovement(item.state, item.recoveryState)) {
             const idleElapsed = Math.max(0, ticker.lastTime - (ambientEpoch ?? 0));
-            const frame = journey && ticker.lastTime < journey.ambientJoinAt
+            let frame = journey && ticker.lastTime < journey.ambientJoinAt
               ? { x: item.baseX, y: item.baseY, facing: 1 as const, walking: false, inMeetingRoom: false, inLoungeRoom: false }
               : ambientOfficeFrame(idleElapsed, item.index, { x: item.baseX, y: item.baseY - 45 }, servicesRef.current.length, decorationsRef.current, journey?.ambientRoute, journey?.loungeRoute);
+            const from = journey?.current ?? { x: item.sprite.x, y: item.sprite.y };
+            const routeDisplacement = Math.hypot(frame.x - from.x, frame.y - from.y);
+            if ((frame.walking || routeDisplacement > 24) && !officeMovementSegmentAvailable(
+              from,
+              { x: frame.x, y: frame.y },
+              officeCharacterBlockers(item.id, characters.map((other) => ({ id: other.id, position: { x: other.sprite.x, y: other.sprite.y } }))),
+            )) {
+              frame = { ...frame, x: from.x, y: from.y, walking: false, inMeetingRoom: false, inLoungeRoom: false };
+            }
             const desiredTexture = frame.walking
               ? walkingCharacterFrame(idleElapsed, item.index) ? item.alternateWalkingTexture ?? item.walkingTexture : item.walkingTexture
               : item.idleTexture;
@@ -624,6 +633,13 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (journey?.returnToDesk) {
               const returnElapsed = ticker.lastTime - journey.returnStartedAt;
               const frame = stateReturnFrame(returnElapsed, journey.from, { x: item.baseX, y: item.baseY }, 1_300, journey.returnRoute);
+              const from = journey.current;
+              const routeDisplacement = Math.hypot(frame.x - from.x, frame.y - from.y);
+              if ((frame.walking || routeDisplacement > 24) && !officeMovementSegmentAvailable(
+                from,
+                { x: frame.x, y: frame.y },
+                officeCharacterBlockers(item.id, characters.map((other) => ({ id: other.id, position: { x: other.sprite.x, y: other.sprite.y } }))),
+              )) continue;
               const walkingTexture = walkingCharacterFrame(returnElapsed, item.index) ? item.alternateWalkingTexture ?? item.walkingTexture : item.walkingTexture;
               const desiredTexture = frame.walking ? walkingTexture : item.idleTexture;
               if (desiredTexture && item.sprite.texture !== desiredTexture) item.sprite.texture = desiredTexture;

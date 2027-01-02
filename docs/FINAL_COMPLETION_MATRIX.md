@@ -747,4 +747,5 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 한계 |
 |---|---|---|
 | 편집 중 캐릭터 위치 보존 및 정지 위치 충돌 | 구현 및 로컬 회귀 검증 | 편집 진입 시 현재 렌더 위치를 보존하고 drag·키 입력은 다른 캐릭터의 현재 sprite 위치를 검사한다. 회의실 위치 blocker는 model test로, 두 WORKING fixture 캐릭터 중 하나를 다른 캐릭터 현재 좌석으로 drag하는 차단은 desktop/mobile Playwright 2개로 확인했다. 전체 Vitest 64, typecheck, ESLint, production build 통과; 브라우저 E2E는 fixture 기반이다. |
+| 이동 중 캐릭터 경로 충돌 | tick 단위 회피 보강 및 fixture 브라우저 검증 | ambient 방문·상태 전이 복귀가 매 frame 다른 캐릭터의 현재 위치와 24px 간격 경로 표본을 검사한다. endpoint는 안전해도 중간에 blocker를 통과하는 모델 회귀를 확인했다. 두 IDLE 캐릭터가 7초 offset으로 인접 meeting seats에 각각 도착하는 desktop/mobile E2E 및 관련 이동·편집·5/10/30 장면 12개 통과. 저장 layout용 128×108 clearance는 유지하고 이동 중 sprite clearance는 56px다. pixel mask와 전역 동시 경로 최적화는 미검증이다. |
 | 전체 Goal | 미완료 | 임의 pixel polygon, 동시에 움직이는 캐릭터 충돌, 업무 기반 방 이동, 새 SHA의 원격 Linux/Docker workflow 및 Full Soak은 남아 있다. |

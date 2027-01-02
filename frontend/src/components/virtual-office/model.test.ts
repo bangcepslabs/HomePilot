@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeMovementSegmentAvailable, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -908,6 +908,14 @@ describe("virtual office status mapping", () => {
     expect(blockers).toEqual([{ x: 530, y: 115 }, { x: 870, y: 540 }]);
     expect(isOfficePositionAvailable({ x: 530, y: 115 }, blockers)).toBe(false);
     expect(isOfficePositionAvailable({ x: 672, y: 115 }, blockers)).toBe(true);
+  });
+  it("rejects a movement segment that passes through another character even when its endpoint is clear", () => {
+    const blocker = [{ x: 470, y: 500 }];
+    expect(isOfficePositionAvailable({ x: 300, y: 500 }, blocker)).toBe(true);
+    expect(isOfficePositionAvailable({ x: 640, y: 500 }, blocker)).toBe(true);
+    expect(officeMovementSegmentAvailable({ x: 300, y: 500 }, { x: 640, y: 500 }, blocker)).toBe(false);
+    expect(officeMovementSegmentAvailable({ x: 300, y: 500 }, { x: 300, y: 680 }, blocker)).toBe(true);
+    expect(officeMovementSegmentAvailable({ x: 650, y: 70 }, { x: 530, y: 70 }, [{ x: 470, y: 70 }])).toBe(true);
   });
   it("keeps local display names separate and bounded", () => {
     expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");

@@ -339,6 +339,37 @@ test("virtual office layout editing rejects a drag into another character's curr
   expect(Math.abs(moved.x - blocker.x) >= 128 || Math.abs(moved.y - blocker.y) >= 108).toBe(true);
 });
 
+test("virtual office lets two idle characters reach their adjacent meeting seats", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const now = new Date().toISOString();
+  const services = ["meeting-first", "meeting-second"].map((id) => ({ id, name: id, service_type: "APPLICATION", description: null, target_url: null, host_id: "fixture", adapter_type: "GENERIC", enabled: true, execution_state: "RUNNING", health_state: "HEALTHY", task_state: "IDLE", task_name: null, source: "MOCK", quality: "MOCK", last_observed_at: now, response_ms: null, error_type: null, last_success_at: now, last_failure_at: null, check_interval_seconds: 30, timeout_seconds: 3, failure_threshold: 3, recovery_threshold: 2 }));
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ status: 200, json: { username: "meeting-clearance-fixture" } }));
+  await page.route("**/api/v1/notifications?*", (route) => route.fulfill({ json: { items: [], total: 0, unread_count: 0, limit: 1, offset: 0 } }));
+  await page.route("**/api/v1/system/status", (route) => route.fulfill({ json: { version: "0.4.0", environment: "fixture", started_at_utc: now, uptime_seconds: 30, collector_state: "RUNNING", collection_mode: "MOCK", last_success_at_utc: now, consecutive_failures: 0, database_size_bytes: 1024, database_wal_size_bytes: 0 } }));
+  await page.route("**/api/v1/services?**", (route) => route.fulfill({ json: { total: services.length, limit: 100, offset: 0, items: services } }));
+  await page.route("**/api/v1/characters/states", (route) => route.fulfill({ json: services.map((service) => ({ service_id: service.id, state: "IDLE", reason: "fixture has no active task", observed_at: now, task_completed_at: null })) }));
+  await page.route("**/api/v1/docker/containers?**", (route) => route.fulfill({ json: { source: "UNAVAILABLE", quality: "NOT_CONFIGURED", items: [], registered_services: [], total: 0, limit: 100, offset: 0 } }));
+  await page.route("**/api/v1/events?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/incidents?**", (route) => route.fulfill({ json: { items: [], total: 0, limit: 5, offset: 0 } }));
+  await page.route("**/api/v1/ai/provider", (route) => route.fulfill({ json: { provider: "RULE", rule_available: true, mock_available: false, codex_enabled: false, codex_status: "DISABLED", automatic_enabled: false, daily_limit: 3, concurrency: 1, timezone: "Asia/Seoul", daily_reports_enabled: false, daily_report_time: "08:00", weekly_reports_enabled: false, weekly_report_weekday: 0, weekly_report_time: "08:00", report_retention_days: 365 } }));
+  await page.route("**/api/v1/ai/jobs?*", (route) => route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } }));
+
+  await page.goto("/office");
+  const office = page.getByTestId("office-canvas");
+  await expect(office).toHaveAttribute("data-ready", "true", { timeout: 15000 });
+  await office.scrollIntoViewIfNeeded();
+  const visited = new Set<string>();
+  await expect.poll(async () => {
+    const positions = await page.evaluate(() => JSON.parse(document.querySelector<HTMLElement>('[data-testid="office-canvas"]')?.dataset.characterPositions ?? "[]"));
+    for (const position of positions) {
+      const seat = position.id === "meeting-first" ? { x: 470, y: 70 } : { x: 530, y: 70 };
+      if (Math.hypot(position.x - seat.x, position.y - seat.y) < 5) visited.add(position.id);
+    }
+    return visited.size;
+  }, { timeout: 20000 }).toBe(2);
+  expect([...visited].sort()).toEqual(["meeting-first", "meeting-second"]);
+});
+
 test("virtual office keeps the final service labels inside 5, 10 and 30 service scenes", async ({ page }) => {
   await page.goto("/demo/office");
   const scenario = page.locator(".demo-scenario select");

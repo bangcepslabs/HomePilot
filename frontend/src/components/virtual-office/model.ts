@@ -726,6 +726,7 @@ const OFFICE_MIN_X = 64;
 const OFFICE_MAX_X = 956;
 const OFFICE_MIN_Y = 360;
 const OFFICE_HORIZONTAL_CLEARANCE = 128;
+const OFFICE_MOTION_CLEARANCE = 56;
 // The procedural workstation group extends 101px below its anchor (chair included).
 // Keep 7px of additional breathing room so vertically adjacent desks cannot touch.
 const OFFICE_VERTICAL_CLEARANCE = 108;
@@ -759,6 +760,32 @@ export function officeCharacterBlockers(
   characters: Array<{ id: string; position: OfficePosition }>,
 ): OfficePosition[] {
   return characters.filter((character) => character.id !== targetId).map(({ position }) => position);
+}
+
+/** Reject a movement step whose line segment crosses another character's clearance envelope. */
+export function officeMovementSegmentAvailable(
+  from: OfficePosition,
+  to: OfficePosition,
+  occupied: OfficePosition[],
+): boolean {
+  const interval = (start: number, end: number, center: number): [number, number] | null => {
+    const lower = center - OFFICE_MOTION_CLEARANCE;
+    const upper = center + OFFICE_MOTION_CLEARANCE;
+    const delta = end - start;
+    if (delta === 0) return start > lower && start < upper ? [-Infinity, Infinity] : null;
+    const first = (lower - start) / delta;
+    const second = (upper - start) / delta;
+    return [Math.min(first, second), Math.max(first, second)];
+  };
+  for (const other of occupied) {
+    const x = interval(from.x, to.x, other.x);
+    const y = interval(from.y, to.y, other.y);
+    if (!x || !y) continue;
+    const entry = Math.max(x[0], y[0], 0);
+    const exit = Math.min(x[1], y[1], 1);
+    if (entry < exit) return false;
+  }
+  return true;
 }
 
 /** Centers of the two decorative plant rows drawn into the fixed office floor. */
