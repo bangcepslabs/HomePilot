@@ -823,3 +823,12 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | intermittent `STALE` 근본 원인 | 미확정 | 앞선 SHA에서 19.778초 age가 관측됐고 이번 계측 run에서는 재현되지 않았다. 최신 표본은 실패 카운터 0이지만 과거 표본에는 이 진단이 없어 원인을 소급할 수 없다. 성공 기준/worker concurrency를 바꾸지 않는다. |
 | frontend moderate transitive advisories | 로컬 lockfile 보완, 같은 SHA CI 대기 | ESLint 하위 `minimatch` 11.0.20→11.0.33 및 `@isaacs/nonrecursive-glob-match` 1.1.9→1.1.15. `npm ci`, `npm audit` 0 vulnerabilities, typecheck, ESLint, Vitest 65, build 성공. 상위 dependency major 변경 없음. |
 | 전체 Goal | 미완료 | lockfile fix 원격 CI, full-history Gitleaks, fresh Trivy DB, 제품 잔여 항목 및 최종 Full Soak이 남아 있다. |
+
+
+### 2027-01-02 프론트엔드 의존성 보안 수정 SHA 결과
+
+| 항목 | 상태 | 근거 / 남은 검증 |
+|---|---|---|
+| SHA `d21a24985c02dd4a13ca941f4a98f0d515a58f0f` 기본 CI | 전체 성공 | [run 53284367605](https://github.com/bangcepslabs/HomePilot/actions/runs/53284367605): Backend 272 passed/1 skip, Ruff, compileall, runtime/dev pip-audit, Compose, runtime image scan; frontend npm audit 0 vulnerabilities, typecheck, ESLint, Vitest 65, production build, Playwright 61 passed/3 conditional skip, offline E2E 2 passed. |
+| 같은 SHA Docker integration/security | 통합/AuthZ 성공, workflow 전체 실패 | [run 53284367638](https://github.com/bangcepslabs/HomePilot/actions/runs/53284367638): 30개 freshness 120.157초·24 samples·stale 0·max age 10.062초·refresh failure 0. 5/10/30 API p95 21.009/6.682/6.995ms. Gitleaks 기존 8 findings와 Trivy stale DB gate로 전체 실패, SBOM 생성, Full Soak skip. |
+| 전체 Goal | 미완료 | Docker intermittent freshness 원인, Gitleaks full-history 및 fresh Trivy DB, 제품 완료 매트릭스 잔여 항목, 최종 Linux 검증과 90분 Full Soak이 남아 있다. |
