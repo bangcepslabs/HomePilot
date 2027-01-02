@@ -84,6 +84,28 @@ def gateway_ready(port: int) -> bool:
         return False
 
 
+def wait_for_container_state(client, container_name: str, state: str, timeout: float = 30) -> dict:
+    """Wait for the collector's next cached projection of a Docker state change."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        response = client.get("/api/v1/docker/containers")
+        if response.status_code == 200:
+            items = response.json().get("items", [])
+            match = next(
+                (
+                    item
+                    for item in items
+                    if item.get("container_name") == container_name
+                    and item.get("execution_state") == state
+                ),
+                None,
+            )
+            if match is not None:
+                return match
+        time.sleep(0.25)
+    raise TimeoutError(f"container state {state} was not observed")
+
+
 def stop_process(process: subprocess.Popen | None) -> None:
     if process is not None and process.poll() is None:
         process.terminate()
@@ -387,17 +409,11 @@ def main() -> None:
 
                 failed_name = names[0]
                 run("stop", failed_name)
-                failed_items = client.get("/api/v1/docker/containers").json()["items"]
-                assert not any(item["container_name"] == failed_name for item in failed_items)
+                stopped = wait_for_container_state(client, failed_name, "STOPPED")
+                assert stopped["metrics_state"] == "NOT_RUNNING"
                 run("start", failed_name)
-                deadline = time.monotonic() + 30
-                while time.monotonic() < deadline:
-                    recovered = client.get("/api/v1/docker/containers").json()["items"]
-                    if any(item["container_name"] == failed_name for item in recovered):
-                        break
-                    time.sleep(1)
-                else:
-                    raise TimeoutError("container recovery was not observed")
+                recovered = wait_for_container_state(client, failed_name, "RUNNING")
+                assert recovered["metrics_state"] == "RUNNING"
 
                 aggregate_host_metrics(app.state.session_factory, settings)
                 with app.state.session_factory() as session:
