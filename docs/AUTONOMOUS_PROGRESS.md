@@ -1463,4 +1463,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - `tests/scheduled_backup_lock.sh`에 종료 이력 30건 상한 회귀를 추가했다. 이미 30건이 있는 격리 백업 설치에 새 성공 이벤트를 추가하고 private/public projection 모두 최신 30건만 유지하며 공개 projection 필드가 제한되는지 실제 스크립트 실행으로 확인한다.
 - `bash tests/scheduled_backup_lock.sh` 및 `bash -n tests/scheduled_backup_lock.sh` 통과. Windows 개발 환경에는 ShellCheck이 없어 로컬 ShellCheck는 미실행이며, Linux deployment workflow에서 확인한다.
+- 경로 필터에서 이 스크립트가 누락된 것을 확인해 `.github/workflows/deployment-linux.yml`의 push/PR 경로에 추가했다. `actionlint`는 로컬에 없어 실행하지 못했으며 workflow 실행 결과로 확인한다.
 - 전체 Goal은 미완료다.

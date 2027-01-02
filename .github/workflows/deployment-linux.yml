@@ -8,6 +8,7 @@ on:
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
       - tests/scheduled_report.sh
+      - tests/scheduled_backup_lock.sh
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py
@@ -36,6 +37,7 @@ on:
       - tests/deployment_scripts.sh
       - tests/deployment_lifecycle.sh
       - tests/scheduled_report.sh
+      - tests/scheduled_backup_lock.sh
       - tests/test_phase8_security.py
       - tests/test_phase8_adapters_and_replay.py
       - tests/test_docker_collector.py

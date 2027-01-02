@@ -764,5 +764,5 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | 항목 | 상태 | 근거 / 남은 검증 |
 |---|---|---|
-| 종료 이력 30건 상한 | 로컬 격리 lifecycle 통과 | 30개 terminal row를 준비한 뒤 새 백업 실행을 추가해 private/public history가 최신 30개로 한정되고 공개 필드 allowlist를 유지함을 `bash tests/scheduled_backup_lock.sh`로 확인했다. `bash -n` 통과. 로컬 ShellCheck은 설치되지 않아 Linux deployment workflow 확인이 필요하다. |
+| 종료 이력 30건 상한 | 로컬 격리 lifecycle 통과, Linux 검증 연결 | 30개 terminal row를 준비한 뒤 새 백업 실행을 추가해 private/public history가 최신 30개로 한정되고 공개 필드 allowlist를 유지함을 `bash tests/scheduled_backup_lock.sh`로 확인했다. `bash -n` 통과. Linux deployment workflow의 push/PR path filter에 해당 스크립트를 넣었다. 로컬 ShellCheck/actionlint는 설치되지 않아 새 SHA의 workflow가 최종 확인한다. |
 | 전체 Goal | 미완료 | 기존 Collector 진단 CI는 진행 중이다. 전체 이력 Gitleaks와 Trivy DB freshness, 전체 목표 기능 및 90분 Full Soak 등은 여전히 미완료다. |
