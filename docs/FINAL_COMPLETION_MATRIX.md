@@ -701,3 +701,6 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Docker 통합 | 미완료 | 이전 run [53246262631](https://github.com/bangcepslabs/HomePilot/actions/runs/53246262631)은 30개 중 28개를 `OBSERVED`로 반환해 실패했다. 현재 보완 commit의 결과는 아직 없다. |
 | Full Soak | 미완료 | [53236035124](https://github.com/bangcepslabs/HomePilot/actions/runs/53236035124)는 91분 22초 후 실패했고 30개 구간에서 38회 STALE을 기록했다. DB/WAL 및 재시작 보존 종합은 끝나지 않았다. |
 | 원격 기본 CI | 이전 SHA 실행 중 | [53246262476](https://github.com/bangcepslabs/HomePilot/actions/runs/53246262476) 대상은 `6e43ea4`; 현재 로컬 수정 SHA를 검증하지 않는다. |
+
+| Docker scale/freshness 최신 결과 | 실제 30개 격리 테스트 통과 | SHA `3793a2a6e2b823d7414c04297314765b071af68d`, [run 53247359177](https://github.com/bangcepslabs/HomePilot/actions/runs/53247359177). 30개 관측 24회, 누락 0, stale 0, refresh 약 10.06–10.07초. workflow는 이후 제거 중 일시적인 list/inspect 경쟁을 테스트 helper가 재시도하지 않아 실패했다. |
+| 제거/재생성 전이 | helper 수정 후 재검증 대기 | 운영 Collector의 fail-closed 동작은 유지하며 통합 테스트의 `docker_projection_incomplete` 일시 상태만 retry한다. |

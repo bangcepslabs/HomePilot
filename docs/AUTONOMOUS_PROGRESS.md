@@ -1285,3 +1285,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 로컬 대상 회귀 검증: pytest 37 passed, Ruff 통과, compileall 통과. 실제 Docker 통합은 Windows 공유 daemon을 사용하지 않으며, 이 변경의 Linux runner 결과는 push 후 확인한다. 이전 기본 CI run [53246262476](https://github.com/bangcepslabs/HomePilot/actions/runs/53246262476)는 아직 실행 중이었다.
 - Full Soak run [53236035124](https://github.com/bangcepslabs/HomePilot/actions/runs/53236035124)은 첫 실행에서 91분 22초 후 assertion 실패로 종료되었다. restart metric-state assertion은 `OBSERVED` 계약에 맞게 고쳐졌으나, 30개 서비스 구간에서 기록된 38회의 STALE 관측은 별도 freshness 문제이며 성공으로 취급하지 않는다. DB/WAL/checkpoint/persistence 결과는 해당 run에서 완성되지 않았다.
 - 이 수정은 완료 전이다. 다음 단계는 diff 검토, scope 내 commit/push, Linux Docker integration 결과 확인이다. Full Soak 재실행은 30개 freshness 검증 통과 전에는 시작하지 않는다.
+
+### 2027-01-02 Collector scale 성공 및 제거 전이 테스트 수정
+
+- 보완 SHA `3793a2a6e2b823d7414c04297314765b071af68d`의 Docker workflow [53247359177](https://github.com/bangcepslabs/HomePilot/actions/runs/53247359177)에서 5/10/30 scale과 120초 freshness window가 통과했다. 30개 전부가 24회 관측됐고 candidate 누락 및 stale sample은 0이었다. 수집 refresh는 약 10.06–10.07초, API 평균/p95/최대는 5.896/7.127/9.291ms였다.
+- 같은 workflow는 이후 테스트 전용 컨테이너 삭제 시점에 실패했다. Docker가 목록에는 컨테이너를 잠깐 남긴 동안 inspect가 이미 404를 반환하여 Collector가 전체 projection을 fail-closed로 거부했고, 테스트의 polling predicate가 해당 예상 전이 오류를 재시도하지 않았다. 이는 scale/freshness 실패가 아니다.
+- `projection_by_name` 테스트 helper에서 정확히 `docker_projection_incomplete`만 재시도 가능한 전이 상태로 취급하고, 다른 RuntimeError는 계속 전파하도록 보완 중이다. Collector의 fail-closed 동작은 유지한다. 같은 SHA의 Docker security-audit은 Gitleaks 기존 이력 finding 때문에 실패했고 AuthZ/Image security 성공 여부는 workflow job evidence와 함께 별도로 기록한다.

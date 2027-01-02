@@ -31,7 +31,16 @@ def docker(*args: str) -> str:
 
 
 def projection_by_name(name: str) -> dict | None:
-    return next((item for item in get_projection() if item.get("container_name") == name), None)
+    try:
+        items = get_projection()
+    except RuntimeError as error:
+        # Docker can briefly list a container after rm while inspect returns 404.
+        # Treat only the collector's fail-closed incomplete snapshot as a retryable
+        # transition in removal/recreation predicates; other failures still fail.
+        if str(error) != "docker_projection_incomplete":
+            raise
+        return None
+    return next((item for item in items if item.get("container_name") == name), None)
 
 
 def wait_for(predicate, timeout: float = 30):
