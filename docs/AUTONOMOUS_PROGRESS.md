@@ -1244,3 +1244,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 예외 규칙, allowlist, 검사 기준 변경 및 Git 이력 재작성은 하지 않았다. 기존 Gitleaks checkout 검사는 현재 checkout 범위 결과로만 구분한다.
 - 같은 run의 Docker image-security, daemon AuthZ 통합, Docker integration, runtime/dev pip-audit, Trivy 및 CycloneDX SBOM job은 성공했고 `full-soak-once`는 manual-only로 skip됐다. 기본 CI run [53221751769](https://github.com/bangcepslabs/HomePilot/actions/runs/53221751769)는 프론트엔드 E2E가 실행 중인 시점에 기록했으므로 최종 상태는 별도 확인한다.
 - 전체 제품 Goal은 계속 미완료다. 전체 이력 Gitleaks의 엄격한 job 성공, 물리 GPU 성능, 운영 daemon 권한 경계, 운영 Executor/AI, Trivy DB revision 및 90분 Full Soak은 미완료 또는 운영 이관 항목이다.
+### 2027-01-02 Full Soak 실행 경로 및 격리
+
+- `workflow_dispatch` 요청은 workflow가 기본 `main`에 없다는 GitHub API 404로 등록되지 않았다. GitHub Actions 공식 문서는 push 이벤트가 default branch에 병합되지 않은 workflow도 실행할 수 있다고 명시한다. WSL Ubuntu의 Docker client는 Docker Desktop daemon을 사용하며, 확인 당시 공유 daemon에 기존 컨테이너 34개가 있어 로컬 soak은 실행하지 않는다.
+- 이를 위해 `feature/phase-8-deployment`와 workflow/script/guide 경로로 제한된 push trigger를 추가했다. pusher가 `bangcepslabs`이고 commit subject가 `[run-full-soak]`로 시작할 때만 full job을 시작한다. 일반 push는 장시간 job을 실행하지 않는다.
+- 저장소는 Public이며 표준 GitHub-hosted Linux runner를 사용한다. GitHub 공식 billing 문서에 따라 public repository의 표준 runner compute는 무료다. 작은 14일 검증 artifact를 생성하고, 현재 저장소의 총 artifact 저장량은 별도로 조회하지 못했다.
+- Soak script는 매 실행 무작위 project/container ID와 임시 SQLite를 만들고, 정리 시 자신이 생성한 container 이름만 제거한다. 운영 daemon·서비스에는 연결하지 않는다.

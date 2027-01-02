@@ -9,6 +9,12 @@ on:
         required: true
         default: smoke
         options: [smoke, full]
+  push:
+    branches: [feature/phase-8-deployment]
+    paths:
+      - .github/workflows/soak-test.yml
+      - scripts/soak_test.py
+      - docs/SOAK_TEST_GUIDE.md
 
 permissions:
   contents: read
@@ -40,7 +46,7 @@ jobs:
           retention-days: 14
 
   full:
-    if: inputs.mode == 'full'
+    if: inputs.mode == 'full' || (github.event_name == 'push' && github.actor == 'bangcepslabs' && startsWith(github.event.head_commit.message, '[run-full-soak]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
