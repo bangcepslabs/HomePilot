@@ -1236,3 +1236,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Fullscreen API가 없는 Chromium 환경을 Playwright 초기화 단계에서 구성하고, 전체 화면 버튼이 desktop 및 모바일 project에서 focus mode를 열고 다시 닫는 동작을 검증했다. Playwright 2개 통과.
 - 제품 감사표의 전체 화면 항목을 실제 데스크톱/모바일 Chromium fallback 증거로 갱신했다. 실제 iOS/Android 기기와 제조사 브라우저별 동작은 미검증으로 유지한다.
 - 기존 Fullscreen API E2E는 유지했다. 전체 제품 Goal은 계속 미완료다.
+
+### 2027-01-02 전체 Git 이력 Gitleaks 결과
+
+- 커밋 `b7d1338339e15e1e9c7c09a0730db88a43a34ec3`에서 CI checkout 범위를 전체 이력으로 확장해 run [53221751768](https://github.com/bangcepslabs/HomePilot/actions/runs/53221751768)을 실행했다. Gitleaks 8.30.1은 과거 커밋에서 4건을 보고해 `security-audit` 및 Docker 통합·보안 workflow가 실패했다. 탐지된 문자열은 이 문서에 복사하지 않았다.
+- redacted artifact `artifacts/verification/security/full-history-gitleaks-run-53221751768/gitleaks-redacted.json`을 확인했다. 두 항목은 공식 Python 이미지의 공개 GPG 검증 메타데이터(`GPG_KEY` 및 Docker build metadata)이며, 나머지 둘은 과거 문서/테스트 fixture의 generic-api-key 규칙 탐지로 분류했다. 확인 범위에서 실제 인증정보라는 근거는 없었다. Gitleaks 자체 결과는 여전히 실패이며 이를 통과로 재분류하지 않는다.
+- 예외 규칙, allowlist, 검사 기준 변경 및 Git 이력 재작성은 하지 않았다. 기존 Gitleaks checkout 검사는 현재 checkout 범위 결과로만 구분한다.
+- 같은 run의 Docker image-security, daemon AuthZ 통합, Docker integration, runtime/dev pip-audit, Trivy 및 CycloneDX SBOM job은 성공했고 `full-soak-once`는 manual-only로 skip됐다. 기본 CI run [53221751769](https://github.com/bangcepslabs/HomePilot/actions/runs/53221751769)는 프론트엔드 E2E가 실행 중인 시점에 기록했으므로 최종 상태는 별도 확인한다.
+- 전체 제품 Goal은 계속 미완료다. 전체 이력 Gitleaks의 엄격한 job 성공, 물리 GPU 성능, 운영 daemon 권한 경계, 운영 Executor/AI, Trivy DB revision 및 90분 Full Soak은 미완료 또는 운영 이관 항목이다.

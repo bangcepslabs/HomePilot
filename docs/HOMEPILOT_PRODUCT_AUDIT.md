@@ -95,3 +95,9 @@
 ## 2026-12-30 자동화 관측 UI 보완
 
 기존 Worker health history API 표본으로 환경 설정 화면에 최근 24시간 상태 이력을 표시한다. 30분당 마지막 표본을 사용하며 비어 있는 시간 구간은 미수집으로 남겨 정상 상태로 추정하지 않는다. Frontend unit 및 fixture 기반 desktop/mobile E2E로 표시를 확인했다. 이 표시는 운영 DB가 아닌 실제 운영 환경의 장기 내구성, 외부 Worker health 또는 systemd timer 활성화 증거가 아니다.
+
+### 2027-01-02 전체 이력 Gitleaks 재평가
+
+- SHA `b7d1338339e15e1e9c7c09a0730db88a43a34ec3`의 전체 이력 scan run [53221751768](https://github.com/bangcepslabs/HomePilot/actions/runs/53221751768)은 Gitleaks 8.30.1에서 과거 4건을 보고해 실패했다. redacted 결과의 안전한 문맥 검토에서는 2건이 공식 Python 이미지 GPG 검증 metadata, 2건이 과거 문서/테스트 fixture에 대한 generic-api-key 규칙 탐지였다. 실제 인증정보를 확인하지 못했지만, CI 실패를 성공으로 바꾸거나 탐지 예외를 추가하지 않았다.
+- redacted 근거 파일: `artifacts/verification/security/full-history-gitleaks-run-53221751768/gitleaks-redacted.json`. 원문 탐지값은 문서 및 artifact에서 반복하지 않는다.
+- checkout scan과 전체 Git 이력 scan은 서로 다른 범위다. 전체 이력 job의 실패는 미해결 보안 검증으로 유지한다.

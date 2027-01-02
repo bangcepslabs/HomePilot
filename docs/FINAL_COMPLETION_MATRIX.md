@@ -649,3 +649,11 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 - 데스크톱과 모바일 Chromium에서 실제 office 페이지를 연 뒤 canvas context-loss 이벤트를 발생시켜 사무실 canvas가 빠지고 서비스 목록 대체 화면이 나타나는 것을 확인했다. 이 검증은 fixture API 및 브라우저 이벤트 시뮬레이션이며 GPU 드라이버 장애나 실제 장치 context 복원 능력을 입증하지 않는다.
 - 변경 전 Playwright 검사는 fallback 부재로 실패했고, 수정 후 두 viewport에서 통과했다. Frontend TypeScript typecheck, ESLint, Vitest 62개 및 production build도 통과했다.
 - 전체 제품 Goal은 미완료다. 실제 GPU, 장기 성능, 운영 서비스 데이터 및 Linux/CI의 이번 변경 SHA 검증은 아직 확인하지 않았다.
+
+### 2027-01-02 전체 Git 이력 보안 검사 상태
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| 전체 이력 Gitleaks | 실행했으나 job 실패 | SHA `b7d1338339e15e1e9c7c09a0730db88a43a34ec3`, [run 53221751768](https://github.com/bangcepslabs/HomePilot/actions/runs/53221751768). Gitleaks 8.30.1은 과거 4건을 보고했다. redacted report의 문맥 검토는 공개 Python 이미지 GPG metadata 2건 및 과거 문서/fixture 규칙 탐지 2건으로 분류했으며, 실제 credential 증거는 확인되지 않았다. 탐지 예외나 이력 수정은 하지 않았고 job을 성공으로 표현하지 않는다. |
+| 같은 SHA Docker / 공급망 검사 | 관련 job 성공 | Docker integration, disposable daemon AuthZ, image-security (runtime/Collector Trivy 및 CycloneDX SBOM), runtime/dev pip-audit 성공. 전체 workflow는 Gitleaks 실패로 실패이며 Full Soak은 manual-only skip. |
+| 전체 Goal | 미완료 | 전체 이력 Gitleaks job 성공, 실제 운영 권한 경계, 실제 GPU 성능, Trivy DB revision 및 90분 Full Soak은 남아 있다. |
