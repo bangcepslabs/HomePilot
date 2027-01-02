@@ -1509,3 +1509,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 같은 SHA Docker workflow의 disposable AuthZ job은 성공했고, 전체 workflow는 full-history Gitleaks 기존 8개 탐지와 Trivy DB freshness stale로 실패했다. 이미지 Scan 출력의 High/Critical 0은 DB가 만료되어 최신 보안 성공이 아니다. Full Soak은 skip됐다.
 - 같은 SHA 기본 CI의 backend job은 성공했다. Frontend E2E가 확인 당시 진행 중이어서 전체 기본 CI 결론은 미확정이다.
 - 다음 목표는 instrumented harness를 격리 Linux runner에서 실행하여 stale 시점에 실제 Collector 실패 카운터가 증가했는지 확인하는 것이다. 원인 확인 전 concurrency 또는 freshness 기준은 바꾸지 않는다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 instrumented Docker freshness 재검증 및 frontend audit 보완
+
+- 진단 harness SHA `207b6b9a87b0692bceca062cfc4e4ede9747fcfd`의 기본 CI [run 53282989789](https://github.com/bangcepslabs/HomePilot/actions/runs/53282989789)가 전체 성공했다. Backend pytest 272 passed/1 Linux-only skip, Ruff, compileall, runtime/dev pip-audit, Compose/runtime build, TypeScript, ESLint, Vitest 65개, production build, Playwright 61 passed/3 conditional skip 및 offline E2E 2 passed였다.
+- 같은 SHA Docker workflow [run 53282989791](https://github.com/bangcepslabs/HomePilot/actions/runs/53282989791)에서 격리 Docker integration과 disposable AuthZ job은 성공했다. Freshness 120.150초, 표본 24, stale 0, 누락 0, 최대 age 10.059초. 5/10/30 p95는 6.543/6.654/8.452ms, refresh 약 10.07–10.09초, 총/연속 실패 카운터는 0이었다. Collector/Gateway 단절 복구와 컨테이너 상태 전이도 통과했다. 새 증거는 `artifacts/verification/phase8/docker-integration-run-53282989791/`에 저장했다.
+- 이전 SHA에서 확인한 19.778초 stale 공백은 이번 run에서 재현되지 않았다. 따라서 계측으로 이전 run의 수집 실패 유무를 소급 판정할 수 없고 원인은 미확인으로 남긴다. freshness 기준이나 worker 수를 바꾸지 않는다.
+- Docker workflow 전체는 Gitleaks full-history 8건과 Trivy DB stale gate로 실패했다. Trivy의 `NextUpdate`는 2027-01-01이고 DB SHA는 기존 mirror와 동일했다. SBOM은 생성됐고 Full Soak은 skip됐다.
+- 기본 CI가 통과한 frontend audit는 threshold가 HIGH였으며 log에는 moderate 2건이 남았다. 둘 다 ESLint 개발 의존성의 `minimatch` 및 `@isaacs/nonrecursive-glob-match`였고, 상위 범위를 바꾸지 않고 lockfile의 수정 patch 버전으로 올렸다. 새 lockfile `npm ci`, `npm audit`(0 vulnerabilities), typecheck, ESLint, Vitest 65개 및 production build가 로컬 통과했다. 이 lockfile 변경 SHA의 원격 CI는 아직 실행하지 않았다.
+- 전체 Goal은 미완료다. 최신 lockfile CI와 Gitleaks/Trivy 해소, 제품 잔여 기능, 최종 Linux 검증과 90분 Full Soak이 남아 있다.

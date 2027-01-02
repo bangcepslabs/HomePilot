@@ -813,3 +813,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | SHA `7d62af2` 기본 CI | 부분 성공, workflow 미완료 당시 확인 | Backend job 성공. Frontend E2E 진행 중이었다. 최종 workflow conclusion 확인 필요. |
 | SHA `7d62af2` Docker integration/security | 전체 실패 | Docker freshness assertion, Gitleaks full-history 기존 8 finding, stale Trivy DB freshness. Disposable AuthZ job 성공; Full Soak skip. 최신 DB 기준 High/Critical 0으로 처리하지 않는다. |
 | 전체 Goal | 미완료 | Collector 간헐적 freshness failure 원인, Gitleaks full-history, Trivy DB freshness, 제품 잔여 항목 및 최종 Full Soak이 남아 있다. |
+
+### 2027-01-02 Docker freshness 재검증 및 frontend dependency audit 수정
+
+| 항목 | 상태 | 근거 / 남은 검증 |
+|---|---|---|
+| SHA `207b6b9` 기본 CI | 전체 성공 | [run 53282989789](https://github.com/bangcepslabs/HomePilot/actions/runs/53282989789): Backend 272 passed/1 Linux-only skip, frontend Vitest 65, Playwright 61 passed/3 conditional skip, offline 2 passed, typecheck/ESLint/build/audit 통과. npm audit threshold HIGH 통과 당시 moderate 2건이 발견되어 별도 후속 lockfile fix가 필요하다. |
+| SHA `207b6b9` Docker integration | 통합 및 AuthZ job 성공, workflow 전체 실패 | [run 53282989791](https://github.com/bangcepslabs/HomePilot/actions/runs/53282989791): freshness 120.150초, 24 samples, stale/miss 0, max age 10.059초; 5/10/30 p95 6.543/6.654/8.452ms; refresh failure counters 0. Gateway/Collector 복구와 상태 전이 통과. Full workflow는 Gitleaks 8 findings 및 stale Trivy DB로 실패, Full Soak skip. |
+| intermittent `STALE` 근본 원인 | 미확정 | 앞선 SHA에서 19.778초 age가 관측됐고 이번 계측 run에서는 재현되지 않았다. 최신 표본은 실패 카운터 0이지만 과거 표본에는 이 진단이 없어 원인을 소급할 수 없다. 성공 기준/worker concurrency를 바꾸지 않는다. |
+| frontend moderate transitive advisories | 로컬 lockfile 보완, 같은 SHA CI 대기 | ESLint 하위 `minimatch` 11.0.20→11.0.33 및 `@isaacs/nonrecursive-glob-match` 1.1.9→1.1.15. `npm ci`, `npm audit` 0 vulnerabilities, typecheck, ESLint, Vitest 65, build 성공. 상위 dependency major 변경 없음. |
+| 전체 Goal | 미완료 | lockfile fix 원격 CI, full-history Gitleaks, fresh Trivy DB, 제품 잔여 항목 및 최종 Full Soak이 남아 있다. |
