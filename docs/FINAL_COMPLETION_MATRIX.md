@@ -839,3 +839,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 현재 Docker daemon 통합 및 freshness | Linux 격리 통합 통과, 운영 미검증 | 최신 run `53286682761`에서 Docker integration job 통과. 30서비스 freshness 120.168초/24표본, stale·누락 0, max age 10.052초, refresh 실패 0, duration 약 10.06–10.07초. Gitleaks full-history 및 stale Trivy DB 때문에 workflow 전체는 실패했고 Full Soak은 skip. |
 | 사무실 30서비스 이동 충돌 hot path | 무할당 검사 적용, SwiftShader 비교 측정 | renderer CPU 평균 8.05%→6.51%, frame mean 34.03ms 전후 동일. 5/10/30 benchmark와 desktop screenshot은 `artifacts/verification/experiments/office-allocation-optimizer-20270102/`; 실제 GPU 비교는 별도이며 미완료. |
 | 최신 Linux 배포 사전 검증 | 통과 | run `53286682781` 전체 성공. Isolated deployment lifecycle, demo egress 제한, deployment scripts 및 실제 FastAPI browser integration job 통과. 운영 서버 배포는 수행하지 않음. |
+
+### 2027-01-02 캐릭터 atlas 픽셀 스타일 통일
+
+| 항목 | 결과 | 증거 / 한계 |
+|---|---|---|
+| 24종 custom 캐릭터 sprite | 로컬 구현·브라우저 검증 | 신규 idle/working A·B/walking A·B 6×4 transparent atlas를 기본 24종에 연결. 기존 6종은 유지. desktop/mobile 30서비스 screenshot: `artifacts/verification/experiments/office-pixel-atlas-20270102/30-services-desktop.png`, `30-services-mobile.png`. |
+| 프론트엔드 회귀 | 통과 | TypeScript, ESLint, Vitest 66, production build 및 desktop/mobile Playwright 8 passed. 신규 atlas 전체 약 5.9 MB이며 초기 페이지 bundle이 아닌 lazy-loaded OfficeCanvas 자산이다. |
+| 동일 조건 SwiftShader 성능 | 경계 통과, 개선 입증 불충분 | desktop FPS 5/10/30=30/30/30, 30개 renderer CPU 평균 7.36%; mobile FPS 30/30/30. 기존 baseline은 일부 시나리오에서 28.8 FPS. GPU 실사용·저사양 기기 성능은 미측정이고 이 표본으로 안정 30FPS를 확정하지 않는다. |
+| 원격 검증 SHA `9b96ea9a1fcf3ac4de991748337cd86c64ec7d20` | 기본 CI 성공, Docker workflow 실패 | 기본 CI [53288327485](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327485) 성공. Docker [53288327502](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327502): integration/AuthZ 성공, Gitleaks 및 Trivy DB freshness 실패, Full Soak skip. |
+| 전체 Goal | 미완료 | 애니메이션 다양성, 동시 이동·실제 배치 전수, 실제 GPU 및 운영 권한 경계, 최신 Trivy DB, 전체 이력 Gitleaks, 90분 Full Soak은 남아 있다. |

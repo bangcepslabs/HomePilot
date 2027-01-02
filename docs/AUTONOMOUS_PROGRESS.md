@@ -1542,3 +1542,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 가상 사무실 이동 충돌의 animation hot path가 캐릭터마다 blocker projection과 axis interval 배열을 만들던 것을 live sprite를 직접 조회하는 무할당 segment test로 변경했다. 동일 데스크톱 SwiftShader 조건(Chrome, 1440x1000, DPR 1, 8×1초 표본)의 30서비스 renderer CPU 평균은 기존 8.05%에서 6.51%로 낮아졌고, 평균 frame time은 34.03ms로 사실상 같았다. 5/10서비스 CPU는 각각 6.94→6.44%, 6.34→6.53%였다. 이는 GPU 성능 결과가 아니며 renderer ticker의 30 FPS cap에 가까운 결과다. 5/10/30 결과와 화면은 `artifacts/verification/experiments/office-allocation-optimizer-20270102/`에 보존했다.
 - 로컬 검증: 전체 backend 270 passed/4 Windows 조건부 skip, TypeScript, ESLint, Vitest 66, production build, renderer 5/10/30 Playwright benchmark 1 passed. 전체 Playwright와 Docker Linux 통합은 최신 push workflow에서 각각 확인했다.
 - 기능 목표는 여전히 미완료다. 전체 Git 이력 Gitleaks findings, fresh Trivy DB, intermittent stale root cause, Full Soak, OS별/GPU 성능 차이, 가상 사무실 전체 collision·공간 상호작용, 운영 Docker/Executor 권한 경계가 남아 있다.
+
+### 2027-01-02 30종 캐릭터 atlas 시각 통일
+
+- 기존 24종의 고유 idle/working/walking atlas를 사무실 배경과 어울리는 신규 16-bit 픽셀 아트로 교체했다. idle, working A/B, walking A/B 각각 6×4 셀, 1536×1024, transparent RGBA 원본이며, 프로젝트용 WebP lossless로 변환했다. 기존 6종 atlas와 동일한 cell crop/render 경로를 사용한다.
+- 새 시트를 직접 시각 검토했고, 30서비스 desktop/mobile 장면 캡처에서 캐릭터·모니터·책상 합성을 확인했다. 새 증거는 `artifacts/verification/experiments/office-pixel-atlas-20270102/`에 저장하고 기존 추적 성능 PNG/JSON은 원본으로 복구했다.
+- TypeScript typecheck, ESLint, Vitest 66개, production build, 30서비스 포함 desktop/mobile Playwright 8개 통과. Build는 OfficeCanvas lazy chunk에 atlas를 포함하며 일반 초기 JS bundle에는 추가하지 않는다. Atlas 합계는 약 5.9 MB다.
+- 같은 조건의 SwiftShader 측정은 5/10/30 desktop FPS 30.0/30.0/30.0, 30서비스 renderer CPU 평균 7.36%; mobile FPS도 5/10/30 모두 30.0이었다. 비교 baseline에서는 일부 장면이 28.8 FPS였고 CPU 변화는 장면별로 혼재한다. 이는 30FPS 경계에 고정된 소프트웨어 렌더링 표본이며 실제 GPU나 안정적인 하드웨어 성능 증거는 아니다.
+- SHA `9b96ea9` 기본 CI [53288327485](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327485) 전체 성공. Docker integration [53288327502](https://github.com/bangcepslabs/HomePilot/actions/runs/53288327502)는 Docker integration/AuthZ 통과, image-security는 Trivy DB freshness metadata 실패, security-audit는 full-history Gitleaks 기존 탐지로 실패, Full Soak은 skip. 전체 Docker workflow는 성공이 아니다.
+- 전체 Goal은 미완료다. 역할별 더 풍부한 반복 frame, 전체 동시 경로 조합, 물리 GPU·실기기 성능 및 Full Soak은 남아 있다.
