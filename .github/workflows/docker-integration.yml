@@ -74,6 +74,8 @@ jobs:
       - name: Trivy runtime OS and library scan
         if: always() && steps.build.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db:2
         with:
           version: v0.77.0
           timeout: 15m
@@ -87,6 +89,8 @@ jobs:
       - name: Trivy Collector OS and library scan
         if: always() && steps.build.outcome == 'success'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: public.ecr.aws/aquasecurity/trivy-db:2
         with:
           version: v0.77.0
           timeout: 15m
@@ -134,7 +138,7 @@ jobs:
           freshness_status = "CURRENT" if next_update > checked_at else "STALE"
           evidence = {
               "trivy_version": "0.77.0",
-              "database_repository": "ghcr.io/aquasecurity/trivy-db:2",
+              "database_repository": "public.ecr.aws/aquasecurity/trivy-db:2",
               "database_sha256": database_digest,
               "database_metadata": {
                   key: database_metadata[key] for key in required

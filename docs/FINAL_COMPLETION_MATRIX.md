@@ -786,6 +786,12 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 같은 SHA Docker integration/security | workflow 실패, 개별 Docker 통합/AuthZ 성공 | [run 53278493895](https://github.com/bangcepslabs/HomePilot/actions/runs/53278493895). Docker 통합과 disposable AuthZ daemon job은 성공했다. 전체 이력 Gitleaks의 기존 8개 탐지와 Trivy DB freshness 실패로 전체 workflow는 실패했고 Full Soak은 skip됐다. 검사 예외는 추가하지 않았다. |
 | 전체 Goal | 미완료 | 운영 Docker 권한 경계, Ubuntu/실제 외부 연동, 사무실 공간 상호작용 및 전체 충돌 검증, 안정적 30FPS와 최신 구성 Full Soak이 남아 있다. |
 
+### Trivy DB stale 대응 시도 (2027-01-02)
+
+| 항목 | 상태 | 근거 / 한계 |
+|---|---|---|
+| Trivy vulnerability DB source | 수정, 신 SHA 검증 대기 | `.github/workflows/docker-integration.yml`에서 공식 Trivy DB 설정 문서가 지원하는 Aqua 공개 ECR mirror `public.ecr.aws/aquasecurity/trivy-db:2`를 runtime/Collector scan에 지정했다. 취약점 scope/severity/exit 기준과 freshness gate는 유지한다. `41e020c`의 기존 실행은 아직 GHCR DB를 사용했으므로 ECR source 검증이 아니다. |
+
 ### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측
 
 | 항목 | 상태 | 근거 / 남은 검증 |
