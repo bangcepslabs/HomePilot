@@ -662,3 +662,10 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 항목 | 상태 | 근거 / 제한 |
 |---|---|---|
 | Full Soak 실행 경로 | 구현, 최신 commit CI 결과 및 90분 run 대기 | `workflow_dispatch`가 main에 workflow 없음으로 404를 반환했다. WSL은 Docker Desktop의 34-container 공유 daemon에 연결되어 로컬 실행을 피했다. 승인 feature branch의 owner-only `[run-full-soak]` push guard를 추가했다. Public repository의 standard Ubuntu runner compute는 GitHub 공식 문서상 무료. 실제 90분 결과는 아직 없음. |
+### 2027-01-02 Full Soak 최초 실행 실패와 수정
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| Full Soak 최초 실행 | 실패, 측정 시작 전 | run [53223729503](https://github.com/bangcepslabs/HomePilot/actions/runs/53223729503), SHA `a8c615313ceb49c00918f1affaec66285894b7ea`. Collector를 시작했지만 요구되는 별도 Gateway 프로세스가 없어 readiness timeout; 90분 단계 및 성능 수치는 미측정. Artifact가 전체 `artifacts/` 업로드로 54,963,426 bytes가 된 것도 확인. |
+| startup 및 artifact 결함 수정 | 로컬 구현, Linux 재검증 필요 | Soak script가 Gateway readiness 후 Collector를 시작하고 startup 실패는 stage/type 결과를 기록하도록 변경했다. upload 경로는 run JSON/Markdown만 지정. 다음 격리 runner 실행이 통과하기 전에는 Full Soak 완료로 보지 않는다. |
+| 최신 Soak 수정 회귀 | 로컬 통과 / Linux 재실행 대기 | Full backend pytest 259 passed/4 환경 조건 skip, Ruff 및 compileall 통과. Gateway 프로세스 생성과 5/10/30 전체 측정은 수정 commit의 GitHub-hosted Linux workflow에서 확인해야 한다. |

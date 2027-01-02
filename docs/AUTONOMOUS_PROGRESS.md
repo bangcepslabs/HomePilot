@@ -1250,3 +1250,13 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 이를 위해 `feature/phase-8-deployment`와 workflow/script/guide 경로로 제한된 push trigger를 추가했다. pusher가 `bangcepslabs`이고 commit subject가 `[run-full-soak]`로 시작할 때만 full job을 시작한다. 일반 push는 장시간 job을 실행하지 않는다.
 - 저장소는 Public이며 표준 GitHub-hosted Linux runner를 사용한다. GitHub 공식 billing 문서에 따라 public repository의 표준 runner compute는 무료다. 작은 14일 검증 artifact를 생성하고, 현재 저장소의 총 artifact 저장량은 별도로 조회하지 못했다.
 - Soak script는 매 실행 무작위 project/container ID와 임시 SQLite를 만들고, 정리 시 자신이 생성한 container 이름만 제거한다. 운영 daemon·서비스에는 연결하지 않는다.
+### 2027-01-02 Full Soak 최초 실행 실패 분석
+
+- 격리 runner Full Soak run [53223729503](https://github.com/bangcepslabs/HomePilot/actions/runs/53223729503), SHA `a8c615313ceb49c00918f1affaec66285894b7ea`는 5/10/30 단계에 진입하기 전에 실패했다. 로그의 예외는 Docker Collector readiness timeout이다. script가 Docker socket 경로만 설정하고 Docker Gateway 프로세스는 시작하지 않아, Collector가 기본 Gateway token 없는 주소에 연결한 것이 근본 원인이다. 측정 시간은 90분에 미치지 못했고 성능·저장량 결과는 없다.
+- 실패 artifact는 `artifacts/` 전체를 올려 54,963,426 bytes였다. 실패 시 startup JSON도 작성하지 않는 제어 흐름을 확인했다.
+- 수정: Gateway를 별도 임시 token으로 먼저 시작하고 `/ready` 확인 후 Collector에 주소·token을 전달한다. readiness startup 오류면 두 프로세스를 모두 종료하고 stage/type/계획 단계만 포함한 JSON 및 Markdown 결과를 남긴다. artifact 경로를 결과 JSON/Markdown으로 제한한다.
+- 전체 pytest는 이 script 수정 직전 259 passed, 4 Windows/환경 조건 skip으로 통과했다. script 최종 수정 후 Ruff/compileall과 새 GitHub-hosted Docker 통합/Soak 실행 결과를 다시 확인해야 한다.
+### 2027-01-02 Full Soak startup 수정 로컬 회귀
+
+- Gateway를 명시적으로 먼저 올린 변경 후 Windows 전체 backend pytest를 다시 실행해 259 passed, 4 Linux/OpenSSL/bubblewrap 조건부 skip을 확인했다. `.venv` Ruff 전체 backend/tests/alembic/scripts 검사와 `compileall`도 통과했다.
+- Windows Docker Desktop은 BlogPilot 등 기존 리소스와 공유하므로 Soak을 로컬에서 실행하지 않았다. 결과 path 제한, Gateway+Collector startup, 실패 JSON 기록의 실제 Linux 증거는 다음 owner-only guarded GitHub run에서 확인한다.

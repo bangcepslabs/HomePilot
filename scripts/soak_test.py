@@ -76,6 +76,20 @@ def collector_ready(port: int) -> bool:
         return False
 
 
+def gateway_ready(port: int) -> bool:
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/ready", timeout=1) as response:
+            return response.status == 200 and json.load(response).get("status") == "ready"
+    except (URLError, TimeoutError, OSError, ValueError):
+        return False
+
+
+def stop_process(process: subprocess.Popen | None) -> None:
+    if process is not None and process.poll() is None:
+        process.terminate()
+        process.wait(timeout=5)
+
+
 def write_evidence(evidence: dict) -> None:
     output = Path(os.environ.get("HOMEPILOT_EVIDENCE_PATH", "artifacts/soak-results.json"))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -98,48 +112,97 @@ def main() -> None:
     project = f"homepilot-soak-{run_id}"
     names: list[str] = []
     token = secrets.token_urlsafe(32)
+    gateway_token = secrets.token_urlsafe(32)
     password = secrets.token_urlsafe(24)
+    phase_specs = ((5, 15 * 60), (10, 15 * 60), (30, 60 * 60))
     evidence: dict = {
         "schema": 1,
         "mode": "full",
         "started_at": datetime.now(UTC).isoformat(),
+        "planned_phases": [
+            {"services": count, "duration_seconds": duration}
+            for count, duration in phase_specs
+        ],
         "phases": [],
         "samples": [],
         "collector_errors": 0,
         "duplicate_logical_ids": 0,
     }
     collector = None
+    gateway = None
     app = None
     with tempfile.TemporaryDirectory(prefix="homepilot-soak-") as temp_dir:
         data_dir = Path(temp_dir)
         port = 20000 + int(run_id[:3], 16) % 1000
-        collector_env = os.environ.copy()
-        collector_env.update(
-            DOCKER_COLLECTOR_TOKEN=token,
-            DOCKER_COLLECTOR_BIND_HOST="127.0.0.1",
-            DOCKER_COLLECTOR_BIND_PORT=str(port),
+        gateway_port = 21000 + int(run_id[3:6], 16) % 1000
+        gateway_env = os.environ.copy()
+        gateway_env.update(
+            DOCKER_GATEWAY_TOKEN=gateway_token,
+            DOCKER_GATEWAY_BIND_HOST="127.0.0.1",
+            DOCKER_GATEWAY_BIND_PORT=str(gateway_port),
             DOCKER_SOCKET_PATH="/var/run/docker.sock",
             DOCKER_GATEWAY_ALLOW_UNIX_SOCKET_FOR_TESTS="1",
         )
-        collector_started = time.perf_counter()
-        collector = subprocess.Popen(
-            [sys.executable, "-m", "homepilot.services.docker_collector"],
-            env=collector_env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        ready_deadline = time.monotonic() + 30
-        while time.monotonic() < ready_deadline:
-            if collector.poll() is not None:
-                raise RuntimeError("Docker Collector exited before readiness")
-            if collector_ready(port):
-                break
-            time.sleep(0.1)
-        else:
-            raise TimeoutError("Docker Collector did not become ready")
-        evidence["collector_startup_ready_ms"] = round(
-            (time.perf_counter() - collector_started) * 1000, 3
-        )
+        startup_stage = "docker_gateway"
+        try:
+            gateway_started = time.perf_counter()
+            gateway = subprocess.Popen(
+                [sys.executable, "-m", "homepilot.services.docker_gateway"],
+                env=gateway_env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            gateway_deadline = time.monotonic() + 30
+            while time.monotonic() < gateway_deadline:
+                if gateway.poll() is not None:
+                    raise RuntimeError("Docker Gateway exited before readiness")
+                if gateway_ready(gateway_port):
+                    break
+                time.sleep(0.1)
+            else:
+                raise TimeoutError("Docker Gateway did not become ready")
+            evidence["docker_gateway_startup_ready_ms"] = round(
+                (time.perf_counter() - gateway_started) * 1000, 3
+            )
+            startup_stage = "docker_collector"
+            collector_env = os.environ.copy()
+            collector_env.update(
+                DOCKER_COLLECTOR_TOKEN=token,
+                DOCKER_COLLECTOR_BIND_HOST="127.0.0.1",
+                DOCKER_COLLECTOR_BIND_PORT=str(port),
+                DOCKER_GATEWAY_HOST="127.0.0.1",
+                DOCKER_GATEWAY_PORT=str(gateway_port),
+                DOCKER_GATEWAY_TOKEN=gateway_token,
+            )
+            collector_started = time.perf_counter()
+            collector = subprocess.Popen(
+                [sys.executable, "-m", "homepilot.services.docker_collector"],
+                env=collector_env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            ready_deadline = time.monotonic() + 30
+            while time.monotonic() < ready_deadline:
+                if collector.poll() is not None:
+                    raise RuntimeError("Docker Collector exited before readiness")
+                if collector_ready(port):
+                    break
+                time.sleep(0.1)
+            else:
+                raise TimeoutError("Docker Collector did not become ready")
+            evidence["collector_startup_ready_ms"] = round(
+                (time.perf_counter() - collector_started) * 1000, 3
+            )
+        except BaseException as exc:
+            stop_process(collector)
+            stop_process(gateway)
+            evidence["result"] = "failed"
+            evidence["failure_stage"] = startup_stage
+            evidence["failure_type"] = type(exc).__name__
+            evidence["ended_at"] = datetime.now(UTC).isoformat()
+            write_evidence(evidence)
+            print(json.dumps(evidence, indent=2))
+            raise
         settings = Settings(
             _env_file=None,
             environment="test",
@@ -194,7 +257,6 @@ def main() -> None:
                 )
                 assert login.status_code == 200
 
-                phase_specs = ((5, 15 * 60), (10, 15 * 60), (30, 60 * 60))
                 for target_count, duration in phase_specs:
                     while len(names) < target_count:
                         index = len(names)
@@ -465,9 +527,8 @@ def main() -> None:
                 evidence["result"] = "failed"
                 evidence["failure_type"] = type(active_exception).__name__
             evidence["ended_at"] = datetime.now(UTC).isoformat()
-            if collector is not None and collector.poll() is None:
-                collector.terminate()
-                collector.wait(timeout=5)
+            stop_process(collector)
+            stop_process(gateway)
             if app is not None:
                 app.state.engine.dispose()
             for name in names:
