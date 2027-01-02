@@ -774,7 +774,7 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | 기본 CI | 전체 성공 | SHA `a817950de0234cbe277b7dbc2ac5df50405eba6c`, [run 53276072762](https://github.com/bangcepslabs/HomePilot/actions/runs/53276072762). Backend/frontend 검증 전체 job 완료. |
 | 격리 Docker 통합 | 통합 job 성공 | [run 53276072753](https://github.com/bangcepslabs/HomePilot/actions/runs/53276072753), 5/10/30개 API p95 6.894/6.983/7.171ms, 30개 120.17초 freshness에서 24 samples, stale/miss 0, max age 10.045s. Collector 재시작 후 process, readiness, API source를 모두 확인했다. Metrics 숫자의 원 daemon 값과 동등성은 측정하지 않았다. |
 | Docker security workflow 전체 | 실패 | Full-history Gitleaks 기존 finding 8건 및 Trivy DB freshness stale. Scan JSON High/Critical 0 표시는 있으나 DB freshness를 통과하지 않았으므로 최신 보안 성공이 아니다. CycloneDX runtime/Collector SBOM은 생성됐다. |
-| 예약 백업 상태 모니터링 CLI | 로컬 격리 검증 | 36시간 지난 성공과 2시간 지난 RUNNING을 `STALE`/exit 1로 표시하며 API threshold와 일치한다. 예약 locking, SQLite integrity, 이력 cap 테스트도 통과. 최신 Linux deployment workflow에서 stale CLI 추가 수정은 아직 재검증 전이다. |
+| 예약 백업 상태 모니터링 CLI | Linux lifecycle 및 로컬 회귀 검증 | 36시간 지난 성공과 2시간 지난 RUNNING을 `STALE`/exit 1로 표시하며 API threshold와 일치한다. Linux deployment run `53277323243` isolated lifecycle, ShellCheck 및 retention 검증이 통과했다. 후속 local 문구 명확화는 `bash tests/scheduled_backup_lock.sh`로 통과했으며 그 문자열 수정 뒤의 Linux run은 아직 없다. |
 | Full Soak / 전체 Goal | 미완료 | Full Soak은 skip됐다. 운영 권한 경계, 제품 잔여 기능 및 장기 검증도 완료되지 않았다. |
 
 ### 2027-01-02 Collector 재시작 복구 실패 증거 및 후속 계측

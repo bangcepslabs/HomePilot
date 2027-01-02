@@ -139,7 +139,10 @@ if size is not None:
     print(f"Verified backup size (bytes): {size}")
 if digest:
     print(f"Verified backup SHA-256: {digest}")
-if status in {"FAILED", "SKIPPED_LOCKED", "STALE"}:
+if status in {"FAILED", "SKIPPED_LOCKED"}:
     print(f"Exit code: {value.get('exit_code', 'unknown')}")
+    raise SystemExit(1)
+if status == "STALE":
+    print("Backup schedule requires attention: the latest run exceeded its freshness limit.")
     raise SystemExit(1)
 PY
