@@ -1302,3 +1302,14 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 
 - `/api/v1/docker/containers`는 내부 Collector 응답이 JSON object가 아니라 array이거나 item이 object가 아닌 경우, 또는 refresh duration이 NaN/무한대인 경우 예외가 API 500으로 전파되지 않도록 검증한다. 설정 오류 형식으로 처리해 collector projection을 `UNAVAILABLE/NOT_CONFIGURED`로 반환한다.
 - 영향 범위 단위 테스트 13개 통과, Ruff 및 compileall 통과. full CI와 Docker security/integration은 다음 커밋에서 다시 확인한다.
+### 2027-01-02 Collector fail-closed 최신 SHA 통합 검증
+
+- 최종 코드 SHA `6648acc5615011d7c36385a020547f55ab84dc7f`: 기본 CI [53249940782](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940782) 전체 성공, Linux 배포 checks [53249940793](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940793) 전체 성공. Docker integration/security [53249940798](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940798)는 Docker 통합, AuthZ, image-security가 모두 성공했고 Gitleaks에서 실패했다.
+- Docker daemon evidence `artifacts/verification/phase8/docker-integration-run-53249940798/docker-integration.json`: 5/10/30 service API 평균/p95/최대 latency 6.021/7.022/7.022, 6.190/7.145/7.358, 6.339/7.314/10.461ms. 30개 120.163초 신선도 구간, 24 sample, stale 0, 후보 누락 0, 최대 관측 age 10.049초. Stop/start, Collector/Gateway 연결 중단 및 복구, 제거 후 미발견, 재생성 후 logical ID 보존 모두 통과.
+- 최신 redacted Gitleaks report의 4건은 과거 탐지다. test/report의 2건은 테스트용 `target_key` incident grouping 식별자이고, Phase 2 Trivy JSON의 2건은 Python 공식 이미지 `GPG_KEY` 공개 서명 fingerprint다. 이전 Phase 보고서의 검토 증거와 일치하며 운영 인증정보가 아니다. 현재 checkout 변경은 이 값을 추가하지 않았다. 검사 예외 및 이력 재작성은 하지 않았다.
+- `full-soak-once`는 `6648acc` push에서 skip됐다. 90분 Full Soak은 미완료이며, 앞선 실패 결과를 성공으로 대체하지 않는다. 안전/운영 비활성 정책과 기타 전체 Goal 미완료 항목은 유지한다.
+### 2027-01-02 Collector count/duration 경계 검증 보완
+
+- Collector API가 반환한 `container_count`와 item 수가 다르면 projection 전체를 unavailable로 처리한다. item 원소가 object가 아닌 응답도 거부한다.
+- duration 검증은 NaN/무한대와 float 변환 overflow를 fail-closed로 처리한다. 대량 정수, 배열 shape, count 불일치 응답 회귀 검증 포함.
+- 영향 범위 pytest 13 passed, Ruff 및 compileall 통과. 코드 수정이므로 push 후 전체 CI 및 격리 Docker 통합을 확인한다.

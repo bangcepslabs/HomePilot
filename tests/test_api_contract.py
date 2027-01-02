@@ -523,8 +523,15 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "source": "DOCKER_COLLECTOR",
             "quality": "OBSERVED",
             "container_count": 0,
-            "refresh_duration_ms": float("nan"),
+            "refresh_duration_ms": 10**1000,
             "items": [],
+        },
+        {
+            "source": "DOCKER_COLLECTOR",
+            "quality": "OBSERVED",
+            "container_count": 2,
+            "refresh_duration_ms": 12,
+            "items": [{"container_name": "sample"}],
         },
     ]
     monkeypatch.setattr(
@@ -547,6 +554,7 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
         stale = client.get("/api/v1/docker/containers")
         malformed_shape = client.get("/api/v1/docker/containers")
         malformed_diagnostic = client.get("/api/v1/docker/containers")
+        mismatched_count = client.get("/api/v1/docker/containers")
 
     assert unknown.json()["source"] == "UNAVAILABLE"
     assert unknown.json()["quality"] == "UNKNOWN"
@@ -559,6 +567,7 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert malformed_shape.json()["source"] == "UNAVAILABLE"
     assert malformed_shape.json()["quality"] == "NOT_CONFIGURED"
     assert malformed_diagnostic.json()["source"] == "UNAVAILABLE"
+    assert mismatched_count.json()["source"] == "UNAVAILABLE"
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:

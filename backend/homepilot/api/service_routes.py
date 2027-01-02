@@ -536,14 +536,20 @@ def docker_containers(
                 or container_count < 0
             ):
                 raise ValueError("invalid collector count")
-            if refresh_duration_ms is not None and (
-                isinstance(refresh_duration_ms, bool)
-                or not isinstance(refresh_duration_ms, (int, float))
-                or not math.isfinite(refresh_duration_ms)
-                or refresh_duration_ms < 0
-            ):
-                raise ValueError("invalid collector duration")
+            if refresh_duration_ms is not None:
+                if isinstance(refresh_duration_ms, bool) or not isinstance(
+                    refresh_duration_ms, (int, float)
+                ):
+                    raise ValueError("invalid collector duration")
+                try:
+                    finite_duration = math.isfinite(float(refresh_duration_ms))
+                except OverflowError:
+                    finite_duration = False
+                if not finite_duration or refresh_duration_ms < 0:
+                    raise ValueError("invalid collector duration")
             items = payload["items"]
+            if container_count is not None and container_count != len(items):
+                raise ValueError("collector count does not match projection")
             request.app.state.docker_collector_status = (
                 "STALE"
                 if quality == "STALE"

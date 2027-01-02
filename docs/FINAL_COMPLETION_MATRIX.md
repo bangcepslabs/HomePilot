@@ -717,3 +717,7 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Gitleaks | 전체 workflow 실패 | redacted report 4개 generic-api-key finding: 과거 test/report와 Phase 2 Trivy evidence commit. 원문 값은 보고서에 복사하지 않았고, 예외 추가 및 history rewrite는 하지 않았다. 실제 credential 여부는 확인 전까지 unresolved로 둔다. |
 | Full Soak | 미완료 | 이 SHA에서 workflow가 skip됐다. 앞 90분 run의 실패는 그대로 미완료 증거다. |
 | Collector 응답 스키마 검증 | 로컬 회귀 검증 완료 | 배열 응답과 비유한 duration(NaN)을 API에서 `UNAVAILABLE/NOT_CONFIGURED`로 fail-closed 처리한다. 영향 범위 테스트 13 passed; full CI 미실행. |
+| 최신 collector/API fail-closed 통합 SHA | 부분 완료 | `6648acc5615011d7c36385a020547f55ab84dc7f`: 기본 CI [53249940782](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940782)와 Linux checks [53249940793](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940793) 전체 성공. Docker integration, AuthZ, image-security 성공; Gitleaks의 4개 historical finding으로 전체 workflow는 실패. |
+| Docker 30개 실측 freshness | 통과 | run [53249940798](https://github.com/bangcepslabs/HomePilot/actions/runs/53249940798), 120.163초 / 24 sample / stale 0 / miss 0 / 최대 age 10.049초. 90분 Soak으로 간주하지 않는다. |
+| Gitleaks 4개 과거 탐지 분류 | public/test metadata로 확인 | 테스트 `target_key` 식별자 2건, 공식 Python 이미지의 공개 `GPG_KEY` fingerprint 2건. 이전 Phase 4/6 조사와 일치하며 allowlist나 history rewrite 없이 전체 workflow의 실패 상태를 보존한다. |
+| 전체 Goal / Full Soak | 미완료 | 90분 soak과 전체 Goal의 남은 제품·운영 검증을 유지한다. || Collector count/duration/input consistency | 로컬 회귀 검증 완료 | `container_count == len(items)`, item object shape, duration finite/overflow 검증. 표적 pytest 13 passed; 원격 검증은 다음 push에서 실행. |
