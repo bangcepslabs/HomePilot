@@ -1395,3 +1395,11 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 관리자용 백업 상태 reader가 `FAILED`/`SKIPPED_LOCKED` terminal 기록에서 start/finish 시각을 요구하지 않고, finish가 start보다 이른 기록도 projection할 수 있던 경계를 고쳤다. 잘못된 기록은 전체 요약을 `STATUS_INVALID`로 실패 폐쇄 처리한다.
 - API 계약 검증에서 역전된 시각의 FAILED 상태가 이력 없이 `STATUS_INVALID`가 되는 것을 확인했다. `.venv`의 `tests/test_api_contract.py` 27개 및 Ruff가 통과했고, Python compileall도 통과했다. 전역 Python에는 SQLAlchemy/Ruff가 없어 첫 검증 시도는 수집/도구 부재로 실패했으며 `.venv`로 재실행해 결과를 얻었다.
 - Ubuntu systemd timer 실제 실행 및 운영 상태 파일 내구성은 여전히 미검증이다. 이 변경은 읽기 경계의 데이터 유효성만 강화하며 전체 Goal은 미완료다.
+
+### 2027-01-02 실제 GPU 사무실 렌더링 측정 및 Trivy 증거 보강
+
+- headed Chromium이 `ANGLE (NVIDIA, NVIDIA GeForce RTX 2060, Direct3D11)` WebGL renderer를 사용함을 확인했다. SwiftShader 표본과 별도인 실 GPU 경로 측정이다. desktop DPR 1 및 mobile-emulated DPR 3에서 각 5/10/30개 장면을 2초 warmup 후 1초 표본 8회 측정했다.
+- frame mean은 desktop 34.07/33.88/33.99ms, mobile-emulated 34.16/33.87/34.04ms였다. 평균 frame-p95는 약 36.1ms이며 100ms 최대 표본이 있어 안정적인 30FPS 달성으로 판단하지 않는다. ticker FPS 평균은 일부 표본에서 frame time과 일관되지 않아 성능 합격 지표로 사용하지 않는다. Chromium renderer CPU 평균은 desktop 4.17/4.09/5.44%, mobile-emulated 4.50/4.07/4.20%; browser process CPU 평균은 21.38/21.14/25.17% 및 17.75/16.94/19.76%(각 한 논리 코어 기준)다. JS heap 평균은 desktop 22.54/20.71/23.08MiB, mobile-emulated 20.93/21.29/25.26MiB. OS RSS와 실제 모바일 기기는 측정하지 않았다.
+- JSON/PNG 증거는 `artifacts/verification/experiments/office-hardware-post-collision-20270102/`에 보존했다. mobile viewport는 iPhone 계열 에뮬레이션이며 별도 GPU가 아니다.
+- Docker 통합 workflow의 Trivy 설정은 기존 버전, HIGH/CRITICAL gate, `os,library` scope 및 exit code를 유지하면서 JSON 결과와 DB `metadata.json`의 `Version`, `NextUpdate`, `UpdatedAt`, `DownloadedAt`를 artifact로 남기도록 보강했다. 두 이미지 scan은 같은 고정 cache 경로를 사용한다. metadata 증거는 DB의 OCI immutable digest를 제공하지 않으므로 digest 확인 완료로 표시하지 않는다. 이 workflow 변경은 아직 Linux Actions에서 실행되지 않았다.
+- 현재 checkout에는 이전 실험 artifact 등 사용자 소유 변경이 다수 남아 있으므로 이번 검증에서는 해당 항목을 건드리거나 정리하지 않았다. 전체 HomePilot Goal은 미완료다.
