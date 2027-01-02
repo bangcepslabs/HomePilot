@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "observed_at": "2027-01-02T08:09:29.355884+00:00",
+  "result": "failed",
+  "checks": {
+    "docker_gateway_ready_ms": 513.39,
+    "running_health_projection": {
+      "execution_state": "RUNNING",
+      "health_state": "HEALTHY",
+      "metric_fields": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ]
+    },
+    "collector_ready_ms": 2003.181,
+    "first_api_request_ms": 16.182,
+    "collector_api_projection_match": {
+      "stable_fields_match": true,
+      "metric_fields_validated": [
+        "block_read_bytes",
+        "block_write_bytes",
+        "cpu_percent",
+        "memory_usage_bytes",
+        "network_rx_bytes",
+        "network_tx_bytes",
+        "restart_count"
+      ],
+      "dynamic_metric_values_compared": false
+    },
+    "homepilot_api_projection_match": true,
+    "restart_count_matches_daemon": 0,
+    "stopped_state_projection": true,
+    "container_failure_recovery": true,
+    "short_scale_latency": [
+      {
+        "containers": 5,
+        "cache_observed_at": "2027-01-02T08:10:05.766726+00:00",
+        "response_latency": {
+          "count": 18,
+          "average_ms": 3.435,
+          "p95_ms": 5.391,
+          "max_ms": 5.391
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 10,
+        "cache_observed_at": "2027-01-02T08:10:12.783820+00:00",
+        "response_latency": {
+          "count": 30,
+          "average_ms": 3.505,
+          "p95_ms": 4.659,
+          "max_ms": 5.307
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      },
+      {
+        "containers": 30,
+        "cache_observed_at": "2027-01-02T08:10:30.908432+00:00",
+        "response_latency": {
+          "count": 69,
+          "average_ms": 3.736,
+          "p95_ms": 4.724,
+          "max_ms": 8.373
+        },
+        "missing_candidates": 0,
+        "duplicate_logical_ids": 0
+      }
+    ],
+    "30_container_freshness_window": {
+      "observed_seconds": 110.108,
+      "sample_count": 23,
+      "stale_count": 1,
+      "candidate_miss_count": 0,
+      "max_observation_age_seconds": 19.678429,
+      "samples": [
+        {
+          "at": "2027-01-02T08:10:31.040123+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 0.131687,
+          "collector_refresh_duration_ms": 10069.376,
+          "collector_container_count": 30,
+          "api_ms": 3.294
+        },
+        {
+          "at": "2027-01-02T08:10:36.045077+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 5.136643,
+          "collector_refresh_duration_ms": 10069.376,
+          "collector_container_count": 30,
+          "api_ms": 4.751
+        },
+        {
+          "at": "2027-01-02T08:10:41.049728+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 0.07878,
+          "collector_refresh_duration_ms": 10062.456,
+          "collector_container_count": 30,
+          "api_ms": 4.443
+        },
+        {
+          "at": "2027-01-02T08:10:46.054397+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 5.083449,
+          "collector_refresh_duration_ms": 10062.456,
+          "collector_container_count": 30,
+          "api_ms": 4.471
+        },
+        {
+          "at": "2027-01-02T08:10:51.059023+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 0.026863,
+          "collector_refresh_duration_ms": 10061.154,
+          "collector_container_count": 30,
+          "api_ms": 4.427
+        },
+        {
+          "at": "2027-01-02T08:10:56.065306+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 5.033146,
+          "collector_refresh_duration_ms": 10061.154,
+          "collector_container_count": 30,
+          "api_ms": 6.084
+        },
+        {
+          "at": "2027-01-02T08:11:01.070038+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 10.037878,
+          "collector_refresh_duration_ms": 10061.154,
+          "collector_container_count": 30,
+          "api_ms": 4.528
+        },
+        {
+          "at": "2027-01-02T08:11:06.074690+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.980887,
+          "collector_refresh_duration_ms": 10061.599,
+          "collector_container_count": 30,
+          "api_ms": 4.452
+        },
+        {
+          "at": "2027-01-02T08:11:11.079417+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.985613,
+          "collector_refresh_duration_ms": 10061.599,
+          "collector_container_count": 30,
+          "api_ms": 4.528
+        },
+        {
+          "at": "2027-01-02T08:11:16.084081+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.927649,
+          "collector_refresh_duration_ms": 10062.58,
+          "collector_container_count": 30,
+          "api_ms": 4.467
+        },
+        {
+          "at": "2027-01-02T08:11:21.088818+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.932386,
+          "collector_refresh_duration_ms": 10062.58,
+          "collector_container_count": 30,
+          "api_ms": 4.537
+        },
+        {
+          "at": "2027-01-02T08:11:26.093379+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.877332,
+          "collector_refresh_duration_ms": 10059.57,
+          "collector_container_count": 30,
+          "api_ms": 4.359
+        },
+        {
+          "at": "2027-01-02T08:11:31.098044+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.881997,
+          "collector_refresh_duration_ms": 10059.57,
+          "collector_container_count": 30,
+          "api_ms": 4.458
+        },
+        {
+          "at": "2027-01-02T08:11:36.102541+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.818565,
+          "collector_refresh_duration_ms": 10067.877,
+          "collector_container_count": 30,
+          "api_ms": 4.297
+        },
+        {
+          "at": "2027-01-02T08:11:41.107362+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.823385,
+          "collector_refresh_duration_ms": 10067.877,
+          "collector_container_count": 30,
+          "api_ms": 4.615
+        },
+        {
+          "at": "2027-01-02T08:11:46.112308+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.767641,
+          "collector_refresh_duration_ms": 10060.643,
+          "collector_container_count": 30,
+          "api_ms": 4.73
+        },
+        {
+          "at": "2027-01-02T08:11:51.117039+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.772373,
+          "collector_refresh_duration_ms": 10060.643,
+          "collector_container_count": 30,
+          "api_ms": 4.515
+        },
+        {
+          "at": "2027-01-02T08:11:56.121589+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.715192,
+          "collector_refresh_duration_ms": 10061.687,
+          "collector_container_count": 30,
+          "api_ms": 4.344
+        },
+        {
+          "at": "2027-01-02T08:12:01.126380+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.719983,
+          "collector_refresh_duration_ms": 10061.687,
+          "collector_container_count": 30,
+          "api_ms": 4.574
+        },
+        {
+          "at": "2027-01-02T08:12:06.131040+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 4.66464,
+          "collector_refresh_duration_ms": 10059.958,
+          "collector_container_count": 30,
+          "api_ms": 4.443
+        },
+        {
+          "at": "2027-01-02T08:12:11.135728+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 9.669327,
+          "collector_refresh_duration_ms": 10059.958,
+          "collector_container_count": 30,
+          "api_ms": 4.466
+        },
+        {
+          "at": "2027-01-02T08:12:16.140372+00:00",
+          "quality": "OBSERVED",
+          "candidate_count": 30,
+          "observation_age_seconds": 14.673972,
+          "collector_refresh_duration_ms": 10059.958,
+          "collector_container_count": 30,
+          "api_ms": 4.427
+        },
+        {
+          "at": "2027-01-02T08:12:21.144830+00:00",
+          "quality": "STALE",
+          "candidate_count": 30,
+          "observation_age_seconds": 19.678429,
+          "collector_refresh_duration_ms": 10059.958,
+          "collector_container_count": 30,
+          "api_ms": 4.242
+        }
+      ]
+    }
+  },
+  "last_api_response": {
+    "status_code": 200,
+    "duration_ms": 4.242,
+    "source": "DOCKER_COLLECTOR",
+    "quality": "STALE",
+    "candidate_count": 30,
+    "response_bytes": 23490
+  },
+  "failure_type": "AssertionError"
+}

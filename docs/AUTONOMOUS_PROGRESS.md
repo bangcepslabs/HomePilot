@@ -1428,3 +1428,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - desktop 1440×1000 및 mobile 390×844 Chromium에서 `/demo/office` 실제 페이지의 30개 MOCK fixture 화면을 직접 렌더링했다. 캔버스 ready를 확인했고 mobile 문서 가로 overflow는 없었다. 스크린샷은 `artifacts/verification/experiments/office-room-labels-20270102/30-services-label-badges-desktop.png` 및 `30-services-label-badges-mobile.png`에 보존했다.
 - 이름·상태 대비는 좋아졌지만 작은 모바일 viewport의 30개 서비스 라벨은 축소로 읽기 어렵고, desktop에서도 배지와 모니터가 가까워 장면 밀도가 높다. 시각 완성으로 처리하지 않는다.
 - 이 수정 이후 typecheck, ESLint, Vitest 65개, production build 통과. 이번 변경의 full Playwright suite와 최신 Linux CI는 아직 실행 결과 대기 중이다. 전체 Goal은 미완료다.
+
+### 2027-01-02 이름표 UI 변경의 최신 CI 및 freshness 실패 기록
+
+- SHA `80d3f744a7d1c157b059d3d8311d864d363648e8`의 기본 CI [run 53270158743](https://github.com/bangcepslabs/HomePilot/actions/runs/53270158743)는 backend와 frontend job 전체 성공했다.
+- 최신 Docker 통합·보안 [run 53270158868](https://github.com/bangcepslabs/HomePilot/actions/runs/53270158868)은 Docker integration freshness assertion, Trivy DB stale gate 및 전체 이력 Gitleaks 때문에 실패했다. AuthZ daemon job은 성공했다. Full Soak은 skip됐다.
+- Docker freshness 실패 표본은 `artifacts/verification/phase8/docker-integration-run-53270158868/docker-integration.json`에 보존했다. 30개 대상에서 23개 표본 중 마지막 1개가 `STALE`, 최대 관측 나이 19.678초, refresh duration 표시는 약 10.06초였다. 앞선 run 53267851527 및 53268671136의 freshness 구간은 성공했다. 이 차이를 runner 변동으로 단정하지 않고 실제 간헐 freshness 공백으로 유지한다.
+- 기존 코드 경로가 전체 refresh 실패를 fail-closed 처리하고 stale을 반환하는 동작은 바꾸지 않았다. 15초 stale 기준 또는 120초 무-stale 검증 조건을 완화하지 않았다. refresh 지연의 특정 Docker 요청 및 원인은 아직 로그로 계측되지 않아 미확인이다. 전체 Goal은 미완료다.
