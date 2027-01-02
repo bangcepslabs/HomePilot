@@ -252,3 +252,40 @@ def test_projection_refresh_uses_bounded_parallelism(monkeypatch):
     projected = docker_collector.get_projection()
     assert len(projected) == 20
     assert maximum_active == docker_collector.PROJECTION_WORKERS
+
+
+class StopAfterWait:
+    def __init__(self) -> None:
+        self.stopped = False
+        self.wait_seconds = None
+
+    def is_set(self) -> bool:
+        return self.stopped
+
+    def wait(self, timeout: float) -> bool:
+        self.wait_seconds = timeout
+        self.stopped = True
+        return True
+
+
+def test_successful_refresh_waits_only_remaining_fixed_interval(monkeypatch):
+    monotonic_values = iter((10.0, 14.0))
+    monkeypatch.setattr(docker_collector.time, "monotonic", lambda: next(monotonic_values))
+    monkeypatch.setattr(docker_collector, "refresh_projection", lambda _cache: None)
+    stop_event = StopAfterWait()
+
+    docker_collector.refresh_loop(docker_collector.ProjectionCache(), stop_event)
+
+    assert stop_event.wait_seconds == 1.0
+
+
+def test_failed_refresh_keeps_bounded_retry_interval(monkeypatch):
+    def fail_refresh(_cache):
+        raise OSError("fixture daemon unavailable")
+
+    monkeypatch.setattr(docker_collector, "refresh_projection", fail_refresh)
+    stop_event = StopAfterWait()
+
+    docker_collector.refresh_loop(docker_collector.ProjectionCache(), stop_event)
+
+    assert stop_event.wait_seconds == docker_collector.REFRESH_INTERVAL_SECONDS

@@ -13,6 +13,7 @@ import json
 import os
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from http.client import HTTPConnection
@@ -169,12 +170,21 @@ def refresh_projection(cache: ProjectionCache) -> None:
 
 def refresh_loop(cache: ProjectionCache, stop_event: threading.Event) -> None:
     while not stop_event.is_set():
+        refresh_started = time.monotonic()
+        refreshed = False
         try:
             refresh_projection(cache)
+            refreshed = True
         except Exception:
             # Preserve the last observation. snapshot() marks it STALE by age.
             pass
-        stop_event.wait(REFRESH_INTERVAL_SECONDS)
+        # Keep successful refreshes on a fixed cadence. Sleeping a full interval
+        # after a slow Docker round-trip needlessly makes the cached projection stale.
+        # Failed refreshes retain the bounded retry delay to avoid hammering a daemon.
+        delay = REFRESH_INTERVAL_SECONDS
+        if refreshed:
+            delay = max(0.0, REFRESH_INTERVAL_SECONDS - (time.monotonic() - refresh_started))
+        stop_event.wait(delay)
 
 
 class Handler(BaseHTTPRequestHandler):
