@@ -1359,3 +1359,9 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 알림 outbox 대기 건수 집계가 재시도 한도를 소진해 영구 종료된 FAILED delivery까지 포함하던 경계를 수정했다. 실제 worker가 사용하는 `MAX_DELIVERY_ATTEMPTS` 상수를 재사용해 정책 불일치를 막는다.
 - API 계약 fixture에서 재시도 가능한 FAILED 항목은 집계하고 attempts 한도에 도달한 FAILED 항목은 제외됨을 확인했다.
 - 변경 후 전체 backend pytest 267 passed, 4 Linux/OpenSSL 조건 skip, Ruff, compileall 통과. 이전 프론트 변경은 typecheck, ESLint, Vitest 62 passed 및 production build로 검증했다.
+
+### 2027-01-02 저장 사무실 배치 충돌 회귀 확대
+
+- 1/5/10/30개 서비스, 3/4/5열, 장식 표시 조합에서 저장 위치가 중복·가구·decorative obstacle과 충돌할 때 layout resolver가 모든 캐릭터를 scene bounds 안의 서로 겹치지 않는 위치로 정리하는 결정론적 테스트 36개 조합을 추가했다.
+- 모델 테스트 53개, 전체 Vitest 63개, frontend typecheck, ESLint 및 production build 통과.
+- 이는 고정 fixture 공간의 충돌 회귀 보강이다. 임의 배치의 전체 픽셀 polygon 충돌, 캐릭터 간 실시간 이동 충돌 및 업무 기반 방 이동을 증명하지 않으며 전체 Goal은 미완료다.

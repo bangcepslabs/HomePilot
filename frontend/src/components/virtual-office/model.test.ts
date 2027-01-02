@@ -788,6 +788,40 @@ describe("virtual office status mapping", () => {
     expect(restoredLayout.positions).toEqual(layout.positions);
     expect(restoredLayout.height).toBeGreaterThanOrEqual(Math.max(...restoredLayout.positions.map((position) => position.y + 48)));
   });
+  it("keeps randomized saved office layouts collision-free across service and column counts", () => {
+    let seed = 0x51f15e;
+    const random = (max: number) => {
+      seed = (seed * 1_664_525 + 1_013_904_223) >>> 0;
+      return seed % max;
+    };
+    const xChoices = [64, 140, 205, 280, 350, 420, 500, 548, 640, 700, 846, 910, 956];
+
+    for (let scenario = 0; scenario < 36; scenario += 1) {
+      const count = [1, 5, 10, 30][scenario % 4]!;
+      const columns = [3, 4, 5][scenario % 3]!;
+      const decorations = scenario % 2 === 0;
+      const ids = Array.from({ length: count }, (_, index) => `layout-${scenario}-${index}`);
+      const saved = Object.fromEntries(ids.map((id) => [id, {
+        x: xChoices[random(xChoices.length)]!,
+        y: 360 + random(18) * 126,
+      }]));
+      const layout = resolveOfficeLayout(ids, saved, columns, decorations);
+      const obstacles = officeCollisionObstacles(layout.height, decorations);
+      const anchors = layout.positions.map(({ x, y }) => ({ x, y: y + 45 }));
+
+      expect(layout.positions, `scenario ${scenario} should place every service`).toHaveLength(count);
+      expect(layout.positions.every(({ x, y }) => (
+        Number.isFinite(x) && Number.isFinite(y)
+        && x >= 64 && x <= 956
+        && y >= 360 && y <= layout.height - 48
+      )), `scenario ${scenario} should keep all positions inside scene bounds`).toBe(true);
+      expect(anchors.every((position, index) => isOfficePositionAvailable(
+        position,
+        anchors.slice(0, index),
+        obstacles,
+      )), `scenario ${scenario} should avoid other characters and furniture`).toBe(true);
+    }
+  });
   it("keeps saved and edited character positions clear of fixed decorative plants", () => {
     const obstacle = { x: 68, y: 402 };
     expect(officeDecorationObstacles(600)).toContainEqual(obstacle);
