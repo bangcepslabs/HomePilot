@@ -530,6 +530,15 @@ def main() -> None:
                         "candidate_count": len(items),
                         "observation_age_seconds": observation_age_seconds,
                         "collector_refresh_duration_ms": payload.get("refresh_duration_ms"),
+                        # Keep only bounded collector counters and the fixed error
+                        # category. Never persist raw daemon or exception details.
+                        "collector_refresh_failures_total": payload.get(
+                            "refresh_failures_total"
+                        ),
+                        "collector_consecutive_refresh_failures": payload.get(
+                            "consecutive_refresh_failures"
+                        ),
+                        "collector_last_refresh_error": payload.get("last_refresh_error"),
                         "collector_container_count": payload.get("container_count"),
                         "api_ms": round(elapsed_ms, 3),
                     }

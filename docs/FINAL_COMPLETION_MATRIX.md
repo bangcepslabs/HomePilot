@@ -803,3 +803,13 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 | Gitleaks 전체 이력 | workflow 실패, 기존 finding 8건 | redacted run artifact는 6개 Python image 공개 GPG metadata 사본과 2개 기존 test/report 식별자 문맥을 가리킨다. 새로운 실제 credential을 입증하는 finding은 현재 확보 증거에서 확인되지 않았지만 job은 실패로 유지한다. |
 | Trivy / SBOM | scan 0건 표시, freshness 실패 / SBOM 생성 | raw runtime 및 Collector JSON은 각각 High 0/Critical 0을 표시했으나 DB UpdatedAt 2026-12-31, NextUpdate 2027-01-01, 검사 시각 2027-01-02로 stale다. 두 CycloneDX SBOM은 각각 979 components로 생성됐다. |
 | 후속 verifier 계측 | 로컬 변경, 최신 Linux 검증 대기 | Collector restart timeout 때 process alive/exit, `/ready`, sanitized projection 및 API state를 저장한다. 관련 Python script Ruff/compileall 통과. |
+
+### 2027-01-02 intermittent Docker freshness failure 계측 보강
+
+| 항목 | 상태 | 근거 / 남은 검증 |
+|---|---|---|
+| 최신 30-container freshness run | 실제 검증 실패 | [run 53282005458](https://github.com/bangcepslabs/HomePilot/actions/runs/53282005458), SHA `7d62af2ebfd13944a331b5da8cb7da8e323895c4`: 21번째 표본이 age 19.778초로 `STALE`, 후보 30, API 5.698ms, refresh duration 약 10.07초. Gate는 완화하지 않았다. |
+| 실패 원인 진단 계측 | 로컬 harness 수정 및 표적 테스트 통과, Linux runner 미검증 | 다음 run부터 표본마다 bounded refresh failure totals, consecutive count, fixed error category를 저장한다. 13개 Collector pytest, Ruff, compileall 통과. 원 예외/daemon 응답은 저장하지 않는다. |
+| SHA `7d62af2` 기본 CI | 부분 성공, workflow 미완료 당시 확인 | Backend job 성공. Frontend E2E 진행 중이었다. 최종 workflow conclusion 확인 필요. |
+| SHA `7d62af2` Docker integration/security | 전체 실패 | Docker freshness assertion, Gitleaks full-history 기존 8 finding, stale Trivy DB freshness. Disposable AuthZ job 성공; Full Soak skip. 최신 DB 기준 High/Critical 0으로 처리하지 않는다. |
+| 전체 Goal | 미완료 | Collector 간헐적 freshness failure 원인, Gitleaks full-history, Trivy DB freshness, 제품 잔여 항목 및 최종 Full Soak이 남아 있다. |
