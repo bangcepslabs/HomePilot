@@ -24,9 +24,9 @@ from homepilot.services.adapters import parse_docker_container, parse_docker_sta
 
 API_PREFIX = "/v1.41"
 MAX_CONTAINERS = 200
-# Each running container needs sequential inspect + stats requests. Keep the
-# Leave two Gateway slots available for health checks and other bounded reads;
-# partial snapshots are rejected rather than published as observed.
+# Each running container needs sequential inspect + stats requests. Six workers
+# leave Gateway slots available for health checks and other bounded reads.
+# Partial snapshots are rejected rather than published as observed.
 PROJECTION_WORKERS = 6
 REFRESH_INTERVAL_SECONDS = 5
 STALE_AFTER_SECONDS = 15

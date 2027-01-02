@@ -1,4 +1,5 @@
 import json
+import math
 from datetime import UTC, datetime, timedelta
 from urllib.error import URLError
 from urllib.request import Request as URLRequest
@@ -516,10 +517,14 @@ def docker_containers(
             )
             with urlopen(collector_request, timeout=8) as response:
                 payload = json.loads(response.read(2 * 1024 * 1024))
+            if not isinstance(payload, dict):
+                raise ValueError("invalid collector projection")
             if payload.get("source") not in {"DOCKER_COLLECTOR", "UNAVAILABLE"} or not isinstance(
                 payload.get("items"), list
             ):
                 raise ValueError("invalid collector projection")
+            if any(not isinstance(item, dict) for item in payload["items"]):
+                raise ValueError("invalid collector items")
             quality = payload.get("quality", "UNKNOWN")
             if quality not in {"OBSERVED", "STALE", "UNKNOWN"}:
                 raise ValueError("invalid collector quality")
@@ -534,6 +539,7 @@ def docker_containers(
             if refresh_duration_ms is not None and (
                 isinstance(refresh_duration_ms, bool)
                 or not isinstance(refresh_duration_ms, (int, float))
+                or not math.isfinite(refresh_duration_ms)
                 or refresh_duration_ms < 0
             ):
                 raise ValueError("invalid collector duration")

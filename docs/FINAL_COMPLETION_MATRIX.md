@@ -704,3 +704,16 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 | Docker scale/freshness 최신 결과 | 실제 30개 격리 테스트 통과 | SHA `3793a2a6e2b823d7414c04297314765b071af68d`, [run 53247359177](https://github.com/bangcepslabs/HomePilot/actions/runs/53247359177). 30개 관측 24회, 누락 0, stale 0, refresh 약 10.06–10.07초. workflow는 이후 제거 중 일시적인 list/inspect 경쟁을 테스트 helper가 재시도하지 않아 실패했다. |
 | 제거/재생성 전이 | helper 수정 후 재검증 대기 | 운영 Collector의 fail-closed 동작은 유지하며 통합 테스트의 `docker_projection_incomplete` 일시 상태만 retry한다. |
+
+### 2027-01-02 Collector 통합 검증 업데이트
+
+| 항목 | 상태 | 근거 / 제한 |
+|---|---|---|
+| 최신 기본 CI | 전체 성공 | SHA `e4f87592e5a8fc764f4fcfa1ee7426ec243a6719`, [run 53248175259](https://github.com/bangcepslabs/HomePilot/actions/runs/53248175259). |
+| Docker 통합 및 Authorization | job 성공 | [run 53248175270](https://github.com/bangcepslabs/HomePilot/actions/runs/53248175270), 격리 Linux daemon에서 projection, stop/start, collector/gateway 중단 복구, 삭제·재생성 식별자를 검증했다. |
+| 5/10/30 컨테이너 성능 | 단기 검증 통과 | API 평균/p95/최대 ms: 5개 6.021/7.621/7.621, 10개 6.458/7.495/9.601, 30개 6.659/7.473/11.621. 전체 90분 Soak 결과가 아니다. |
+| 30개 신선도 | 120초 통과 | 24 sample, stale 0, 누락 0, 최대 age 10.067초. Artifact `artifacts/verification/phase8/docker-integration-run-53248175270/docker-integration.json`. |
+| Trivy 및 CycloneDX | image-security job 성공 | High/Critical gate 통과; runtime 및 Collector SBOM `artifacts/verification/security/run-53248175270-image/runtime.cdx.json`, `collector.cdx.json`. Trivy DB revision은 로그에서 확인되지 않았다. |
+| Gitleaks | 전체 workflow 실패 | redacted report 4개 generic-api-key finding: 과거 test/report와 Phase 2 Trivy evidence commit. 원문 값은 보고서에 복사하지 않았고, 예외 추가 및 history rewrite는 하지 않았다. 실제 credential 여부는 확인 전까지 unresolved로 둔다. |
+| Full Soak | 미완료 | 이 SHA에서 workflow가 skip됐다. 앞 90분 run의 실패는 그대로 미완료 증거다. |
+| Collector 응답 스키마 검증 | 로컬 회귀 검증 완료 | 배열 응답과 비유한 duration(NaN)을 API에서 `UNAVAILABLE/NOT_CONFIGURED`로 fail-closed 처리한다. 영향 범위 테스트 13 passed; full CI 미실행. |

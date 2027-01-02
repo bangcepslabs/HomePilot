@@ -518,6 +518,14 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
             "refresh_duration_ms": 234.5,
             "items": [{"container_name": "sample", "execution_state": "RUNNING"}],
         },
+        [],
+        {
+            "source": "DOCKER_COLLECTOR",
+            "quality": "OBSERVED",
+            "container_count": 0,
+            "refresh_duration_ms": float("nan"),
+            "items": [],
+        },
     ]
     monkeypatch.setattr(
         "homepilot.api.service_routes.urlopen",
@@ -537,6 +545,8 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
         _login(client)
         unknown = client.get("/api/v1/docker/containers")
         stale = client.get("/api/v1/docker/containers")
+        malformed_shape = client.get("/api/v1/docker/containers")
+        malformed_diagnostic = client.get("/api/v1/docker/containers")
 
     assert unknown.json()["source"] == "UNAVAILABLE"
     assert unknown.json()["quality"] == "UNKNOWN"
@@ -546,6 +556,9 @@ def test_docker_api_preserves_unknown_and_stale_collector_quality(tmp_path, monk
     assert stale.json()["items"][0]["container_name"] == "sample"
     assert stale.json()["container_count"] == 1
     assert stale.json()["refresh_duration_ms"] == 234.5
+    assert malformed_shape.json()["source"] == "UNAVAILABLE"
+    assert malformed_shape.json()["quality"] == "NOT_CONFIGURED"
+    assert malformed_diagnostic.json()["source"] == "UNAVAILABLE"
 
 
 def test_history_rejects_reversed_time_range(tmp_path) -> None:

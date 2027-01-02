@@ -1291,3 +1291,14 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 보완 SHA `3793a2a6e2b823d7414c04297314765b071af68d`의 Docker workflow [53247359177](https://github.com/bangcepslabs/HomePilot/actions/runs/53247359177)에서 5/10/30 scale과 120초 freshness window가 통과했다. 30개 전부가 24회 관측됐고 candidate 누락 및 stale sample은 0이었다. 수집 refresh는 약 10.06–10.07초, API 평균/p95/최대는 5.896/7.127/9.291ms였다.
 - 같은 workflow는 이후 테스트 전용 컨테이너 삭제 시점에 실패했다. Docker가 목록에는 컨테이너를 잠깐 남긴 동안 inspect가 이미 404를 반환하여 Collector가 전체 projection을 fail-closed로 거부했고, 테스트의 polling predicate가 해당 예상 전이 오류를 재시도하지 않았다. 이는 scale/freshness 실패가 아니다.
 - `projection_by_name` 테스트 helper에서 정확히 `docker_projection_incomplete`만 재시도 가능한 전이 상태로 취급하고, 다른 RuntimeError는 계속 전파하도록 보완 중이다. Collector의 fail-closed 동작은 유지한다. 같은 SHA의 Docker security-audit은 Gitleaks 기존 이력 finding 때문에 실패했고 AuthZ/Image security 성공 여부는 workflow job evidence와 함께 별도로 기록한다.
+
+### 2027-01-02 Collector 통합 최종 보완 결과
+
+- SHA `e4f87592e5a8fc764f4fcfa1ee7426ec243a6719` 기본 CI [53248175259](https://github.com/bangcepslabs/HomePilot/actions/runs/53248175259) 전체 성공. Docker 통합·보안 workflow [53248175270](https://github.com/bangcepslabs/HomePilot/actions/runs/53248175270)의 Docker integration, AuthZ daemon integration, runtime/Collector Trivy, CycloneDX SBOM job은 성공했다. 전체 workflow는 Gitleaks에서 실패로 유지한다.
+- Linux 격리 Docker 통합 evidence `artifacts/verification/phase8/docker-integration-run-53248175270/docker-integration.json`에서 실제 Docker daemon 목록/Health/메트릭, stop/start, Collector 중단 및 복구, Gateway 중단 시 STALE, Gateway 복구, 삭제 및 재생성 logical ID 보존이 통과했다. 5/10/30 scale의 API 평균/p95/최대는 각각 6.021/7.621/7.621ms, 6.458/7.495/9.601ms, 6.659/7.473/11.621ms였다. 30개 120.17초 관찰은 24 sample, stale 0, candidate miss 0, 최대 관측 age 10.067초다. Collector refresh 측정은 직전 SHA의 동일 코드에서 약 10.06초였다.
+- Gitleaks redacted report는 4개 `generic-api-key` 탐지를 보고했다. 두 건은 과거 test/report commit, 두 건은 2025년 Phase 2 Trivy evidence의 과거 commit에 있다. 이 기록만으로 실제 credential 여부를 단정하지 않으며, 검사 예외/allowlist를 추가하거나 이력을 다시 쓰지 않았다.
+- Full Soak은 이 push에서 `full-soak-once`가 skip됐다. 90분 soak은 30개 freshness 통과와 별개로 아직 미완료이며, 앞 run 53236035124의 실패 결과는 성공으로 소급 변경하지 않는다.
+### 2027-01-02 Docker Collector 응답 형식 fail-closed 검증
+
+- `/api/v1/docker/containers`는 내부 Collector 응답이 JSON object가 아니라 array이거나 item이 object가 아닌 경우, 또는 refresh duration이 NaN/무한대인 경우 예외가 API 500으로 전파되지 않도록 검증한다. 설정 오류 형식으로 처리해 collector projection을 `UNAVAILABLE/NOT_CONFIGURED`로 반환한다.
+- 영향 범위 단위 테스트 13개 통과, Ruff 및 compileall 통과. full CI와 Docker security/integration은 다음 커밋에서 다시 확인한다.
