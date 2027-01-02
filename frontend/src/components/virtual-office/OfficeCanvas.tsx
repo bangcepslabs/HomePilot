@@ -118,7 +118,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
     let cancelled = false; let app: Application | undefined; let observer: IntersectionObserver | undefined; let cleanupVisibility: () => void = () => undefined; let cleanupContextLoss: () => void = () => undefined;
     const stateJourneys = new Map<string, { state: string; recoveryState: RecoveryVisualState | null; startedAt: number; ambientJoinAt: number; ambientAnimationEnabled: boolean; returnStartedAt: number; from: OfficePosition; current: OfficePosition; returnToDesk: boolean; returnRoute?: OfficePosition[]; ambientRoute?: OfficePosition[]; loungeRoute?: OfficePosition[] }>();
     let ambientEpoch: number | null = null;
-    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelHomeText?: string; status?: Text; id: string; state: string; recoveryState: RecoveryVisualState | null; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
+    let characterFrames: Texture[][] = []; let legacyWalkingCharacterFrames: Texture[] = []; let legacyWorkingAlternateCharacterFrames: Texture[] = []; let uniqueCharacterFrames: Texture[] = []; let uniqueWorkingCharacterFrames: Texture[] = []; let uniqueWorkingAlternateCharacterFrames: Texture[] = []; let uniqueWalkingCharacterFrames: Texture[] = []; let uniqueWalkingAlternateCharacterFrames: Texture[] = []; let loungeTexture: Texture | null = null; const scene = new Container(); let characters: Array<{ sprite: Sprite; idleTexture?: Texture; workingTexture?: Texture; alternateWorkingTexture?: Texture; walkingTexture?: Texture; alternateWalkingTexture?: Texture; shadow?: Graphics; label?: Text; labelBackground?: Graphics; labelHomeText?: string; status?: Text; id: string; state: string; recoveryState: RecoveryVisualState | null; baseY: number; baseX: number; baseScaleX: number; baseScaleY: number; baseRotation: number; index: number }> = [];
     let dragX = panRef.current.x; let dragY = panRef.current.y; let currentSceneHeight = officeSceneHeight(servicesRef.current.length, columnsRef.current); let pointerStart: { x: number; y: number; px: number; py: number } | null = null; let didDrag = false; let movingCharacter: (typeof characters)[number] | null = null; let moveOffset = { x: 0, y: 0 }; let signature = ""; let layoutSignature: string | null = null; let layoutReplanCount = 0; let rendererResizeCount = 0; let drawCount = 0; let appliedTheme: string | null = null; let renderedHeight: number | null = null; let renderedRendererHeight: number | null = null; let renderedRendererResolution: number | null = null;
     applyPanRef.current = (next) => { dragX = next.x; dragY = next.y; scene.x = dragX; scene.y = dragY; app?.render(); };
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -522,10 +522,16 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         }
         if (selectedRef.current === id) { const ring = new Graphics(); ring.roundRect(renderedPosition.x - 61, renderedPosition.y - 58, 122, 120, 10).stroke({ color: 0xf0c56a, width: 3, alpha: 0.95 }); scene.addChild(ring); }
         const labelOutline = themeRef.current === "dark" ? 0x18212b : 0xfff7e7;
-        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: themeRef.current === "dark" ? 0xf1f3f5 : 0x27313a, fontWeight: "700", stroke: { color: labelOutline, width: 3 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); label.anchor.set(0.5, 0); label.x = renderedPosition.x; label.y = renderedPosition.y + 60; scene.addChild(label);
+        const label = new Text({ text: (preference?.name || item.service.name).slice(0, 19), style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: 0xf5f7f8, fontWeight: "700", stroke: { color: 0x17212a, width: 2 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); label.anchor.set(0.5, 0); label.x = renderedPosition.x; label.y = renderedPosition.y + 60;
         const displayedState = item.service.health_state === "STALE" ? "STALE" : item.state;
         const status = new Text({ text: displayedState, style: new TextStyle({ fontFamily: "system-ui", fontSize: 10, fill: stateColors[displayedState] ?? stateColors.UNKNOWN!, fontWeight: "700", stroke: { color: labelOutline, width: 2 }, dropShadow: { color: 0x111820, alpha: 0.7, angle: Math.PI / 4, blur: 1, distance: 1 } }) }); status.anchor.set(0.5, 0); status.x = renderedPosition.x; status.y = renderedPosition.y + 75; scene.addChild(status);
-        if (canvasCharacter) { canvasCharacter.label = label; canvasCharacter.labelHomeText = label.text; canvasCharacter.status = status; }
+        const labelBackground = new Graphics();
+        const labelWidth = Math.max(label.width, status.width) + 14;
+        const labelHeight = label.height + status.height + 11;
+        labelBackground.roundRect(-labelWidth / 2, -3, labelWidth, labelHeight, 5).fill({ color: 0x17212a, alpha: 0.88 });
+        labelBackground.x = renderedPosition.x; labelBackground.y = renderedPosition.y + 60;
+        scene.addChild(labelBackground, label, status);
+        if (canvasCharacter) { canvasCharacter.label = label; canvasCharacter.labelBackground = labelBackground; canvasCharacter.labelHomeText = label.text; canvasCharacter.status = status; }
         const recoveryCue = recoveryState ? recoveryCues[recoveryState] : undefined;
         const hasStateBubble = item.state === "ERROR" || item.state === "WARNING" || item.state === "SUCCESS";
         if (preference?.bubble !== false && (recoveryCue || hasStateBubble)) {
@@ -620,6 +626,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             if (item.label) {
               const awayFromDesk = officeCharacterIsAwayFromDesk(frame);
               setPositionIfChanged(item.label, awayFromDesk ? frame.x : item.baseX, awayFromDesk ? frame.y + 4 : item.baseY + 60);
+              if (item.labelBackground) setPositionIfChanged(item.labelBackground, item.label.x, item.label.y);
               const homeLabel = item.labelHomeText ?? "";
               const displayName = awayFromDesk && homeLabel.length > 8 ? `${homeLabel.slice(0, 7)}…` : homeLabel;
               if (item.label.text !== displayName) item.label.text = displayName;
@@ -658,6 +665,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
               if (import.meta.env.DEV && frame.walking) { walking += 1; stateReturnWalkers += 1; if (item.walkingTexture) uniqueWalking += 1; }
               if (!frame.walking && Math.hypot(frame.x - item.baseX, frame.y - item.baseY) <= 1) journey.returnToDesk = false;
               if (item.label) { item.label.x = frame.x; item.label.y = frame.y + 4; }
+              if (item.labelBackground && item.label) { item.labelBackground.x = item.label.x; item.labelBackground.y = item.label.y; }
               if (item.status) { item.status.x = frame.x; item.status.y = frame.y + 17; }
               continue;
             }
@@ -685,6 +693,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
             }
             if (item.shadow) { item.shadow.x = item.baseX; item.shadow.y = item.baseY; }
             if (item.label) { item.label.x = item.baseX; item.label.y = item.baseY + 60; }
+            if (item.labelBackground && item.label) { item.labelBackground.x = item.label.x; item.labelBackground.y = item.label.y; }
             if (item.status) { item.status.x = item.baseX; item.status.y = item.baseY + 75; }
           }
         }

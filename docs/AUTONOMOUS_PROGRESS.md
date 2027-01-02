@@ -1421,3 +1421,10 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - 5/10/30개 단계 API p95는 6.784/6.710/5.958ms, 누락 후보와 중복 logical ID는 0이었다. 30개 대상 freshness 120.163초 동안 표본 24개, stale 0, 누락 0, 최대 관측 나이 10.041초, Collector refresh duration 약 10.059–10.068초였다. 이전 실패에서 stale가 된 구체 원인은 artifact 부재로 확정할 수 없지만, 이번 반복에서는 현 5초 refresh/15초 stale 설계 안에서 fresh observation이 계속 유지됐다.
 - Collector 연결 중단 후 복구, Gateway 중단 시 STALE 전환과 재연결 복구, Docker stop/start, 삭제 후 재생성 및 논리 식별자 유지 검증이 통과했다. 이 격리 환경 결과는 운영 daemon 권한 경계 검증을 대체하지 않는다.
 - run `53267851527`의 AuthZ job은 성공했고, image-security는 Trivy DB freshness에서 실패, security-audit는 전체 이력 Gitleaks 8건으로 실패했다. Full Soak은 skip이다. 동일 SHA 기본 CI run `53267851534`는 frontend Playwright 완료를 기다리는 중이다.
+
+### 2027-01-02 30개 서비스 캔버스 이름표 대비 보완
+
+- 서비스명과 상태를 각각 배경 없는 텍스트로 표시하던 캔버스에 어두운 반투명 name/status 배지를 추가했다. ambient 이동과 책상 복귀 중에도 배경이 이름표 위치를 함께 추적한다. 상태 색과 텍스트 의미는 유지한다.
+- desktop 1440×1000 및 mobile 390×844 Chromium에서 `/demo/office` 실제 페이지의 30개 MOCK fixture 화면을 직접 렌더링했다. 캔버스 ready를 확인했고 mobile 문서 가로 overflow는 없었다. 스크린샷은 `artifacts/verification/experiments/office-room-labels-20270102/30-services-label-badges-desktop.png` 및 `30-services-label-badges-mobile.png`에 보존했다.
+- 이름·상태 대비는 좋아졌지만 작은 모바일 viewport의 30개 서비스 라벨은 축소로 읽기 어렵고, desktop에서도 배지와 모니터가 가까워 장면 밀도가 높다. 시각 완성으로 처리하지 않는다.
+- 이 수정 이후 typecheck, ESLint, Vitest 65개, production build 통과. 이번 변경의 full Playwright suite와 최신 Linux CI는 아직 실행 결과 대기 중이다. 전체 Goal은 미완료다.
