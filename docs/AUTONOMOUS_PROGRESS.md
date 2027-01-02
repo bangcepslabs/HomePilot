@@ -1383,3 +1383,15 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Vitest 65개, frontend typecheck, ESLint, production build 통과. 관련 사무실 이동·편집·충돌·5/10/30 scene Playwright 12개 통과.
 - 충돌은 정적 blocker를 기준으로 tick 순서에 따라 검사한다. 픽셀 단위 sprite mask 충돌, 다수 캐릭터의 동시 경로 최적화, 모든 방 배치와 장시간 성능은 증명하지 않는다. fixture 브라우저 검증이며 실제 backend·운영 상태 연동 검증이 아니다.
 - 전체 Goal은 미완료다.
+
+### 2027-01-02 동적 이동 충돌 변경 후 렌더링 재측정
+
+- 최신 동적 이동 충돌 변경 후 동일한 Playwright 계측으로 5/10/30개 장면을 다시 측정했다. Desktop은 Chromium SwiftShader DPR 1, mobile emulation은 DPR 3이며 각 장면은 2초 warmup 뒤 1초 표본 8개를 사용했다. 실제 GPU 측정이 아니다.
+- Desktop 평균 FPS는 30/30/28.75, 평균 frame time은 34.09/34.01/34.03ms였다. Mobile 평균 FPS는 30/30/30, 평균 frame time은 34.14/34.05/34.05ms였다. 30개 장면 Chromium renderer process CPU 평균은 desktop 8.0%, mobile 7.4%(한 논리 CPU 기준), JS heap 평균은 21.7/23.6MiB였다. OS process RSS는 측정하지 않았다. 표본 최대 frame time은 각 scene에서 100ms로 기록됐다.
+- JSON과 PNG 증거는 `artifacts/verification/experiments/office-post-collision-20270102/`에 보존했다. 측정 결과는 충돌 검사 변경 뒤 대략 기존 frame-time 범위에 머물렀지만 30개 장면의 안정적인 30FPS, 물리 GPU 또는 장기 성능을 입증하지 않는다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 예약 백업 상태 기록 검증 강화
+
+- 관리자용 백업 상태 reader가 `FAILED`/`SKIPPED_LOCKED` terminal 기록에서 start/finish 시각을 요구하지 않고, finish가 start보다 이른 기록도 projection할 수 있던 경계를 고쳤다. 잘못된 기록은 전체 요약을 `STATUS_INVALID`로 실패 폐쇄 처리한다.
+- API 계약 검증에서 역전된 시각의 FAILED 상태가 이력 없이 `STATUS_INVALID`가 되는 것을 확인했다. `.venv`의 `tests/test_api_contract.py` 27개 및 Ruff가 통과했고, Python compileall도 통과했다. 전역 Python에는 SQLAlchemy/Ruff가 없어 첫 검증 시도는 수집/도구 부재로 실패했으며 `.venv`로 재실행해 결과를 얻었다.
+- Ubuntu systemd timer 실제 실행 및 운영 상태 파일 내구성은 여전히 미검증이다. 이 변경은 읽기 경계의 데이터 유효성만 강화하며 전체 Goal은 미완료다.

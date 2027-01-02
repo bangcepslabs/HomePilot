@@ -264,6 +264,37 @@ def test_backup_automation_status_fails_closed_for_invalid_files(tmp_path) -> No
     assert response.json()["history"] == []
 
 
+def test_backup_automation_status_rejects_invalid_terminal_timestamps(tmp_path) -> None:
+    status_file = tmp_path / "invalid-terminal-summary.json"
+    status_file.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "status": "FAILED",
+                "started_at_utc": "2027-01-01T00:01:00Z",
+                "finished_at_utc": "2027-01-01T00:00:00Z",
+                "backup_size_bytes": None,
+                "history": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{tmp_path / 'invalid-terminal-backup-api.db'}",
+        backup_automation_status_file=status_file,
+    )
+    app = create_app(settings, initialize_schema=True)
+    with TestClient(app) as client:
+        _create_admin(app)
+        _login(client)
+        response = client.get("/api/v1/automation/backup")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "STATUS_INVALID"
+    assert response.json()["history"] == []
+
+
 def test_backup_automation_status_marks_abandoned_running_job_stale(tmp_path) -> None:
     status_file = tmp_path / "stuck-summary.json"
     status_file.write_text(

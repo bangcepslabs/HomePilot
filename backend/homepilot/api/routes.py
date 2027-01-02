@@ -135,6 +135,10 @@ def _read_backup_automation_summary(path) -> BackupAutomationStatusResponse:
         finished = parse_time(value.get("finished_at_utc"))
         if run_status == "RUNNING" and (started is None or finished is not None):
             raise ValueError("invalid running state")
+        if run_status != "RUNNING" and (started is None or finished is None):
+            raise ValueError("terminal run requires start and finish timestamps")
+        if started is not None and finished is not None and finished < started:
+            raise ValueError("run finished before it started")
         if run_status == "SUCCEEDED" and (started is None or finished is None or size is None):
             raise ValueError("invalid successful state")
         return BackupRunSummary(
