@@ -1372,4 +1372,5 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - pointer drag와 화살표 키 이동은 다른 캐릭터의 실제 현재 Pixi sprite 좌표를 blocker로 사용한다. 포인터 grab offset과 키 입력도 현재 sprite 좌표를 기준으로 삼고 선택한 본인은 blocker 목록에서 제외한다.
 - 회의실 현재 위치와 책상 위치가 blocker로 사용되는지, 겹치는 배치가 거부되고 간격을 둔 배치가 허용되는지 모델 회귀 테스트를 추가했다.
 - 전체 Vitest 64개, frontend typecheck, ESLint, production build 통과. 저장·편집·30개 캐릭터 및 회의실 위치 보존 데스크톱·모바일 Playwright 6개 통과. 새 브라우저 검증은 fixture API이며 다른 캐릭터의 현재 회의 좌석을 직접 겨냥해 이동을 막는 E2E는 아니다.
+- 추가로 두 명의 WORKING fixture 캐릭터를 실제 Pixi canvas에 표시하고, desktop/mobile에서 첫 캐릭터를 두 번째 캐릭터의 현재 좌석으로 drag했을 때 저장된 위치가 충돌 clearance를 침범하지 않는 Playwright 검증을 통과했다. 이는 fixture 브라우저 동작이며 실제 운영 API 연동 증거는 아니다.
 - 전체 픽셀 polygon, 움직이는 캐릭터 사이의 실시간 충돌 및 역할에 따른 방 이동은 여전히 미완료다. 전체 Goal은 미완료다.
