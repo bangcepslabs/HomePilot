@@ -501,6 +501,15 @@ def main() -> None:
 
                 freshness_started = time.monotonic()
                 freshness_samples = []
+                freshness_evidence = {
+                    "observed_seconds": 0.0,
+                    "sample_count": 0,
+                    "stale_count": 0,
+                    "candidate_miss_count": 0,
+                    "max_observation_age_seconds": None,
+                    "samples": freshness_samples,
+                }
+                evidence["checks"]["30_container_freshness_window"] = freshness_evidence
                 while time.monotonic() - freshness_started < 120:
                     payload, elapsed_ms = measured_api_snapshot(client, project, evidence)
                     items = [
@@ -525,30 +534,45 @@ def main() -> None:
                         "api_ms": round(elapsed_ms, 3),
                     }
                     freshness_samples.append(sample)
-                    assert evidence["last_api_response"]["status_code"] == 200
-                    assert payload.get("source") == "DOCKER_COLLECTOR"
-                    assert payload.get("quality") == "OBSERVED"
-                    assert len(items) == 30
-                    assert payload.get("container_count") == 30
+                    freshness_evidence["observed_seconds"] = round(
+                        time.monotonic() - freshness_started, 3
+                    )
+                    freshness_evidence["sample_count"] = len(freshness_samples)
+                    freshness_evidence["stale_count"] = sum(
+                        row["quality"] != "OBSERVED" for row in freshness_samples
+                    )
+                    freshness_evidence["candidate_miss_count"] = sum(
+                        row["candidate_count"] != 30 for row in freshness_samples
+                    )
+                    ages = [
+                        row["observation_age_seconds"]
+                        for row in freshness_samples
+                        if row["observation_age_seconds"] is not None
+                    ]
+                    freshness_evidence["max_observation_age_seconds"] = (
+                        max(ages) if ages else None
+                    )
+                    assert evidence["last_api_response"]["status_code"] == 200, (
+                        "30-container freshness API returned non-200"
+                    )
+                    assert payload.get("source") == "DOCKER_COLLECTOR", (
+                        "30-container freshness source changed"
+                    )
+                    assert payload.get("quality") == "OBSERVED", (
+                        "30-container collector observation became stale or unavailable"
+                    )
+                    assert len(items) == 30, "30-container candidate count changed"
+                    assert payload.get("container_count") == 30, (
+                        "30-container collector count changed"
+                    )
                     assert isinstance(payload.get("refresh_duration_ms"), (int, float))
                     assert payload["refresh_duration_ms"] >= 0
                     assert observation_age_seconds is not None
                     assert observation_age_seconds <= docker_collector.STALE_AFTER_SECONDS
                     time.sleep(5)
-                evidence["checks"]["30_container_freshness_window"] = {
-                    "observed_seconds": round(time.monotonic() - freshness_started, 3),
-                    "sample_count": len(freshness_samples),
-                    "stale_count": sum(
-                        sample["quality"] != "OBSERVED" for sample in freshness_samples
-                    ),
-                    "candidate_miss_count": sum(
-                        sample["candidate_count"] != 30 for sample in freshness_samples
-                    ),
-                    "max_observation_age_seconds": max(
-                        sample["observation_age_seconds"] for sample in freshness_samples
-                    ),
-                    "samples": freshness_samples,
-                }
+                freshness_evidence["observed_seconds"] = round(
+                    time.monotonic() - freshness_started, 3
+                )
 
                 process.terminate()
                 process.wait(timeout=5)

@@ -264,8 +264,14 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         const lounge = new Sprite(loungeTexture); lounge.x = 150; lounge.y = layout.height + 8; lounge.width = 720; lounge.height = 360; scene.addChild(lounge);
         const loungeTitle = new Text({ text: "LOUNGE · 장식 연출", style: new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 }) }); loungeTitle.x = 444; loungeTitle.y = layout.height + 8; scene.addChild(loungeTitle);
       }
-      const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: dark ? 0xe3ebee : 0x30434a, fontWeight: "700", letterSpacing: 1 });
-      for (const [label, x] of [["CONTROL", 46], ["MEETING ROOM", 430], ["SERVER ROOM", 800]] as const) { const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 23; scene.addChild(text); }
+      const roomTitleLayer = new Container();
+      const titleStyle = new TextStyle({ fontFamily: "system-ui", fontSize: 12, fill: 0xf5f7f8, fontWeight: "700", letterSpacing: 1 });
+      for (const [label, x, width] of [["CONTROL", 46, 64], ["MEETING ROOM", 430, 111], ["SERVER ROOM", 800, 103]] as const) {
+        const badge = new Graphics();
+        badge.roundRect(x - 9, 17, width + 18, 24, 7).fill({ color: dark ? 0x111821 : 0x24313b, alpha: 0.96 });
+        const text = new Text({ text: label, style: titleStyle }); text.x = x; text.y = 22;
+        roomTitleLayer.addChild(badge, text);
+      }
       // Batch unchanged desk furniture into one Graphics object. A cache texture
       // for every service would create avoidable draw and texture resources.
       const deskFurniture = new Graphics();
@@ -532,6 +538,7 @@ export default function OfficeCanvas({ services, theme, zoom, pan, reducedMotion
         }
       });
       if (import.meta.env.DEV) mount.dataset.characterPositions = JSON.stringify(characters.map(({ id, sprite }) => ({ id, x: sprite.x, y: sprite.y })));
+      scene.removeChild(roomTitleLayer); scene.addChild(roomTitleLayer);
       app.stage.removeChildren(); app.stage.addChild(scene); scene.x = dragX; scene.y = dragY; scene.scale.set(zoomRef.current); app.render();
     };
     redrawRef.current = draw;

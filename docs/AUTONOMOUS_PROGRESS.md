@@ -1405,3 +1405,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - run `53265565400`의 image-security, Docker integration 및 AuthZ integration job은 성공했고, Gitleaks 전체 이력 job은 기존 4건 finding으로 실패했다. 이 run의 Trivy/SBOM/Gitleaks redacted artifact는 `artifacts/verification/security/trivy-metadata-run-53265565400/` 및 `artifacts/verification/security/gitleaks-run-53265565400/`에 보존했다. Full Soak은 skip됐다.
 - Windows/WSL 혼합 환경에서 freshness gate의 shell-level synthetic 실행은 경로 접근 문제로 유효한 결과를 내지 못했다. Python `TemporaryDirectory` 자동 cleanup이 CreatorTemp 권한에서 차단되어 남은 임시 경로는 정책에 따라 재시도·변경하지 않았다. 이 검증은 미완료로 남기고, 후속 확인은 workspace 안의 명시적 격리 경로에서 진행한다.
 - 현재 checkout에는 이전 실험 artifact 등 사용자 소유 변경이 다수 남아 있으므로 이번 검증에서는 해당 항목을 건드리거나 정리하지 않았다. 전체 HomePilot Goal은 미완료다.
+
+### 2027-01-02 운영실 GPU 화면 가독성 및 최신 CI 후속 확인
+
+- 실제 RTX 2060 화면에서 제어실·회의실·서버실 제목이 배경 타일과 겹쳐 대비가 낮은 점을 확인했다. `OfficeCanvas`에 고대비 제목 배지를 추가하고 scene 위쪽 layer에 배치했다. 수정 화면은 `artifacts/verification/experiments/office-room-labels-20270102/30-services-day-desktop-final.png`에 보존했다. 30개 서비스 배치의 밀집도와 label 겹침은 여전히 남아 있어 가상 사무실 시각 완성으로 간주하지 않는다.
+- 프론트엔드 typecheck, ESLint, Vitest 65개, production build가 통과했다. 수동 실제 브라우저 렌더링 확인은 했으나 이번 배지 수정에 대한 Playwright 회귀는 실행하지 않았다.
+- `92e8e53` 기본 CI [run 53266530257](https://github.com/bangcepslabs/HomePilot/actions/runs/53266530257)는 전체 성공했다. Docker 통합/보안 [run 53266530272](https://github.com/bangcepslabs/HomePilot/actions/runs/53266530272)는 Gitleaks 전체 이력 8개 탐지, Trivy DB 만료 gate, Docker integration freshness assertion으로 전체 실패했다. image-security는 Trivy 스캔/SBOM 생성 뒤 metadata freshness에서 실패했으며 DB NextUpdate는 검사 시각보다 과거였다. 취약점 0건 결과만으로 최신 보안 통과라 하지 않는다.
+- Gitleaks 8개 중 새로 더해진 4개는 저장된 Trivy JSON의 공식 Python 이미지 공개 GPG_KEY build metadata 탐지다. 기존 history 탐지 4개도 남아 있다. 값은 보고서에 싣지 않고 allowlist나 검사 예외를 추가하지 않았다.
+- Docker 통합은 5/10/30 수집 후보와 API latency 확인 후, 30개 신선도 구간에서 cache 관측이 15초를 넘겨 `STALE`로 바뀌며 실패했다. 안전한 freshness 기준이 동작한 것으로 보고 기준을 완화하지 않는다. 테스트 harness는 이후 실패 시에도 이미 수집한 정제 freshness 표본을 artifact에 남기도록 보강했지만, 이 보강 자체의 Linux runner 검증은 아직 없다. 현재 실패 artifact에는 원인 분해에 필요한 freshness 표본이 없어 수집 refresh가 늦어진 구체 원인은 미확인이다.
+- 같은 CI에서 Docker AuthZ disposable daemon 통합과 기본 CI는 통과했다. Full Soak은 skip됐고 운영 Docker 권한 경계는 검증 완료가 아니다. 전체 Goal은 미완료다.
