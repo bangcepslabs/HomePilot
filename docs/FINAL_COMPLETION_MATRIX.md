@@ -835,3 +835,7 @@ SQLite Worker 상태 이력에 worker-health-monitor task와 loop heartbeat를 �
 
 
 | Docker refresh attempt 진단 | 구현·로컬 회귀 검증 완료, Linux 실제 연동 재검증 필요 | Collector와 API에 진행 상태 및 현재/직전 시도 duration을 추가하고 CI freshness sample로 보존한다. 과거 intermittent STALE 원인은 아직 미확인이다. |
+
+| 현재 Docker daemon 통합 및 freshness | Linux 격리 통합 통과, 운영 미검증 | 최신 run `53286682761`에서 Docker integration job 통과. 30서비스 freshness 120.168초/24표본, stale·누락 0, max age 10.052초, refresh 실패 0, duration 약 10.06–10.07초. Gitleaks full-history 및 stale Trivy DB 때문에 workflow 전체는 실패했고 Full Soak은 skip. |
+| 사무실 30서비스 이동 충돌 hot path | 무할당 검사 적용, SwiftShader 비교 측정 | renderer CPU 평균 8.05%→6.51%, frame mean 34.03ms 전후 동일. 5/10/30 benchmark와 desktop screenshot은 `artifacts/verification/experiments/office-allocation-optimizer-20270102/`; 실제 GPU 비교는 별도이며 미완료. |
+| 최신 Linux 배포 사전 검증 | 통과 | run `53286682781` 전체 성공. Isolated deployment lifecycle, demo egress 제한, deployment scripts 및 실제 FastAPI browser integration job 통과. 운영 서버 배포는 수행하지 않음. |

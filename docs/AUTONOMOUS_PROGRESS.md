@@ -1533,3 +1533,12 @@ SHA `1dc44a7`의 Linux lifecycle은 백업 사본의 읽기 검사를 통과했�
 - Collector projection에 제한된 진단값 `refresh_in_progress`, `refresh_attempt_duration_ms`를 추가했다. API는 두 값을 타입과 유한한 비음수 duration으로 검증하고, 통합 harness는 freshness sample마다 기록한다. 원본 daemon 응답과 예외 문자열은 저장하지 않는다.
 - Windows 로컬 검증: Collector/API targeted pytest 41 passed, Ruff 통과, compileall 통과, frontend typecheck 통과. Linux daemon 통합에서 freshness가 다시 관측될 때 인과관계를 확인할 수 있도록 한 보강이며, 실제 Linux 통합 실행 전에는 원인 해결로 간주하지 않는다.
 - 기존 사용자/검증 artifact와 임시 PNG는 보존했다. 전체 Goal은 계속 미완료다.
+
+### 2027-01-02 최신 Linux 검증과 가상 사무실 hot-path 최적화
+
+- SHA `9e1eaa26d55bd7c0588fb9be1781db8373c9f7b7`에서 기본 CI [53286682768](https://github.com/bangcepslabs/HomePilot/actions/runs/53286682768)와 Linux Deployment Checks [53286682781](https://github.com/bangcepslabs/HomePilot/actions/runs/53286682781)가 전체 성공했다. Docker integration/security [53286682761](https://github.com/bangcepslabs/HomePilot/actions/runs/53286682761)는 Docker/AuthZ 통합 job과 SBOM 생성은 성공했지만 Gitleaks 전체 이력 및 stale Trivy DB metadata gate 때문에 전체 실패했고 Full Soak은 skip됐다.
+- 새 Docker integration artifact는 30서비스 freshness를 120.168초 동안 24회 표본화했다. stale 0, candidate miss 0, 최대 관측 age 10.052초, refresh 실패 0이다. refresh는 표본 내내 진행 중으로 관측됐고 성공 주기 duration은 약 10.062–10.071초였다. 과거 19.778초 STALE 원인은 이 실행에서도 재현되지 않아 미확인이다. Artifact는 `artifacts/verification/phase8/docker-integration-run-53286682761/`에 받았다.
+- Trivy `0.77.0` DB의 `NextUpdate`는 2027-01-01이고 검사 시각은 2027-01-02라 stale gate가 실패했다. runtime/Collector CycloneDX SBOM은 생성됐다. 이 결과를 최신 보안 통과로 처리하지 않는다.
+- 가상 사무실 이동 충돌의 animation hot path가 캐릭터마다 blocker projection과 axis interval 배열을 만들던 것을 live sprite를 직접 조회하는 무할당 segment test로 변경했다. 동일 데스크톱 SwiftShader 조건(Chrome, 1440x1000, DPR 1, 8×1초 표본)의 30서비스 renderer CPU 평균은 기존 8.05%에서 6.51%로 낮아졌고, 평균 frame time은 34.03ms로 사실상 같았다. 5/10서비스 CPU는 각각 6.94→6.44%, 6.34→6.53%였다. 이는 GPU 성능 결과가 아니며 renderer ticker의 30 FPS cap에 가까운 결과다. 5/10/30 결과와 화면은 `artifacts/verification/experiments/office-allocation-optimizer-20270102/`에 보존했다.
+- 로컬 검증: 전체 backend 270 passed/4 Windows 조건부 skip, TypeScript, ESLint, Vitest 66, production build, renderer 5/10/30 Playwright benchmark 1 passed. 전체 Playwright와 Docker Linux 통합은 최신 push workflow에서 각각 확인했다.
+- 기능 목표는 여전히 미완료다. 전체 Git 이력 Gitleaks findings, fresh Trivy DB, intermittent stale root cause, Full Soak, OS별/GPU 성능 차이, 가상 사무실 전체 collision·공간 상호작용, 운영 Docker/Executor 권한 경계가 남아 있다.

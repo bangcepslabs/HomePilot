@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterState, Service } from "../../lib/api";
-import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeMovementSegmentAvailable, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
+import { ambientOfficeFrame, automaticCharacterAppearances, characterFacingScale, combineOfficeServices, completeOfficeOrder, idleBreathingFrame, idleWalkFrame, isOfficePositionAvailable, nextAmbientJoinAt, officeCharacterBlockers, officeCharacterIsAwayFromDesk, officeCollisionObstacles, officeDecorationObstacles, officeLayout, officeLoungeObstacles, officeMeetingSeats, officeMovementSegmentAvailable, officeMovementSegmentAvailableAroundCharacters, officeSceneHeight, officeState, planOfficeDepartureRoute, planOfficeReturnRoute, planOfficeRoute, recoveryVisualState, resolveOfficeLayout, resolveOfficePositions, scheduleOfficeReturn, scheduleOfficeReturnBatch, serviceRole, shouldReturnToDesk, stateReturnFrame, statusSignalFrame, usesIdleAmbientMovement, walkingCharacterFrame, workingCharacterFrame, workingRoleFrame, type OfficeReturnReservation } from "./model";
 import { safeDisplayName, useOfficePreferences } from "./officePreferences";
 
 const service = (patch: Partial<Service> = {}): Service => ({
@@ -916,6 +916,22 @@ describe("virtual office status mapping", () => {
     expect(officeMovementSegmentAvailable({ x: 300, y: 500 }, { x: 640, y: 500 }, blocker)).toBe(false);
     expect(officeMovementSegmentAvailable({ x: 300, y: 500 }, { x: 300, y: 680 }, blocker)).toBe(true);
     expect(officeMovementSegmentAvailable({ x: 650, y: 70 }, { x: 530, y: 70 }, [{ x: 470, y: 70 }])).toBe(true);
+  });
+  it("checks live character positions without allocating a blockers projection", () => {
+    const characters = [
+      { id: "moving", sprite: { x: 300, y: 500 } },
+      { id: "blocker", sprite: { x: 470, y: 500 } },
+    ];
+    expect(officeMovementSegmentAvailableAroundCharacters(
+      { x: 300, y: 500 }, { x: 640, y: 500 }, characters, "moving",
+    )).toBe(false);
+    expect(officeMovementSegmentAvailableAroundCharacters(
+      { x: 300, y: 500 }, { x: 300, y: 680 }, characters, "moving",
+    )).toBe(true);
+    characters[1]!.sprite.x = 800;
+    expect(officeMovementSegmentAvailableAroundCharacters(
+      { x: 300, y: 500 }, { x: 640, y: 500 }, characters, "moving",
+    )).toBe(true);
   });
   it("keeps local display names separate and bounded", () => {
     expect(safeDisplayName("<img>  Server  ", "Fallback")).toBe("img  Server");

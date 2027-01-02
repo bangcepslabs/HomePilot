@@ -762,28 +762,61 @@ export function officeCharacterBlockers(
   return characters.filter((character) => character.id !== targetId).map(({ position }) => position);
 }
 
+/** Test a segment against one character clearance envelope without allocating interval arrays. */
+function movementIntersectsCharacter(from: OfficePosition, to: OfficePosition, x: number, y: number): boolean {
+  const xLower = x - OFFICE_MOTION_CLEARANCE;
+  const xUpper = x + OFFICE_MOTION_CLEARANCE;
+  const yLower = y - OFFICE_MOTION_CLEARANCE;
+  const yUpper = y + OFFICE_MOTION_CLEARANCE;
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+  let xEntry = -Infinity;
+  let xExit = Infinity;
+  let yEntry = -Infinity;
+  let yExit = Infinity;
+
+  if (deltaX === 0) {
+    if (from.x <= xLower || from.x >= xUpper) return false;
+  } else {
+    const first = (xLower - from.x) / deltaX;
+    const second = (xUpper - from.x) / deltaX;
+    xEntry = Math.min(first, second);
+    xExit = Math.max(first, second);
+  }
+  if (deltaY === 0) {
+    if (from.y <= yLower || from.y >= yUpper) return false;
+  } else {
+    const first = (yLower - from.y) / deltaY;
+    const second = (yUpper - from.y) / deltaY;
+    yEntry = Math.min(first, second);
+    yExit = Math.max(first, second);
+  }
+  return Math.max(xEntry, yEntry, 0) < Math.min(xExit, yExit, 1);
+}
+
 /** Reject a movement step whose line segment crosses another character's clearance envelope. */
 export function officeMovementSegmentAvailable(
   from: OfficePosition,
   to: OfficePosition,
   occupied: OfficePosition[],
 ): boolean {
-  const interval = (start: number, end: number, center: number): [number, number] | null => {
-    const lower = center - OFFICE_MOTION_CLEARANCE;
-    const upper = center + OFFICE_MOTION_CLEARANCE;
-    const delta = end - start;
-    if (delta === 0) return start > lower && start < upper ? [-Infinity, Infinity] : null;
-    const first = (lower - start) / delta;
-    const second = (upper - start) / delta;
-    return [Math.min(first, second), Math.max(first, second)];
-  };
   for (const other of occupied) {
-    const x = interval(from.x, to.x, other.x);
-    const y = interval(from.y, to.y, other.y);
-    if (!x || !y) continue;
-    const entry = Math.max(x[0], y[0], 0);
-    const exit = Math.min(x[1], y[1], 1);
-    if (entry < exit) return false;
+    if (movementIntersectsCharacter(from, to, other.x, other.y)) return false;
+  }
+  return true;
+}
+
+/** Hot-path collision check reads live sprite coordinates without allocating blocker arrays. */
+export function officeMovementSegmentAvailableAroundCharacters(
+  from: OfficePosition,
+  to: OfficePosition,
+  characters: ReadonlyArray<{ id: string; sprite: { x: number; y: number } }>,
+  movingId: string,
+): boolean {
+  for (const character of characters) {
+    if (character.id !== movingId && movementIntersectsCharacter(from, to, character.sprite.x, character.sprite.y)) {
+      return false;
+    }
   }
   return true;
 }
